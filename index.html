@@ -4,6 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Passport Community | Founders First CDC</title>
+  <meta name="description" content="Founders First CDC Passport Community cohort portal for 90-minute Masterclasses, session check-ins, action-plan homework, and live standings." />
+
+  <!-- Browser Tab Favicon & Apple Touch Icon -->
+  <link rel="icon" type="image/png" href="./FFCDC_logo.png" />
+  <link rel="apple-touch-icon" href="./FFCDC_logo.png" />
+
+  <!-- Open Graph / Facebook / LinkedIn / Text Link Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://passport.foundersfirstcdc.org/" />
+  <meta property="og:title" content="Passport Community | Founders First CDC" />
+  <meta property="og:description" content="Accelerate your business growth with Founders First CDC Masterclasses, session check-ins, and live cohort standings." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/dresetar-prog/passport/main/FFCDC_logo.png" />
+
+  <!-- Twitter / X Link Preview -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Passport Community | Founders First CDC" />
+  <meta name="twitter:description" content="Accelerate your business growth with Founders First CDC Masterclasses, session check-ins, and live cohort standings." />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/dresetar-prog/passport/main/FFCDC_logo.png" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,11 +54,9 @@
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
       <a href="https://foundersfirstcdc.org" target="_blank" rel="noopener" class="flex items-center gap-3 group">
-        <div class="w-9 h-9 rounded-lg bg-brand-charcoal text-white flex items-center justify-center font-extrabold text-sm tracking-tight shadow-sm group-hover:bg-amber-600 transition">
-          FF
-        </div>
-        <div class="flex flex-col">
-          <span class="text-sm font-extrabold tracking-tight text-brand-charcoal leading-none">FOUNDERS FIRST CDC</span>
+        <img src="./FFCDC_logo.png" alt="Founders First CDC Logo" class="h-10 w-auto object-contain rounded-md" />
+        <div class="flex flex-col border-l border-slate-200 pl-3">
+          <span class="text-xs font-extrabold tracking-tight text-brand-charcoal leading-none">FOUNDERS FIRST CDC</span>
           <span class="text-[11px] font-semibold uppercase tracking-widest text-amber-600 mt-0.5">Passport Community</span>
         </div>
       </a>
@@ -227,7 +244,6 @@
 
     <!-- TAB 1: MASTERCLASS SESSIONS -->
     <section id="sessionsPanel" class="dash-panel space-y-5">
-      <!-- Track Filter Pills & Preview Toggle -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div id="trackFilterBar" class="flex flex-wrap gap-2">
           <button data-track="ALL" class="track-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white">All 40 Sessions</button>
@@ -244,7 +260,6 @@
         </label>
       </div>
 
-      <!-- Session Cards Grid -->
       <div id="sessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-600 col-span-full">
           Loading your Masterclass schedule from Google Sheets...
@@ -306,9 +321,7 @@
 
   </main>
 
-  <!-- ========================================================= -->
-  <!-- MODAL 1: ATTENDANCE & NET PROMOTER SCORE (NPS) SURVEY     -->
-  <!-- ========================================================= -->
+  <!-- MODAL 1: ATTENDANCE & NET PROMOTER SCORE (NPS) SURVEY -->
   <div id="surveyModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-200 space-y-5">
       <div class="flex items-start justify-between gap-4">
@@ -322,7 +335,6 @@
       <form id="surveySubmitForm" class="space-y-5">
         <input type="hidden" id="surveySessionId" />
 
-        <!-- Attendance Confirmation -->
         <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5">
           <label class="flex items-start gap-2.5 cursor-pointer">
             <input type="checkbox" id="attendanceConfirmCheck" required class="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
@@ -332,14 +344,11 @@
           </label>
         </div>
 
-        <!-- Net Promoter Score (0 - 10) -->
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
             Net Promoter Score: How likely are you to recommend today's session to a fellow founder? (0–10) *
           </label>
-          <div id="npsButtonGrid" class="grid grid-cols-11 gap-1">
-            <!-- Buttons 0-10 generated by app.js -->
-          </div>
+          <div id="npsButtonGrid" class="grid grid-cols-11 gap-1"></div>
           <div class="flex justify-between text-[11px] text-slate-400 mt-1">
             <span>0 — Not likely</span>
             <span>10 — Extremely likely</span>
@@ -347,7 +356,6 @@
           <input type="hidden" id="selectedNpsScore" required />
         </div>
 
-        <!-- Specific Comment (> 33 characters required) -->
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -373,9 +381,7 @@
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- MODAL 2: ACTION-PLAN HOMEWORK SUBMISSION                  -->
-  <!-- ========================================================= -->
+  <!-- MODAL 2: ACTION-PLAN HOMEWORK SUBMISSION -->
   <div id="homeworkModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-xl border border-slate-200 space-y-5">
       <div class="flex items-start justify-between gap-4">
