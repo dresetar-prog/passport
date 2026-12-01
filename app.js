@@ -10,6 +10,7 @@ let currentUser = null;
 let dashboardCache = null;
 let activeTrackFilter = "ALL";
 let previewUnlockAll = false;
+let autoRefreshTimer = null;
 
 document.addEventListener("DOMContentLoaded", () => {
   setupAuthTabs();
@@ -48,6 +49,51 @@ function showToast(message, isError = false) {
   }`;
   toast.classList.remove("hidden");
   setTimeout(() => toast.classList.add("hidden"), 4500);
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Formats "2027-01-12" cleanly as "Tue, Jan 12, 2027" without UTC day-shift
+function formatSessionDate(rawDate) {
+  const clean = String(rawDate || "").trim().slice(0, 10);
+  const parts = clean.split("-");
+  if (parts.length !== 3) return String(rawDate || "");
+  const year = Number(parts[0]);
+  const month = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  const dt = new Date(Date.UTC(year, month, day, 12, 0, 0));
+  return dt.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+}
+
+// Handles Google Sheets 1899-12-30 time serialization cleanly
+function formatSessionTime(rawTime, fallbackTime) {
+  const val = String(rawTime || "").trim();
+  if (!val || val.startsWith("1899-12-30")) {
+    return fallbackTime;
+  }
+  if (val.includes("T")) {
+    const parsed = new Date(val);
+    if (!isNaN(parsed)) {
+      return parsed.toLocaleTimeString("en-US", {
+        timeZone: "America/Los_Angeles",
+        hour: "numeric",
+        minute: "2-digit"
+      });
+    }
+  }
+  return val;
 }
 
 function setupAuthTabs() {
@@ -145,6 +191,7 @@ function setupForms() {
     localStorage.removeItem(STORAGE_KEY);
     currentUser = null;
     dashboardCache = null;
+    if (autoRefreshTimer) clearInterval(autoRefreshTimer);
     document.getElementById("dashboardView").classList.add("hidden");
     document.getElementById("navUserControls").classList.add("hidden");
     document.getElementById("authView").classList.remove("hidden");
@@ -207,9 +254,16 @@ async function showDashboard() {
   document.getElementById("prefCarrier").value = currentUser.carrier || "";
 
   await refreshDashboardData();
+
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  autoRefreshTimer = setInterval(() => {
+    if (currentUser && !document.hidden) {
+      refreshDashboardData(true);
+    }
+  }, 30000);
 }
 
-async function refreshDashboardData() {
+async function refreshDashboardData(isSilent = false) {
   try {
     const data = await callApi({ action: "getDashboard", email: currentUser.email });
     if (data.ok) {
@@ -222,13 +276,11 @@ async function refreshDashboardData() {
         updateHeaderAndStats();
       }
       renderSessions();
-      document.getElementById("leaderboardContainer").textContent =
-        `Connected! ${data.leaderboard.length} cohort member(s) ranked in Google Sheets (Visual chart coming in Phase 6).`;
-      document.getElementById("badgesContainer").textContent =
-        `Connected! ${data.badges.length} badges configured in Google Sheets (Badge showcase coming in Phase 6).`;
+      renderLeaderboard();
+      renderBadges();
     }
   } catch (err) {
-    showToast("Could not sync live dashboard data.", true);
+    if (!isSilent) showToast("Could not sync live dashboard data.", true);
   }
 }
 
@@ -245,6 +297,9 @@ function updateHeaderAndStats() {
   document.getElementById("statBadgesCount").textContent = (currentUser.earnedBadges || []).length;
 }
 
+// =========================================================
+// PHASE 5: SESSIONS, TIME-GATING, NPS SURVEY & HOMEWORK
+// =========================================================
 function setupSessionControlsAndModals() {
   document.querySelectorAll(".track-filter-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -361,21 +416,20 @@ function validateSurveyForm() {
   const submitBtn = document.getElementById("submitSurveyBtn");
 
   counter.textContent = `${commentLen} / 34+ chars`;
-  if (commentLen > 33) {
-    counter.className = "text-xs font-bold text-emerald-600";
-  } else {
-    counter.className = "text-xs font-bold text-amber-600";
-  }
+  counter.className = commentLen > 33
+    ? "text-xs font-bold text-emerald-600"
+    : "text-xs font-bold text-amber-600";
 
   submitBtn.disabled = !(commentLen > 33 && npsSelected && checked);
 }
 
-function getCountdownLabel(dateStr) {
-  const target = new Date(`${dateStr}T15:30:00-08:00`);
+function getCountdownLabel(rawDate) {
+  const cleanDate = String(rawDate || "").slice(0, 10);
+  const target = new Date(`${cleanDate}T15:30:00-08:00`);
   const now = new Date();
   const diffMs = target - now;
 
-  if (diffMs <= 0) return { unlockedByTime: true, label: "Live / Unlocked" };
+  if (isNaN(diffMs) || diffMs <= 0) return { unlockedByTime: true, label: "Live / Unlocked" };
 
   const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
   const hours = Math.floor((diffMs / (1000 * 60 * 60)) % 24);
@@ -401,15 +455,17 @@ function renderSessions() {
   filtered.forEach((session, idx) => {
     const sid = session.Session_ID;
     const title = session["Event / Session Title"];
-    const dateStr = session.Date;
-    const timeRange = `${session["Start Time"]} – ${session["End Time"]} PT`;
+    const formattedDate = formatSessionDate(session.Date);
+    const startTime = formatSessionTime(session["Start Time"], "3:30 PM");
+    const endTime = formatSessionTime(session["End Time"], "5:00 PM");
+    const timeRange = `${startTime} – ${endTime} PT`;
     const host = session.Assignee || "Julie Hoang";
     const prompt = session.Homework_Prompt || "Complete session action item.";
 
     const surveyDone = completedSurveys.has(sid);
     const hwDone = completedHomework.has(sid);
 
-    const timeStatus = getCountdownLabel(dateStr);
+    const timeStatus = getCountdownLabel(session.Date);
     const prevSession = idx > 0 ? filtered[idx - 1] : null;
     const prereqMet = !prevSession || completedSurveys.has(prevSession.Session_ID);
     const isUnlocked = previewUnlockAll || (timeStatus.unlockedByTime && prereqMet);
@@ -435,14 +491,14 @@ function renderSessions() {
     card.innerHTML = `
       <div>
         <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">${session.Day || "Tue"}, ${dateStr} • ${timeRange}</span>
+          <span class="text-xs font-bold text-slate-500">${formattedDate} • ${timeRange}</span>
           ${statusBadgeHtml}
         </div>
-        <h3 class="text-base font-extrabold text-brand-charcoal leading-snug">${title}</h3>
-        <p class="text-xs text-slate-500 mt-1">Facilitator: <strong>${host}</strong> • Location: ${session.Location || "Zoom"}</p>
+        <h3 class="text-base font-extrabold text-brand-charcoal leading-snug">${escapeHtml(title)}</h3>
+        <p class="text-xs text-slate-500 mt-1">Facilitator: <strong>${escapeHtml(host)}</strong> • Location: ${escapeHtml(session.Location || "Zoom")}</p>
         <div class="mt-3 pt-3 border-t border-slate-100">
           <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Action-Plan Homework</p>
-          <p class="text-xs text-slate-700 mt-0.5 leading-relaxed">${prompt}</p>
+          <p class="text-xs text-slate-700 mt-0.5 leading-relaxed">${escapeHtml(prompt)}</p>
         </div>
       </div>
 
@@ -477,8 +533,9 @@ function renderSessions() {
       const session = dashboardCache.sessions.find(s => s.Session_ID === sid);
       if (!session) return;
 
+      const startTime = formatSessionTime(session["Start Time"], "3:30 PM");
       document.getElementById("surveySessionId").value = sid;
-      document.getElementById("surveyModalDate").textContent = `${session.Day}, ${session.Date} • ${session["Start Time"]} PT`;
+      document.getElementById("surveyModalDate").textContent = `${formatSessionDate(session.Date)} • ${startTime} PT`;
       document.getElementById("surveyModalTitle").textContent = session["Event / Session Title"];
       document.getElementById("attendanceConfirmCheck").checked = false;
       document.getElementById("selectedNpsScore").value = "";
@@ -504,4 +561,145 @@ function renderSessions() {
       document.getElementById("homeworkModal").classList.remove("hidden");
     });
   });
+}
+
+// =========================================================
+// PHASE 6: VISUAL LEADERBOARD CHART & BADGES SHOWCASE
+// =========================================================
+function renderLeaderboard() {
+  if (!dashboardCache || !dashboardCache.leaderboard) return;
+  const container = document.getElementById("leaderboardContainer");
+  const rows = dashboardCache.leaderboard;
+  const maxPoints = Math.max(100, ...rows.map(r => Number(r.totalPoints || 0)));
+
+  const updatedTime = new Date().toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+
+  let chartBarsHtml = rows.map((member, index) => {
+    const rank = index + 1;
+    const pts = Number(member.totalPoints || 0);
+    const pct = Math.max(6, Math.round((pts / maxPoints) * 100));
+    const isMe =
+      member.fullName === currentUser.fullName &&
+      member.businessName === currentUser.businessName;
+
+    let rankMedal = `#${rank}`;
+    let barColor = "bg-brand-charcoal";
+    if (rank === 1) {
+      rankMedal = "🥇 #1";
+      barColor = "bg-amber-500";
+    } else if (rank === 2) {
+      rankMedal = "🥈 #2";
+      barColor = "bg-slate-600";
+    } else if (rank === 3) {
+      rankMedal = "🥉 #3";
+      barColor = "bg-amber-700";
+    }
+
+    return `
+      <div class="p-3.5 rounded-xl border ${isMe ? "bg-amber-50/70 border-amber-300" : "bg-slate-50/60 border-slate-200/80"}">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-brand-charcoal">${rankMedal}</span>
+            <div>
+              <span class="text-sm font-extrabold text-brand-charcoal">${escapeHtml(member.fullName)}</span>
+              ${isMe ? `<span class="ml-1.5 text-[10px] font-bold uppercase tracking-wider bg-amber-600 text-white px-2 py-0.5 rounded-full">You</span>` : ""}
+              <span class="block sm:inline sm:ml-2 text-xs text-slate-500">${escapeHtml(member.businessName)}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 text-xs font-bold">
+            <span class="text-slate-600">🔥 ${member.streakCount || 0}</span>
+            <span class="text-slate-600">🎖️ ${member.badgeCount || 0}</span>
+            <span class="text-sm font-extrabold text-brand-charcoal">${pts.toLocaleString()} pts</span>
+          </div>
+        </div>
+        <div class="w-full bg-slate-200/80 rounded-full h-3 overflow-hidden">
+          <div class="${barColor} h-3 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  container.innerHTML = `
+    <div class="space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <h3 class="text-lg font-extrabold text-brand-charcoal">Live Cohort Standings &amp; Points Chart</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Auto-refreshes every 30 seconds • Last synced at ${updatedTime}</p>
+        </div>
+        <button id="manualRefreshLbBtn" type="button" class="self-start sm:self-auto text-xs font-bold bg-slate-100 hover:bg-slate-200 text-brand-charcoal px-3.5 py-2 rounded-xl transition">
+          ↻ Refresh Standings
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        ${chartBarsHtml || `<p class="text-sm text-slate-500">No cohort members registered yet.</p>`}
+      </div>
+    </div>
+  `;
+
+  const refreshBtn = document.getElementById("manualRefreshLbBtn");
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", async () => {
+      refreshBtn.textContent = "Syncing...";
+      await refreshDashboardData();
+      showToast("Leaderboard synced!");
+    });
+  }
+}
+
+function renderBadges() {
+  if (!dashboardCache || !dashboardCache.badges) return;
+  const container = document.getElementById("badgesContainer");
+  const earnedSet = new Set(currentUser.earnedBadges || []);
+
+  const cardsHtml = dashboardCache.badges.map(badge => {
+    const isEarned = earnedSet.has(badge.Badge_ID);
+    const iconRaw = String(badge.Icon || "🏅").trim();
+    const isImageUrl = iconRaw.startsWith("http://") || iconRaw.startsWith("https://") || iconRaw.startsWith("./");
+
+    const iconVisual = isImageUrl
+      ? `<img src="${escapeHtml(iconRaw)}" alt="${escapeHtml(badge.Badge_Name)}" class="w-12 h-12 object-contain mx-auto" />`
+      : `<div class="text-4xl leading-none">${escapeHtml(iconRaw)}</div>`;
+
+    return `
+      <div class="rounded-2xl border p-5 text-center flex flex-col justify-between transition ${
+        isEarned
+          ? "bg-white border-amber-300 shadow-xs"
+          : "bg-slate-50 border-slate-200/80 opacity-60 grayscale"
+      }">
+        <div>
+          <div class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-3 ${
+            isEarned ? "bg-amber-50 border border-amber-200" : "bg-slate-200/60"
+          }">
+            ${iconVisual}
+          </div>
+          <h4 class="text-sm font-extrabold text-brand-charcoal">${escapeHtml(badge.Badge_Name)}</h4>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${escapeHtml(badge.Description)}</p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100">
+          ${
+            isEarned
+              ? `<span class="inline-block text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">✓ Unlocked</span>`
+              : `<span class="inline-block text-[11px] font-semibold uppercase tracking-wider bg-slate-200 text-slate-600 px-3 py-1 rounded-full">🔒 Locked</span>`
+          }
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  container.innerHTML = `
+    <div class="space-y-5">
+      <div class="border-b border-slate-200 pb-4">
+        <h3 class="text-lg font-extrabold text-brand-charcoal">Passport Milestones &amp; Achievement Badges</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Badges unlock automatically as you attend sessions, build streaks, and submit action-plan homework on time.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        ${cardsHtml}
+      </div>
+    </div>
+  `;
 }
