@@ -11,12 +11,14 @@ let dashboardCache = null;
 let activeTrackFilter = "ALL";
 let previewUnlockAll = false;
 let autoRefreshTimer = null;
+let knowledgeEntries = [];
 
 document.addEventListener("DOMContentLoaded", () => {
   setupAuthTabs();
   setupForms();
   setupDashboardTabs();
   setupSessionControlsAndModals();
+  setupKnowledgeChatWidget();
 
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
@@ -59,7 +61,6 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-// Formats "2027-01-12" cleanly as "Tue, Jan 12, 2027" without UTC day-shift
 function formatSessionDate(rawDate) {
   const clean = String(rawDate || "").trim().slice(0, 10);
   const parts = clean.split("-");
@@ -77,7 +78,6 @@ function formatSessionDate(rawDate) {
   });
 }
 
-// Handles Google Sheets 1899-12-30 time serialization cleanly
 function formatSessionTime(rawTime, fallbackTime) {
   const val = String(rawTime || "").trim();
   if (!val || val.startsWith("1899-12-30")) {
@@ -702,4 +702,128 @@ function renderBadges() {
       </div>
     </div>
   `;
+}
+
+// =========================================================
+// PHASE 7: SMART KNOWLEDGE.TXT CONCIERGE SEARCH ENGINE
+// =========================================================
+async function setupKnowledgeChatWidget() {
+  const toggleBtn = document.getElementById("toggleKbChatBtn");
+  const closeBtn = document.getElementById("closeKbChatBtn");
+  const panel = document.getElementById("kbChatPanel");
+  const form = document.getElementById("kbChatForm");
+  const input = document.getElementById("kbChatInput");
+
+  toggleBtn.addEventListener("click", () => {
+    panel.classList.toggle("hidden");
+    if (!panel.classList.contains("hidden")) input.focus();
+  });
+
+  closeBtn.addEventListener("click", () => {
+    panel.classList.add("hidden");
+  });
+
+  // Load and parse knowledge.txt once on startup
+  try {
+    const res = await fetch("./knowledge.txt", { cache: "no-store" });
+    if (res.ok) {
+      const rawText = await res.text();
+      knowledgeEntries = parseKnowledgeText(rawText);
+    }
+  } catch (err) {
+    knowledgeEntries = [];
+  }
+
+  // Quick-question chips
+  document.querySelectorAll(".kb-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const q = chip.getAttribute("data-q");
+      handleUserQuestion(q);
+    });
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q) return;
+    input.value = "";
+    handleUserQuestion(q);
+  });
+}
+
+function parseKnowledgeText(raw) {
+  return raw
+    .split("===")
+    .map(block => block.trim())
+    .filter(Boolean)
+    .map(block => {
+      const qMatch = block.match(/^Q:\s*(.+)$/m);
+      const kMatch = block.match(/^KEYWORDS:\s*(.+)$/m);
+      const aMatch = block.match(/A:\s*([\s\S]+)$/);
+      return {
+        question: qMatch ? qMatch[1].trim() : "",
+        keywords: kMatch ? kMatch[1].toLowerCase().split(",").map(s => s.trim()).filter(Boolean) : [],
+        answer: aMatch ? aMatch[1].trim() : ""
+      };
+    })
+    .filter(entry => entry.answer.length > 0);
+}
+
+function findBestKnowledgeAnswer(query) {
+  if (!knowledgeEntries.length) {
+    return "Our program guide is currently updating. For immediate assistance, please email Julie Hoang at jhoang@f1stcp.com.";
+  }
+
+  const stopWords = new Set(["how", "what", "when", "where", "why", "who", "do", "does", "is", "are", "the", "a", "an", "to", "for", "in", "on", "of", "my", "i", "can"]);
+  const cleanQuery = query.toLowerCase().replace(/[^a-z0-9\s:]/g, " ");
+  const tokens = cleanQuery.split(/\s+/).filter(w => w.length > 1 && !stopWords.has(w));
+
+  let bestEntry = null;
+  let bestScore = 0;
+
+  knowledgeEntries.forEach(entry => {
+    let score = 0;
+    const qLower = entry.question.toLowerCase();
+
+    // Direct keyword phrase boost
+    entry.keywords.forEach(kw => {
+      if (cleanQuery.includes(kw)) score += 6;
+    });
+
+    // Individual word overlap against question & keywords
+    tokens.forEach(token => {
+      if (qLower.includes(token)) score += 3;
+      if (entry.keywords.some(kw => kw.includes(token))) score += 2;
+    });
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestEntry = entry;
+    }
+  });
+
+  if (bestEntry && bestScore >= 2) {
+    return bestEntry.answer;
+  }
+
+  return "I didn't find an exact match for that in our Passport guide. Try asking about points, session times, the 34-character survey rule, badges, or email Julie Hoang at jhoang@f1stcp.com.";
+}
+
+function handleUserQuestion(questionText) {
+  const feed = document.getElementById("kbChatMessages");
+
+  // User bubble
+  const userBubble = document.createElement("div");
+  userBubble.className = "ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl rounded-tr-xs px-3.5 py-2.5 leading-relaxed";
+  userBubble.textContent = questionText;
+  feed.appendChild(userBubble);
+
+  // Bot answer bubble (clean A: block only)
+  const answerText = findBestKnowledgeAnswer(questionText);
+  const botBubble = document.createElement("div");
+  botBubble.className = "mr-auto max-w-[92%] bg-white border border-slate-200 text-slate-700 rounded-2xl rounded-tl-xs px-3.5 py-2.5 leading-relaxed shadow-2xs whitespace-pre-line";
+  botBubble.textContent = answerText;
+  feed.appendChild(botBubble);
+
+  feed.scrollTop = feed.scrollHeight;
 }

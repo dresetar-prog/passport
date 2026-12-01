@@ -200,7 +200,7 @@
   </main>
 
   <!-- VIEW 2: MAIN PORTAL DASHBOARD -->
-  <main id="dashboardView" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
+  <main id="dashboardView" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 pb-24 space-y-8">
     
     <!-- Top Welcome & KPI Summary Cards -->
     <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -420,6 +420,61 @@
         </div>
       </form>
     </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- COLLAPSIBLE BOTTOM-RIGHT KNOWLEDGE-BASE CONCIERGE WIDGET  -->
+  <!-- ========================================================= -->
+  <div id="kbChatWidget" class="fixed bottom-5 right-5 z-40 flex flex-col items-end">
+    <!-- Collapsible Chat Panel -->
+    <div id="kbChatPanel" class="hidden mb-3 w-[340px] sm:w-[380px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+      <!-- Chat Header -->
+      <div class="bg-brand-charcoal text-white px-4 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <div>
+            <p class="text-xs font-extrabold tracking-tight">Passport Program Concierge</p>
+            <p class="text-[10px] text-slate-300">Instant answers from our program guide</p>
+          </div>
+        </div>
+        <button id="closeKbChatBtn" type="button" class="text-slate-300 hover:text-white text-lg font-bold leading-none px-1">&times;</button>
+      </div>
+
+      <!-- Messages Feed -->
+      <div id="kbChatMessages" class="p-4 h-72 overflow-y-auto space-y-3 bg-slate-50 text-xs">
+        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-xs p-3 text-slate-700 leading-relaxed shadow-2xs">
+          Hi! Ask me anything about <strong>Passport Community</strong>—points, session schedules, NPS survey rules, badges, or support contacts.
+        </div>
+        <!-- Quick Suggested Prompts -->
+        <div id="kbQuickPrompts" class="flex flex-wrap gap-1.5 pt-1">
+          <button type="button" data-q="How do I earn points?" class="kb-chip text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-full transition">
+            How do I earn points?
+          </button>
+          <button type="button" data-q="When are sessions held?" class="kb-chip text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-full transition">
+            Session schedule?
+          </button>
+          <button type="button" data-q="Why is the survey button disabled?" class="kb-chip text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-full transition">
+            Survey 34-char rule?
+          </button>
+        </div>
+      </div>
+
+      <!-- Input Form -->
+      <form id="kbChatForm" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+        <input type="text" id="kbChatInput" placeholder="Ask a program question..." required
+          class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <button type="submit" class="bg-brand-charcoal hover:bg-slate-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition">
+          Ask
+        </button>
+      </form>
+    </div>
+
+    <!-- Floating Toggle Button -->
+    <button id="toggleKbChatBtn" type="button"
+      class="bg-brand-charcoal hover:bg-slate-800 text-white shadow-lg border border-slate-700 rounded-full px-4 py-3 flex items-center gap-2.5 text-xs font-extrabold transition">
+      <span class="text-base leading-none">💬</span>
+      <span>Program Q&amp;A</span>
+    </button>
   </div>
 
   <script src="app.js"></script>

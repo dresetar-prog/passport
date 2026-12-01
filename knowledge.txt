@@ -1,0 +1,48 @@
+﻿===
+Q: How do I earn points in Passport Community?
+KEYWORDS: points, score, earn, leaderboard, how many points, bonus, streak
+A: You earn points across four activities:
+• Account Creation: +50 welcome points automatically upon signup.
+• Session Attendance & NPS Survey: +100 points per session (plus a +25 point streak bonus starting on your 2nd consecutive session).
+• Action-Plan Homework: +100 points per completed assignment.
+• On-Time Homework Bonus: +50 extra points when submitted before the next weekly Masterclass begins.
+===
+Q: Why is the Submit button disabled on the Attendance & NPS Survey?
+KEYWORDS: survey, submit button, disabled, 33 characters, 34 characters, nps, check in, attendance
+A: To earn your +100 attendance points, all three fields in the check-in modal must be completed:
+1. Check the attendance confirmation box.
+2. Select a Net Promoter Score from 0 to 10.
+3. Write a specific session takeaway or feedback comment that is greater than 33 characters (34 characters or more). Watch the live counter at the top-right of the comment box turn green!
+===
+Q: When are the weekly Masterclass sessions held and where is the Zoom link?
+KEYWORDS: schedule, time, date, zoom, tuesday, when, 3:30, pacific, link, julie
+A: Passport Community Masterclass sessions meet on Tuesdays from 3:30 PM to 5:00 PM Pacific Time (America/Los_Angeles) via Zoom. Each 90-minute interactive session is facilitated by Julie Hoang (jhoang@f1stcp.com). Check the Masterclass Sessions tab for exact dates and topics across Masterclasses 5 through 9.
+===
+Q: How do sessions unlock? Why is a future session locked?
+KEYWORDS: locked, unlock, countdown, prerequisite, future, session locked, open
+A: Sessions unlock automatically based on two triggers:
+1. Schedule Timer: The session date and start time (3:30 PM PT) must arrive.
+2. Prerequisite Check: You must complete the attendance check-in for the prior session in that track.
+===
+Q: What are the five core growth pillars of Founders First CDC?
+KEYWORDS: pillars, growth pillars, operations, finance, sales, leadership, marketing, curriculum
+A: Founders First CDC organizes curriculum and founder milestones around five core business growth pillars: Operations, Finance, Sales, Leadership, and Marketing.
+===
+Q: How do I unlock badges?
+KEYWORDS: badges, milestones, achievements, pioneer, streak, ironclad, action taker
+A: Badges unlock automatically in your dashboard when you hit program milestones:
+• Passport Pioneer: Create your founder portal account.
+• First Session Checked In: Complete your first attendance + NPS survey.
+• 3-Session Momentum: Attend and survey 3 consecutive sessions.
+• Masterclass Ironclad: Complete all 8 sessions in a Masterclass track.
+• Action Taker: Submit your first homework assignment on time.
+• Marketing Growth Pillar: Complete all 8 sessions of Masterclass 5: Marketing.
+===
+Q: How do I turn on or stop SMS text reminders?
+KEYWORDS: sms, text, text message, phone, carrier, reminders, opt in, opt out, notifications
+A: Click the "SMS & Account Alerts" tab in your dashboard anytime to enable or disable infrequent SMS reminders, update your 10-digit mobile number, or change your wireless carrier.
+===
+Q: Who do I contact if I need program support or have a question about my account?
+KEYWORDS: help, support, contact, email, julie, david, issue, problem, pin, forgot
+A: For program schedule questions, reach out to Julie Hoang at jhoang@f1stcp.com. For portal account or technical questions, contact David Resetar at dresetar@f1stcp.com.
+===
