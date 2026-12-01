@@ -44,10 +44,10 @@ async function callApi(payload) {
 function showToast(message, isError = false) {
   const toast = document.getElementById("toastBanner");
   toast.textContent = message;
-  toast.className = `fixed top-20 right-4 z-50 max-w-sm text-sm px-4 py-3 rounded-xl shadow-lg border transition-all ${
+  toast.className = `fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm text-sm px-4 py-3 rounded-xl shadow-lg border transition-all ${
     isError
       ? "bg-red-900 text-white border-red-700"
-      : "bg-brand-charcoal text-white border-slate-700"
+      : "bg-brand-charcoal dark:bg-slate-800 text-white border-slate-700"
   }`;
   toast.classList.remove("hidden");
   setTimeout(() => toast.classList.add("hidden"), 4500);
@@ -105,15 +105,15 @@ function setupAuthTabs() {
   tabLoginBtn.addEventListener("click", () => {
     loginForm.classList.remove("hidden");
     registerForm.classList.add("hidden");
-    tabLoginBtn.className = "flex-1 py-2 text-sm font-bold rounded-lg bg-white text-brand-charcoal shadow-sm transition";
-    tabRegisterBtn.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-brand-charcoal transition";
+    tabLoginBtn.className = "flex-1 py-2 text-sm font-bold rounded-lg bg-white dark:bg-slate-700 text-brand-charcoal dark:text-white shadow-sm transition";
+    tabRegisterBtn.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition";
   });
 
   tabRegisterBtn.addEventListener("click", () => {
     registerForm.classList.remove("hidden");
     loginForm.classList.add("hidden");
-    tabRegisterBtn.className = "flex-1 py-2 text-sm font-bold rounded-lg bg-white text-brand-charcoal shadow-sm transition";
-    tabLoginBtn.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-brand-charcoal transition";
+    tabRegisterBtn.className = "flex-1 py-2 text-sm font-bold rounded-lg bg-white dark:bg-slate-700 text-brand-charcoal dark:text-white shadow-sm transition";
+    tabLoginBtn.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition";
   });
 
   const regSmsOptIn = document.getElementById("regSmsOptIn");
@@ -232,9 +232,9 @@ function setupDashboardTabs() {
     btn.addEventListener("click", () => {
       const targetId = btn.getAttribute("data-tab");
       buttons.forEach(b => {
-        b.className = "dash-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:text-brand-charcoal";
+        b.className = "dash-tab-btn px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-brand-charcoal dark:hover:text-white text-center";
       });
-      btn.className = "dash-tab-btn px-4 py-2 rounded-xl text-sm font-bold bg-brand-charcoal text-white shadow-sm";
+      btn.className = "dash-tab-btn px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm text-center";
 
       panels.forEach(p => p.classList.add("hidden"));
       document.getElementById(targetId).classList.remove("hidden");
@@ -302,7 +302,7 @@ function setupSessionControlsAndModals() {
     btn.addEventListener("click", () => {
       activeTrackFilter = btn.getAttribute("data-track");
       document.querySelectorAll(".track-filter-btn").forEach(b => {
-        b.className = "track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200";
+        b.className = "track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
       });
       btn.className = "track-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white";
       renderSessions();
@@ -319,13 +319,13 @@ function setupSessionControlsAndModals() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = i;
-    btn.className = "nps-score-btn py-2 rounded-lg border border-slate-300 text-xs font-bold hover:border-amber-500 transition";
+    btn.className = "nps-score-btn py-2.5 sm:py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-brand-charcoal dark:text-slate-200 hover:border-amber-500 transition";
     btn.addEventListener("click", () => {
       document.getElementById("selectedNpsScore").value = i;
       document.querySelectorAll(".nps-score-btn").forEach(b => {
-        b.className = "nps-score-btn py-2 rounded-lg border border-slate-300 text-xs font-bold hover:border-amber-500 transition";
+        b.className = "nps-score-btn py-2.5 sm:py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-brand-charcoal dark:text-slate-200 hover:border-amber-500 transition";
       });
-      btn.className = "nps-score-btn py-2 rounded-lg border-2 border-amber-600 bg-amber-600 text-white text-xs font-extrabold shadow-xs";
+      btn.className = "nps-score-btn py-2.5 sm:py-2 rounded-lg border-2 border-amber-600 bg-amber-600 text-white text-xs font-extrabold shadow-xs";
       validateSurveyForm();
     });
     npsGrid.appendChild(btn);
@@ -414,8 +414,8 @@ function validateSurveyForm() {
 
   counter.textContent = `${commentLen} / 34+ chars`;
   counter.className = commentLen > 33
-    ? "text-xs font-bold text-emerald-600"
-    : "text-xs font-bold text-amber-600";
+    ? "text-xs font-bold text-emerald-600 dark:text-emerald-400"
+    : "text-xs font-bold text-amber-600 dark:text-amber-400";
 
   submitBtn.disabled = !(commentLen > 33 && npsSelected && checked);
 }
@@ -470,52 +470,52 @@ function renderSessions() {
     const card = document.createElement("div");
     card.className = `rounded-2xl border p-5 flex flex-col justify-between transition ${
       isUnlocked
-        ? "bg-white border-slate-200 shadow-xs"
-        : "bg-slate-50/80 border-slate-200/70 opacity-85"
+        ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs"
+        : "bg-slate-50/80 dark:bg-slate-900/50 border-slate-200/70 dark:border-slate-800/70 opacity-85"
     }`;
 
     let statusBadgeHtml = "";
     if (surveyDone && hwDone) {
-      statusBadgeHtml = `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">Completed</span>`;
+      statusBadgeHtml = `<span class="text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-2.5 py-1 rounded-full shrink-0">Completed</span>`;
     } else if (isUnlocked) {
-      statusBadgeHtml = `<span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">Open Now</span>`;
+      statusBadgeHtml = `<span class="text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-full shrink-0">Open Now</span>`;
     } else if (!timeStatus.unlockedByTime) {
-      statusBadgeHtml = `<span class="text-[11px] font-semibold bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">${timeStatus.label}</span>`;
+      statusBadgeHtml = `<span class="text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-full shrink-0">${timeStatus.label}</span>`;
     } else {
-      statusBadgeHtml = `<span class="text-[11px] font-semibold bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">Complete Prior Session</span>`;
+      statusBadgeHtml = `<span class="text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-full shrink-0">Complete Prior Session</span>`;
     }
 
     card.innerHTML = `
       <div>
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">${formattedDate} • ${timeRange}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-bold text-slate-500 dark:text-slate-400">${formattedDate} • ${timeRange}</span>
           ${statusBadgeHtml}
         </div>
-        <h3 class="text-base font-extrabold text-brand-charcoal leading-snug">${escapeHtml(title)}</h3>
-        <p class="text-xs text-slate-500 mt-1">Facilitator: <strong>${escapeHtml(host)}</strong> • Location: ${escapeHtml(session.Location || "Zoom")}</p>
-        <div class="mt-3 pt-3 border-t border-slate-100">
+        <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white leading-snug">${escapeHtml(title)}</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Facilitator: <strong class="dark:text-slate-200">${escapeHtml(host)}</strong> • Location: ${escapeHtml(session.Location || "Zoom")}</p>
+        <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
           <p class="text-[11px] font-bold text-slate-400">Action-Plan Homework</p>
-          <p class="text-xs text-slate-700 mt-0.5 leading-relaxed">${escapeHtml(prompt)}</p>
+          <p class="text-xs text-slate-700 dark:text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(prompt)}</p>
         </div>
       </div>
 
-      <div class="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+      <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2">
         ${
           surveyDone
-            ? `<span class="flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Check-In Logged</span>`
-            : `<button data-sid="${sid}" class="open-survey-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl transition ${
+            ? `<span class="flex-1 text-center text-xs font-bold py-2.5 sm:py-2 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Check-In Logged</span>`
+            : `<button data-sid="${sid}" class="open-survey-btn flex-1 text-xs font-bold py-2.5 sm:py-2 px-3 rounded-xl transition ${
                 isUnlocked
-                  ? "bg-brand-charcoal hover:bg-slate-800 text-white"
-                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  ? "bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white"
+                  : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
               }" ${isUnlocked ? "" : "disabled"}>Check In Survey</button>`
         }
         ${
           hwDone
-            ? `<span class="flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Homework Submitted</span>`
-            : `<button data-sid="${sid}" class="open-hw-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl border transition ${
+            ? `<span class="flex-1 text-center text-xs font-bold py-2.5 sm:py-2 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Homework Submitted</span>`
+            : `<button data-sid="${sid}" class="open-hw-btn flex-1 text-xs font-bold py-2.5 sm:py-2 px-3 rounded-xl border transition ${
                 isUnlocked
-                  ? "border-slate-300 hover:border-brand-charcoal text-brand-charcoal bg-white"
-                  : "border-slate-200 text-slate-400 bg-slate-100 cursor-not-allowed"
+                  ? "border-slate-300 dark:border-slate-700 hover:border-brand-charcoal dark:hover:border-slate-500 text-brand-charcoal dark:text-slate-200 bg-white dark:bg-slate-800"
+                  : "border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600 bg-slate-100 dark:bg-slate-900 cursor-not-allowed"
               }" ${isUnlocked ? "" : "disabled"}>Submit Homework</button>`
         }
       </div>
@@ -538,7 +538,7 @@ function renderSessions() {
       document.getElementById("selectedNpsScore").value = "";
       document.getElementById("surveyCommentInput").value = "";
       document.querySelectorAll(".nps-score-btn").forEach(b => {
-        b.className = "nps-score-btn py-2 rounded-lg border border-slate-300 text-xs font-bold hover:border-amber-500 transition";
+        b.className = "nps-score-btn py-2.5 sm:py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-brand-charcoal dark:text-slate-200 hover:border-amber-500 transition";
       });
       validateSurveyForm();
       document.getElementById("surveyModal").classList.remove("hidden");
@@ -581,33 +581,33 @@ function renderLeaderboard() {
       member.businessName === currentUser.businessName;
 
     let rankLabel = `#${rank}`;
-    let barColor = "bg-brand-charcoal";
+    let barColor = "bg-brand-charcoal dark:bg-slate-400";
     if (rank === 1) {
       barColor = "bg-amber-500";
     } else if (rank === 2) {
-      barColor = "bg-slate-600";
+      barColor = "bg-slate-600 dark:bg-slate-500";
     } else if (rank === 3) {
       barColor = "bg-amber-700";
     }
 
     return `
-      <div class="p-3.5 rounded-xl border ${isMe ? "bg-amber-50/70 border-amber-300" : "bg-slate-50/60 border-slate-200/80"}">
+      <div class="p-3.5 rounded-xl border ${isMe ? "bg-amber-50/70 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700" : "bg-slate-50/60 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80"}">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex items-center gap-2.5">
-            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-brand-charcoal">${rankLabel}</span>
+            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-brand-charcoal dark:text-white">${rankLabel}</span>
             <div>
-              <span class="text-sm font-extrabold text-brand-charcoal">${escapeHtml(member.fullName)}</span>
+              <span class="text-sm font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(member.fullName)}</span>
               ${isMe ? `<span class="ml-1.5 text-[10px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">You</span>` : ""}
-              <span class="block sm:inline sm:ml-2 text-xs text-slate-500">${escapeHtml(member.businessName)}</span>
+              <span class="block sm:inline sm:ml-2 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(member.businessName)}</span>
             </div>
           </div>
           <div class="flex items-center gap-3 text-xs font-bold">
-            <span class="text-slate-600">${member.streakCount || 0} streak</span>
-            <span class="text-slate-600">${member.badgeCount || 0} badges</span>
-            <span class="text-sm font-extrabold text-brand-charcoal">${pts.toLocaleString()} pts</span>
+            <span class="text-slate-600 dark:text-slate-300">${member.streakCount || 0} streak</span>
+            <span class="text-slate-600 dark:text-slate-300">${member.badgeCount || 0} badges</span>
+            <span class="text-sm font-extrabold text-brand-charcoal dark:text-white">${pts.toLocaleString()} pts</span>
           </div>
         </div>
-        <div class="w-full bg-slate-200/80 rounded-full h-3 overflow-hidden">
+        <div class="w-full bg-slate-200/80 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
           <div class="${barColor} h-3 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
         </div>
       </div>
@@ -616,18 +616,18 @@ function renderLeaderboard() {
 
   container.innerHTML = `
     <div class="space-y-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
-          <h3 class="text-lg font-extrabold text-brand-charcoal">Live Cohort Standings</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Auto-refreshes every 30 seconds • Last synced at ${updatedTime}</p>
+          <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">Live Cohort Standings</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Auto-refreshes every 30 seconds • Last synced at ${updatedTime}</p>
         </div>
-        <button id="manualRefreshLbBtn" type="button" class="self-start sm:self-auto text-xs font-bold bg-slate-100 hover:bg-slate-200 text-brand-charcoal px-3.5 py-2 rounded-xl transition">
+        <button id="manualRefreshLbBtn" type="button" class="self-start sm:self-auto text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-brand-charcoal dark:text-white px-3.5 py-2 rounded-xl transition">
           Refresh Standings
         </button>
       </div>
 
       <div class="space-y-3">
-        ${chartBarsHtml || `<p class="text-sm text-slate-500">No cohort members registered yet.</p>`}
+        ${chartBarsHtml || `<p class="text-sm text-slate-500 dark:text-slate-400">No cohort members registered yet.</p>`}
       </div>
     </div>
   `;
@@ -659,23 +659,23 @@ function renderBadges() {
     return `
       <div class="rounded-2xl border p-5 text-center flex flex-col justify-between transition ${
         isEarned
-          ? "bg-white border-amber-300 shadow-xs"
-          : "bg-slate-50 border-slate-200/80 opacity-60 grayscale"
+          ? "bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-700 shadow-xs"
+          : "bg-slate-50 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800 opacity-60 grayscale"
       }">
         <div>
           <div class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-3 ${
-            isEarned ? "bg-amber-50 border border-amber-200" : "bg-slate-200/60"
+            isEarned ? "bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800" : "bg-slate-200/60 dark:bg-slate-800"
           }">
             ${iconVisual}
           </div>
-          <h4 class="text-sm font-extrabold text-brand-charcoal">${escapeHtml(badge.Badge_Name)}</h4>
-          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${escapeHtml(badge.Description)}</p>
+          <h4 class="text-sm font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(badge.Badge_Name)}</h4>
+          <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">${escapeHtml(badge.Description)}</p>
         </div>
-        <div class="mt-4 pt-3 border-t border-slate-100">
+        <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
           ${
             isEarned
-              ? `<span class="inline-block text-[11px] font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">Unlocked</span>`
-              : `<span class="inline-block text-[11px] font-semibold bg-slate-200 text-slate-600 px-3 py-1 rounded-full">Locked</span>`
+              ? `<span class="inline-block text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-3 py-1 rounded-full">Unlocked</span>`
+              : `<span class="inline-block text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-3 py-1 rounded-full">Locked</span>`
           }
         </div>
       </div>
@@ -684,9 +684,9 @@ function renderBadges() {
 
   container.innerHTML = `
     <div class="space-y-5">
-      <div class="border-b border-slate-200 pb-4">
-        <h3 class="text-lg font-extrabold text-brand-charcoal">Passport Achievement Badges</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Badges unlock automatically as you attend sessions, build streaks, and submit action-plan homework on time.</p>
+      <div class="border-b border-slate-200 dark:border-slate-800 pb-4">
+        <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">Passport Achievement Badges</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Badges unlock automatically as you attend sessions, build streaks, and submit action-plan homework on time.</p>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         ${cardsHtml}
@@ -797,13 +797,13 @@ function handleUserQuestion(questionText) {
   const feed = document.getElementById("kbChatMessages");
 
   const userBubble = document.createElement("div");
-  userBubble.className = "ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl rounded-tr-xs px-3.5 py-2.5 leading-relaxed";
+  userBubble.className = "ml-auto max-w-[85%] bg-brand-charcoal dark:bg-amber-600 text-white rounded-2xl rounded-tr-xs px-3.5 py-2.5 leading-relaxed";
   userBubble.textContent = questionText;
   feed.appendChild(userBubble);
 
   const answerText = findBestKnowledgeAnswer(questionText);
   const botBubble = document.createElement("div");
-  botBubble.className = "mr-auto max-w-[92%] bg-white border border-slate-200 text-slate-700 rounded-2xl rounded-tl-xs px-3.5 py-2.5 leading-relaxed shadow-2xs whitespace-pre-line";
+  botBubble.className = "mr-auto max-w-[92%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl rounded-tl-xs px-3.5 py-2.5 leading-relaxed shadow-2xs whitespace-pre-line";
   botBubble.textContent = answerText;
   feed.appendChild(botBubble);
 
