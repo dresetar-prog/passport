@@ -275,6 +275,17 @@ async function refreshDashboardData(isSilent = false) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(currentUser));
         updateHeaderAndStats();
       }
+      const isAdmin = Boolean(data.isAdmin);
+      const trackBadge = document.getElementById("activeTrackBadge");
+      const filterBar = document.getElementById("trackFilterBar");
+      const previewWrap = document.getElementById("previewModeWrapper");
+      if (trackBadge) trackBadge.textContent = `Current & Upcoming: ${data.activeMasterclass || "Masterclass 5"}`;
+      if (filterBar) filterBar.classList.toggle("hidden", !isAdmin);
+      if (previewWrap) previewWrap.classList.toggle("hidden", !isAdmin);
+      if (!isAdmin) {
+        previewUnlockAll = false;
+        activeTrackFilter = "ALL";
+      }
       renderSessions();
       renderLeaderboard();
       renderBadges();
@@ -305,13 +316,35 @@ function setupSessionControlsAndModals() {
         b.className = "track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
       });
       btn.className = "track-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white";
+      const isAdmin = Boolean(data.isAdmin);
+      const trackBadge = document.getElementById("activeTrackBadge");
+      const filterBar = document.getElementById("trackFilterBar");
+      const previewWrap = document.getElementById("previewModeWrapper");
+      if (trackBadge) trackBadge.textContent = `Current & Upcoming: ${data.activeMasterclass || "Masterclass 5"}`;
+      if (filterBar) filterBar.classList.toggle("hidden", !isAdmin);
+      if (previewWrap) previewWrap.classList.toggle("hidden", !isAdmin);
+      if (!isAdmin) {
+        previewUnlockAll = false;
+        activeTrackFilter = "ALL";
+      }
       renderSessions();
     });
   });
 
   document.getElementById("previewUnlockToggle").addEventListener("change", (e) => {
     previewUnlockAll = e.target.checked;
-    renderSessions();
+    const isAdmin = Boolean(data.isAdmin);
+      const trackBadge = document.getElementById("activeTrackBadge");
+      const filterBar = document.getElementById("trackFilterBar");
+      const previewWrap = document.getElementById("previewModeWrapper");
+      if (trackBadge) trackBadge.textContent = `Current & Upcoming: ${data.activeMasterclass || "Masterclass 5"}`;
+      if (filterBar) filterBar.classList.toggle("hidden", !isAdmin);
+      if (previewWrap) previewWrap.classList.toggle("hidden", !isAdmin);
+      if (!isAdmin) {
+        previewUnlockAll = false;
+        activeTrackFilter = "ALL";
+      }
+      renderSessions();
   });
 
   const npsGrid = document.getElementById("npsButtonGrid");
@@ -564,7 +597,7 @@ function renderLeaderboard() {
   if (!dashboardCache || !dashboardCache.leaderboard) return;
   const container = document.getElementById("leaderboardContainer");
   const rows = dashboardCache.leaderboard;
-  const maxPoints = Math.max(100, ...rows.map(r => Number(r.totalPoints || 0)));
+  const maxPoints = Math.max(100, ...rows.map(r => Number(r.periodPoints ?? r.totalPoints ?? 0)));
 
   const updatedTime = new Date().toLocaleTimeString("en-US", {
     hour: "numeric",
@@ -574,7 +607,7 @@ function renderLeaderboard() {
 
   let chartBarsHtml = rows.map((member, index) => {
     const rank = index + 1;
-    const pts = Number(member.totalPoints || 0);
+    const pts = Number(member.periodPoints ?? member.totalPoints ?? 0);
     const pct = Math.max(6, Math.round((pts / maxPoints) * 100));
     const isMe =
       member.fullName === currentUser.fullName &&
@@ -618,7 +651,7 @@ function renderLeaderboard() {
     <div class="space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
-          <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">Live Cohort Standings</h3>
+          <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">Live Cohort Standings (${escapeHtml(dashboardCache.activeMasterclass || "Current Masterclass")})</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Auto-refreshes every 30 seconds • Last synced at ${updatedTime}</p>
         </div>
         <button id="manualRefreshLbBtn" type="button" class="self-start sm:self-auto text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-brand-charcoal dark:text-white px-3.5 py-2 rounded-xl transition">
@@ -669,7 +702,7 @@ function renderBadges() {
             ${iconVisual}
           </div>
           <h4 class="text-sm font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(badge.Badge_Name)}</h4>
-          <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">${escapeHtml(badge.Description)}</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">${escapeHtml(String(badge.Description || "").replace(/\bNPS\b/g, "check-in"))}</p>
         </div>
         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
           ${
@@ -809,3 +842,4 @@ function handleUserQuestion(questionText) {
 
   feed.scrollTop = feed.scrollHeight;
 }
+
