@@ -1,5 +1,5 @@
 ﻿/**
- * PASSPORT COMMUNITY - FRONTEND CONTROLLER
+ * Passport Community - Frontend Controller
  * Founders First CDC (passport.foundersfirstcdc.org)
  */
 
@@ -183,7 +183,7 @@ function setupForms() {
       showToast("Network error creating account.", true);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Create Account & Earn +50 Welcome Points";
+      btn.textContent = "Create Account for +50 Welcome Points";
     }
   });
 
@@ -288,7 +288,7 @@ function updateHeaderAndStats() {
   document.getElementById("navUserName").textContent = currentUser.fullName;
   document.getElementById("navBusinessName").textContent = currentUser.businessName;
   document.getElementById("navPointsBadge").textContent = `${currentUser.totalPoints || 0} pts`;
-  document.getElementById("navStreakBadge").textContent = `🔥 ${currentUser.streakCount || 0} streak`;
+  document.getElementById("navStreakBadge").textContent = `${currentUser.streakCount || 0} streak`;
 
   document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${currentUser.fullName}`;
   document.getElementById("dashBusinessSubtitle").textContent = `${currentUser.businessName} • ${currentUser.email}`;
@@ -297,9 +297,6 @@ function updateHeaderAndStats() {
   document.getElementById("statBadgesCount").textContent = (currentUser.earnedBadges || []).length;
 }
 
-// =========================================================
-// PHASE 5: SESSIONS, TIME-GATING, NPS SURVEY & HOMEWORK
-// =========================================================
 function setupSessionControlsAndModals() {
   document.querySelectorAll(".track-filter-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -362,13 +359,13 @@ function setupSessionControlsAndModals() {
         showToast(res.error || "Could not submit survey.", true);
       } else {
         closeSurvey();
-        showToast(`Attendance & NPS recorded! +${res.pointsEarned} pts earned!`);
+        showToast(`Check-in survey recorded! +${res.pointsEarned} pts earned!`);
         await refreshDashboardData();
       }
     } catch (err) {
       showToast("Network error submitting survey.", true);
     } finally {
-      btn.textContent = "Record Attendance & Earn Points";
+      btn.textContent = "Submit Check In Survey";
       validateSurveyForm();
     }
   });
@@ -479,13 +476,13 @@ function renderSessions() {
 
     let statusBadgeHtml = "";
     if (surveyDone && hwDone) {
-      statusBadgeHtml = `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">✓ Completed</span>`;
+      statusBadgeHtml = `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">Completed</span>`;
     } else if (isUnlocked) {
-      statusBadgeHtml = `<span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">🔓 Open Now</span>`;
+      statusBadgeHtml = `<span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">Open Now</span>`;
     } else if (!timeStatus.unlockedByTime) {
-      statusBadgeHtml = `<span class="text-[11px] font-semibold bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">⏳ ${timeStatus.label}</span>`;
+      statusBadgeHtml = `<span class="text-[11px] font-semibold bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">${timeStatus.label}</span>`;
     } else {
-      statusBadgeHtml = `<span class="text-[11px] font-semibold bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">🔒 Complete Prior Session</span>`;
+      statusBadgeHtml = `<span class="text-[11px] font-semibold bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">Complete Prior Session</span>`;
     }
 
     card.innerHTML = `
@@ -497,7 +494,7 @@ function renderSessions() {
         <h3 class="text-base font-extrabold text-brand-charcoal leading-snug">${escapeHtml(title)}</h3>
         <p class="text-xs text-slate-500 mt-1">Facilitator: <strong>${escapeHtml(host)}</strong> • Location: ${escapeHtml(session.Location || "Zoom")}</p>
         <div class="mt-3 pt-3 border-t border-slate-100">
-          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Action-Plan Homework</p>
+          <p class="text-[11px] font-bold text-slate-400">Action-Plan Homework</p>
           <p class="text-xs text-slate-700 mt-0.5 leading-relaxed">${escapeHtml(prompt)}</p>
         </div>
       </div>
@@ -505,16 +502,16 @@ function renderSessions() {
       <div class="mt-5 pt-3 border-t border-slate-100 flex flex-wrap gap-2">
         ${
           surveyDone
-            ? `<span class="flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Attendance &amp; NPS Logged</span>`
+            ? `<span class="flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Check-In Logged</span>`
             : `<button data-sid="${sid}" class="open-survey-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl transition ${
                 isUnlocked
                   ? "bg-brand-charcoal hover:bg-slate-800 text-white"
                   : "bg-slate-200 text-slate-400 cursor-not-allowed"
-              }" ${isUnlocked ? "" : "disabled"}>Check In &amp; NPS Survey</button>`
+              }" ${isUnlocked ? "" : "disabled"}>Check In Survey</button>`
         }
         ${
           hwDone
-            ? `<span class="flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Homework Submitted</span>`
+            ? `<span class="flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Homework Submitted</span>`
             : `<button data-sid="${sid}" class="open-hw-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl border transition ${
                 isUnlocked
                   ? "border-slate-300 hover:border-brand-charcoal text-brand-charcoal bg-white"
@@ -563,9 +560,6 @@ function renderSessions() {
   });
 }
 
-// =========================================================
-// PHASE 6: VISUAL LEADERBOARD CHART & BADGES SHOWCASE
-// =========================================================
 function renderLeaderboard() {
   if (!dashboardCache || !dashboardCache.leaderboard) return;
   const container = document.getElementById("leaderboardContainer");
@@ -586,16 +580,13 @@ function renderLeaderboard() {
       member.fullName === currentUser.fullName &&
       member.businessName === currentUser.businessName;
 
-    let rankMedal = `#${rank}`;
+    let rankLabel = `#${rank}`;
     let barColor = "bg-brand-charcoal";
     if (rank === 1) {
-      rankMedal = "🥇 #1";
       barColor = "bg-amber-500";
     } else if (rank === 2) {
-      rankMedal = "🥈 #2";
       barColor = "bg-slate-600";
     } else if (rank === 3) {
-      rankMedal = "🥉 #3";
       barColor = "bg-amber-700";
     }
 
@@ -603,16 +594,16 @@ function renderLeaderboard() {
       <div class="p-3.5 rounded-xl border ${isMe ? "bg-amber-50/70 border-amber-300" : "bg-slate-50/60 border-slate-200/80"}">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex items-center gap-2.5">
-            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-brand-charcoal">${rankMedal}</span>
+            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-brand-charcoal">${rankLabel}</span>
             <div>
               <span class="text-sm font-extrabold text-brand-charcoal">${escapeHtml(member.fullName)}</span>
-              ${isMe ? `<span class="ml-1.5 text-[10px] font-bold uppercase tracking-wider bg-amber-600 text-white px-2 py-0.5 rounded-full">You</span>` : ""}
+              ${isMe ? `<span class="ml-1.5 text-[10px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">You</span>` : ""}
               <span class="block sm:inline sm:ml-2 text-xs text-slate-500">${escapeHtml(member.businessName)}</span>
             </div>
           </div>
           <div class="flex items-center gap-3 text-xs font-bold">
-            <span class="text-slate-600">🔥 ${member.streakCount || 0}</span>
-            <span class="text-slate-600">🎖️ ${member.badgeCount || 0}</span>
+            <span class="text-slate-600">${member.streakCount || 0} streak</span>
+            <span class="text-slate-600">${member.badgeCount || 0} badges</span>
             <span class="text-sm font-extrabold text-brand-charcoal">${pts.toLocaleString()} pts</span>
           </div>
         </div>
@@ -627,11 +618,11 @@ function renderLeaderboard() {
     <div class="space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
-          <h3 class="text-lg font-extrabold text-brand-charcoal">Live Cohort Standings &amp; Points Chart</h3>
+          <h3 class="text-lg font-extrabold text-brand-charcoal">Live Cohort Standings</h3>
           <p class="text-xs text-slate-500 mt-0.5">Auto-refreshes every 30 seconds • Last synced at ${updatedTime}</p>
         </div>
         <button id="manualRefreshLbBtn" type="button" class="self-start sm:self-auto text-xs font-bold bg-slate-100 hover:bg-slate-200 text-brand-charcoal px-3.5 py-2 rounded-xl transition">
-          ↻ Refresh Standings
+          Refresh Standings
         </button>
       </div>
 
@@ -683,8 +674,8 @@ function renderBadges() {
         <div class="mt-4 pt-3 border-t border-slate-100">
           ${
             isEarned
-              ? `<span class="inline-block text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">✓ Unlocked</span>`
-              : `<span class="inline-block text-[11px] font-semibold uppercase tracking-wider bg-slate-200 text-slate-600 px-3 py-1 rounded-full">🔒 Locked</span>`
+              ? `<span class="inline-block text-[11px] font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">Unlocked</span>`
+              : `<span class="inline-block text-[11px] font-semibold bg-slate-200 text-slate-600 px-3 py-1 rounded-full">Locked</span>`
           }
         </div>
       </div>
@@ -694,7 +685,7 @@ function renderBadges() {
   container.innerHTML = `
     <div class="space-y-5">
       <div class="border-b border-slate-200 pb-4">
-        <h3 class="text-lg font-extrabold text-brand-charcoal">Passport Milestones &amp; Achievement Badges</h3>
+        <h3 class="text-lg font-extrabold text-brand-charcoal">Passport Achievement Badges</h3>
         <p class="text-xs text-slate-500 mt-0.5">Badges unlock automatically as you attend sessions, build streaks, and submit action-plan homework on time.</p>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -704,9 +695,6 @@ function renderBadges() {
   `;
 }
 
-// =========================================================
-// PHASE 7: SMART KNOWLEDGE.TXT CONCIERGE SEARCH ENGINE
-// =========================================================
 async function setupKnowledgeChatWidget() {
   const toggleBtn = document.getElementById("toggleKbChatBtn");
   const closeBtn = document.getElementById("closeKbChatBtn");
@@ -723,7 +711,6 @@ async function setupKnowledgeChatWidget() {
     panel.classList.add("hidden");
   });
 
-  // Load and parse knowledge.txt once on startup
   try {
     const res = await fetch("./knowledge.txt", { cache: "no-store" });
     if (res.ok) {
@@ -734,7 +721,6 @@ async function setupKnowledgeChatWidget() {
     knowledgeEntries = [];
   }
 
-  // Quick-question chips
   document.querySelectorAll(".kb-chip").forEach(chip => {
     chip.addEventListener("click", () => {
       const q = chip.getAttribute("data-q");
@@ -785,12 +771,10 @@ function findBestKnowledgeAnswer(query) {
     let score = 0;
     const qLower = entry.question.toLowerCase();
 
-    // Direct keyword phrase boost
     entry.keywords.forEach(kw => {
       if (cleanQuery.includes(kw)) score += 6;
     });
 
-    // Individual word overlap against question & keywords
     tokens.forEach(token => {
       if (qLower.includes(token)) score += 3;
       if (entry.keywords.some(kw => kw.includes(token))) score += 2;
@@ -812,13 +796,11 @@ function findBestKnowledgeAnswer(query) {
 function handleUserQuestion(questionText) {
   const feed = document.getElementById("kbChatMessages");
 
-  // User bubble
   const userBubble = document.createElement("div");
   userBubble.className = "ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl rounded-tr-xs px-3.5 py-2.5 leading-relaxed";
   userBubble.textContent = questionText;
   feed.appendChild(userBubble);
 
-  // Bot answer bubble (clean A: block only)
   const answerText = findBestKnowledgeAnswer(questionText);
   const botBubble = document.createElement("div");
   botBubble.className = "mr-auto max-w-[92%] bg-white border border-slate-200 text-slate-700 rounded-2xl rounded-tl-xs px-3.5 py-2.5 leading-relaxed shadow-2xs whitespace-pre-line";
