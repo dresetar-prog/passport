@@ -292,6 +292,7 @@ async function refreshDashboardData(isSilent = false) {
     }
   } catch (err) {
     if (!isSilent) showToast("Could not sync live dashboard data.", true);
+    document.getElementById("sessionsContainer").innerHTML = `<div class="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl p-6 text-sm text-red-800 dark:text-red-300 col-span-full">Connection error syncing dashboard. Check Apps Script deployment or hard-refresh the page.</div>`;
   }
 }
 
@@ -852,3 +853,4 @@ document.addEventListener("change", (e) => {
     renderSessions();
   }
 });
+
