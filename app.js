@@ -388,10 +388,23 @@ function updateHeaderAndStats() {
   const zoomBtn = document.getElementById("heroZoomBtn");
   if (dashboardCache && dashboardCache.nextSession) {
     const ns = dashboardCache.nextSession;
-    setTxt("statNextClass", `${formatSessionDate(ns.Date)} • ${formatSessionTime(ns["Start Time"], "3:30 PM")} PT`);
-    if (zoomBtn && ns.Zoom_Link) {
-      zoomBtn.href = ns.Zoom_Link;
-      zoomBtn.classList.remove("hidden");
+    const isClosed = Boolean(dashboardCache.activeTrackLocked && !dashboardCache.isAdmin);
+    setTxt("statNextClass", isClosed
+      ? `${dashboardCache.activeMasterclass} Concluded • Standings Locked`
+      : `${formatSessionDate(ns.Date)} • ${formatSessionTime(ns["Start Time"], "3:30 PM")} PT`
+    );
+    if (zoomBtn) {
+      if (isClosed || !ns.Zoom_Link) {
+        zoomBtn.removeAttribute("href");
+        zoomBtn.setAttribute("aria-disabled", "true");
+        zoomBtn.className = "inline-flex items-center justify-center gap-2 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-bold text-sm px-6 py-3.5 rounded-xl cursor-not-allowed select-none shrink-0";
+        zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>Zoom Closed • Standings Locked</span>`;
+      } else {
+        zoomBtn.href = ns.Zoom_Link;
+        zoomBtn.removeAttribute("aria-disabled");
+        zoomBtn.className = "inline-flex items-center justify-center gap-2.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white font-extrabold text-sm px-6 py-3.5 rounded-xl shadow-sm transition shrink-0";
+        zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Join Zoom Session</span>`;
+      }
     }
   }
 
@@ -629,10 +642,11 @@ function renderSessions() {
     const surveyDone = completedSurveys.has(sid);
     const hwDone = completedHomework.has(sid);
 
+    const trackLocked = Boolean(session.isTrackLocked && !dashboardCache.isAdmin);
     const timeStatus = getCountdownLabel(session.Date);
     const prevSession = idx > 0 ? filtered[idx - 1] : null;
     const prereqMet = !prevSession || completedSurveys.has(prevSession.Session_ID);
-    const isUnlocked = livePreview || (timeStatus.unlockedByTime && prereqMet);
+    const isUnlocked = !trackLocked && (livePreview || (timeStatus.unlockedByTime && prereqMet));
 
     const card = document.createElement("div");
     card.className = `rounded-2xl border p-5 flex flex-col justify-between transition ${
@@ -644,6 +658,8 @@ function renderSessions() {
     let statusBadgeHtml = "";
     if (surveyDone && hwDone) {
       statusBadgeHtml = `<span class="text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-2.5 py-1 rounded-full shrink-0">Completed</span>`;
+    } else if (trackLocked) {
+      statusBadgeHtml = `<span class="text-[11px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-2.5 py-1 rounded-full shrink-0">Cohort Closed</span>`;
     } else if (isUnlocked) {
       statusBadgeHtml = `<span class="text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 px-2.5 py-1 rounded-full shrink-0">Open Now</span>`;
     } else if (!timeStatus.unlockedByTime) {
@@ -789,7 +805,10 @@ function renderLeaderboard() {
     <div class="space-y-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
-          <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">Live Cohort Standings (${escapeHtml(dashboardCache.activeMasterclass || "Current Masterclass")})</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">${dashboardCache.activeTrackLocked ? "Final Locked Standings" : "Live Cohort Standings"} (${escapeHtml(dashboardCache.activeMasterclass || "Current Masterclass")})</h3>
+            ${dashboardCache.activeTrackLocked ? `<span class="text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 px-2.5 py-0.5 rounded-full">Official Final</span>` : ""}
+          </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Auto-refreshes every 30 seconds • Last synced at ${updatedTime}</p>
         </div>
         <button id="manualRefreshLbBtn" type="button" class="self-start sm:self-auto text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-brand-charcoal dark:text-white px-3.5 py-2 rounded-xl transition">
@@ -981,3 +1000,4 @@ function handleUserQuestion(questionText) {
 
   feed.scrollTop = feed.scrollHeight;
 }
+
