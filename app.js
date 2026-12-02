@@ -680,7 +680,7 @@ function renderLeaderboard() {
           <div class="flex items-center gap-3 text-xs font-bold">
             <span class="text-slate-600 dark:text-slate-300">${member.streakCount || 0} streak</span>
             <span class="text-slate-600 dark:text-slate-300">${member.badgeCount || 0} badges</span>
-            <span class="text-sm font-extrabold text-brand-charcoal dark:text-white">${pts.toLocaleString()} pts</span>
+            <span class="text-sm font-extrabold tabular-nums text-brand-charcoal dark:text-white">${pts.toLocaleString()} pts</span>
           </div>
         </div>
         <div class="w-full bg-slate-200/80 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
@@ -893,6 +893,7 @@ document.addEventListener("change", (e) => {
     renderSessions();
   }
 });
+
 
 
 
