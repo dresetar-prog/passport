@@ -302,16 +302,51 @@ async function refreshDashboardData(isSilent = false) {
 }
 
 function updateHeaderAndStats() {
-  document.getElementById("navUserName").textContent = currentUser.fullName;
-  document.getElementById("navBusinessName").textContent = currentUser.businessName;
-  document.getElementById("navPointsBadge").textContent = `${currentUser.totalPoints || 0} pts`;
-  document.getElementById("navStreakBadge").textContent = `${currentUser.streakCount || 0} streak`;
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
 
-  document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${currentUser.fullName}`;
-  document.getElementById("dashBusinessSubtitle").textContent = `${currentUser.businessName} • ${currentUser.email}`;
-  document.getElementById("statTotalPoints").textContent = currentUser.totalPoints || 0;
-  document.getElementById("statStreak").textContent = currentUser.streakCount || 0;
-  document.getElementById("statBadgesCount").textContent = (currentUser.earnedBadges || []).length;
+  setTxt("navUserName", currentUser.fullName || "");
+  setTxt("navBusinessName", currentUser.businessName || "");
+  setTxt("navStreakBadge", `${currentUser.streakCount || 0} streak`);
+  setTxt("dashWelcomeTitle", `Welcome, ${currentUser.fullName || ""}`);
+  setTxt("dashBusinessSubtitle", `${currentUser.businessName || ""} • ${currentUser.email || ""}`);
+
+  let displayPoints = Number(currentUser.totalPoints || 0);
+  let displayRank = "—";
+  if (dashboardCache && Array.isArray(dashboardCache.leaderboard)) {
+    const idx = dashboardCache.leaderboard.findIndex(
+      m => m.fullName === currentUser.fullName && m.businessName === currentUser.businessName
+    );
+    if (idx !== -1) {
+      displayRank = `#${idx + 1} of ${dashboardCache.leaderboard.length}`;
+      displayPoints = Number(dashboardCache.leaderboard[idx].periodPoints ?? displayPoints);
+    }
+  }
+
+  setTxt("navPointsBadge", `${displayPoints} pts`);
+  setTxt("statTotalPoints", displayPoints);
+  setTxt("statCurrentRank", displayRank);
+
+  if (dashboardCache && dashboardCache.activeMasterclass) {
+    setTxt("heroTrackLabel", dashboardCache.activeMasterclass);
+  }
+
+  const zoomBtn = document.getElementById("heroZoomBtn");
+  if (dashboardCache && dashboardCache.nextSession) {
+    const ns = dashboardCache.nextSession;
+    setTxt("statNextClass", `${formatSessionDate(ns.Date)} • ${formatSessionTime(ns["Start Time"], "3:30 PM")} PT`);
+    if (zoomBtn && ns.Zoom_Link) {
+      zoomBtn.href = ns.Zoom_Link;
+      zoomBtn.classList.remove("hidden");
+    }
+  }
+
+  const magicInput = document.getElementById("personalMagicLinkInput");
+  if (magicInput && currentUser.magicToken) {
+    magicInput.value = `${window.location.origin}${window.location.pathname}?token=${currentUser.magicToken}`;
+  }
 }
 
 function setupSessionControlsAndModals() {
@@ -858,5 +893,6 @@ document.addEventListener("change", (e) => {
     renderSessions();
   }
 });
+
 
 
