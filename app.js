@@ -13,12 +13,29 @@ let previewUnlockAll = false;
 let autoRefreshTimer = null;
 let knowledgeEntries = [];
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   setupAuthTabs();
   setupForms();
   setupDashboardTabs();
   setupSessionControlsAndModals();
   setupKnowledgeChatWidget();
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const magicToken = urlParams.get("token");
+
+  if (magicToken) {
+    try {
+      const res = await callApi({ action: "tokenLogin", token: magicToken });
+      if (res.ok && res.user) {
+        currentUser = res.user;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(currentUser));
+        window.history.replaceState({}, document.title, window.location.pathname);
+        showToast(`Welcome back, ${currentUser.fullName}!`);
+        showDashboard();
+        return;
+      }
+    } catch (e) {}
+  }
 
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
@@ -222,6 +239,40 @@ function setupForms() {
       showToast("Network error saving preferences.", true);
     }
   });
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target && e.target.closest("#copyMagicLinkBtn");
+    if (!btn) return;
+    const inp = document.getElementById("personalMagicLinkInput");
+    if (!inp || !inp.value) return;
+
+    inp.focus();
+    inp.select();
+    inp.setSelectionRange(0, 99999);
+
+    let copied = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(inp.value);
+        copied = true;
+      }
+    } catch (err) {}
+
+    if (!copied) {
+      try {
+        copied = document.execCommand("copy");
+      } catch (err) {}
+    }
+
+    if (copied) {
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      showToast("Personal magic link copied!");
+      setTimeout(() => { btn.textContent = orig; }, 2000);
+    } else {
+      showToast("Press Ctrl+C (or tap Copy) to copy your link.", true);
+    }
+  });
 }
 
 function setupDashboardTabs() {
@@ -267,37 +318,38 @@ async function refreshDashboardData(isSilent = false) {
   try {
     const data = await callApi({ action: "getDashboard", email: currentUser.email });
     if (!data.ok) {
-      showToast(data.error || "Dashboard sync error.", true);
+      if (!isSilent) showToast(data.error || "Dashboard sync error.", true);
       document.getElementById("sessionsContainer").innerHTML = `<div class="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl p-6 text-sm text-red-800 dark:text-red-300 col-span-full"><strong>Backend Error:</strong> ${escapeHtml(data.error || "Unknown error")}</div>`;
       return;
     }
-    if (data.ok) {
-      dashboardCache = data;
-      if (data.userStats) {
-        currentUser.totalPoints = data.userStats.totalPoints;
-        currentUser.streakCount = data.userStats.streakCount;
-        currentUser.earnedBadges = data.userStats.earnedBadges;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(currentUser));
-        updateHeaderAndStats();
-      }
-      const isAdmin = Boolean(data.isAdmin);
-      const trackBadge = document.getElementById("activeTrackBadge");
-      const filterBar = document.getElementById("trackFilterBar");
-      const previewWrap = document.getElementById("previewModeWrapper");
-      if (trackBadge) trackBadge.textContent = `Current & Upcoming: ${data.activeMasterclass || "Masterclass 5"}`;
-      if (filterBar) filterBar.classList.toggle("hidden", !isAdmin);
-      if (previewWrap) previewWrap.classList.toggle("hidden", !isAdmin);
-      if (!isAdmin) {
-        previewUnlockAll = false;
-        activeTrackFilter = "ALL";
-      }
-      renderSessions();
-      renderLeaderboard();
-      renderBadges();
+
+    dashboardCache = data;
+    if (data.userStats) {
+      currentUser.totalPoints = data.userStats.totalPoints;
+      currentUser.streakCount = data.userStats.streakCount;
+      currentUser.earnedBadges = data.userStats.earnedBadges;
+      if (data.userStats.magicToken) currentUser.magicToken = data.userStats.magicToken;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(currentUser));
     }
+    updateHeaderAndStats();
+
+    const isAdmin = Boolean(data.isAdmin);
+    const trackBadge = document.getElementById("activeTrackBadge");
+    const filterBar = document.getElementById("trackFilterBar");
+    const previewWrap = document.getElementById("previewModeWrapper");
+    if (trackBadge) trackBadge.textContent = `Current and Upcoming: ${data.activeMasterclass || "Masterclass 5"}`;
+    if (filterBar) filterBar.classList.toggle("hidden", !isAdmin);
+    if (previewWrap) previewWrap.classList.toggle("hidden", !isAdmin);
+    if (!isAdmin) {
+      previewUnlockAll = false;
+      activeTrackFilter = "ALL";
+    }
+
+    renderSessions();
+    renderLeaderboard();
+    renderBadges();
   } catch (err) {
     if (!isSilent) showToast("Could not sync live dashboard data.", true);
-    document.getElementById("sessionsContainer").innerHTML = `<div class="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl p-6 text-sm text-red-800 dark:text-red-300 col-span-full">Connection error syncing dashboard. Check Apps Script deployment or hard-refresh the page.</div>`;
   }
 }
 
@@ -357,35 +409,15 @@ function setupSessionControlsAndModals() {
         b.className = "track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700";
       });
       btn.className = "track-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white";
-      const isAdmin = Boolean(data.isAdmin);
-      const trackBadge = document.getElementById("activeTrackBadge");
-      const filterBar = document.getElementById("trackFilterBar");
-      const previewWrap = document.getElementById("previewModeWrapper");
-      if (trackBadge) trackBadge.textContent = `Current & Upcoming: ${data.activeMasterclass || "Masterclass 5"}`;
-      if (filterBar) filterBar.classList.toggle("hidden", !isAdmin);
-      if (previewWrap) previewWrap.classList.toggle("hidden", !isAdmin);
-      if (!isAdmin) {
-        previewUnlockAll = false;
-        activeTrackFilter = "ALL";
-      }
       renderSessions();
     });
   });
 
-  document.getElementById("previewUnlockToggle").addEventListener("change", (e) => {
-    previewUnlockAll = e.target.checked;
-    const isAdmin = Boolean(data.isAdmin);
-      const trackBadge = document.getElementById("activeTrackBadge");
-      const filterBar = document.getElementById("trackFilterBar");
-      const previewWrap = document.getElementById("previewModeWrapper");
-      if (trackBadge) trackBadge.textContent = `Current & Upcoming: ${data.activeMasterclass || "Masterclass 5"}`;
-      if (filterBar) filterBar.classList.toggle("hidden", !isAdmin);
-      if (previewWrap) previewWrap.classList.toggle("hidden", !isAdmin);
-      if (!isAdmin) {
-        previewUnlockAll = false;
-        activeTrackFilter = "ALL";
-      }
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id === "previewUnlockToggle") {
+      previewUnlockAll = Boolean(e.target.checked);
       renderSessions();
+    }
   });
 
   const npsGrid = document.getElementById("npsButtonGrid");
@@ -433,8 +465,10 @@ function setupSessionControlsAndModals() {
         showToast(res.error || "Could not submit survey.", true);
       } else {
         closeSurvey();
-        showToast(`Check-in survey recorded! +${res.pointsEarned} pts earned!`);
-        await refreshDashboardData();
+        currentUser.totalPoints = Number(currentUser.totalPoints || 0) + Number(res.pointsEarned || 100);
+        updateHeaderAndStats();
+        showToast(`Check-in logged! +${res.pointsEarned} pts`);
+        await refreshDashboardData(true);
       }
     } catch (err) {
       showToast("Network error submitting survey.", true);
@@ -444,34 +478,90 @@ function setupSessionControlsAndModals() {
     }
   });
 
-  const closeHw = () => document.getElementById("homeworkModal").classList.add("hidden");
+  const hwFileInput = document.getElementById("hwFileInput");
+  const hwFileLabel = document.getElementById("hwFileLabel");
+  const clearHwFileBtn = document.getElementById("clearHwFileBtn");
+
+  const resetHwFilePicker = () => {
+    if (hwFileInput) hwFileInput.value = "";
+    if (hwFileLabel) hwFileLabel.textContent = "Choose PDF, Excel, Slides, Doc, or Image...";
+    if (clearHwFileBtn) clearHwFileBtn.classList.add("hidden");
+  };
+
+  if (hwFileInput) {
+    hwFileInput.addEventListener("change", () => {
+      const file = hwFileInput.files && hwFileInput.files[0];
+      if (!file) {
+        resetHwFilePicker();
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showToast("File must be 10MB or smaller.", true);
+        resetHwFilePicker();
+        return;
+      }
+      hwFileLabel.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
+      clearHwFileBtn.classList.remove("hidden");
+    });
+
+    clearHwFileBtn.addEventListener("click", resetHwFilePicker);
+  }
+
+  const closeHw = () => {
+    document.getElementById("homeworkModal").classList.add("hidden");
+    resetHwFilePicker();
+  };
   document.getElementById("closeHwModalBtn").addEventListener("click", closeHw);
   document.getElementById("cancelHwBtn").addEventListener("click", closeHw);
 
   document.getElementById("homeworkSubmitForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const textVal = document.getElementById("hwSubmissionText").value.trim();
+    const file = hwFileInput && hwFileInput.files ? hwFileInput.files[0] : null;
+
+    if (textVal.length < 10 && !file) {
+      showToast("Please enter a short note (10+ chars) or attach a file.", true);
+      return;
+    }
+
     const btn = document.getElementById("submitHwBtn");
     btn.disabled = true;
-    btn.textContent = "Submitting homework...";
+    btn.textContent = file ? "Uploading file..." : "Submitting homework...";
 
     try {
+      let fileData = null;
+      if (file) {
+        fileData = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const base64 = String(reader.result || "").split(",")[1];
+            resolve({ name: file.name, mimeType: file.type, base64 });
+          };
+          reader.onerror = () => reject(new Error("Could not read file."));
+          reader.readAsDataURL(file);
+        });
+      }
+
       const res = await callApi({
         action: "submitHomework",
         email: currentUser.email,
         sessionId: document.getElementById("hwSessionId").value,
-        submissionText: document.getElementById("hwSubmissionText").value.trim()
+        submissionText: textVal,
+        fileData
       });
 
       if (!res.ok) {
         showToast(res.error || "Could not submit homework.", true);
       } else {
         closeHw();
+        currentUser.totalPoints = Number(currentUser.totalPoints || 0) + Number(res.pointsEarned || 100);
+        updateHeaderAndStats();
         const bonusNote = res.onTime ? " (includes +50 On-Time Bonus!)" : "";
         showToast(`Homework submitted! +${res.pointsEarned} pts${bonusNote}`);
-        await refreshDashboardData();
+        await refreshDashboardData(true);
       }
     } catch (err) {
-      showToast("Network error submitting homework.", true);
+      showToast("Network error uploading homework.", true);
     } finally {
       btn.disabled = false;
       btn.textContent = "Submit Homework";
@@ -521,6 +611,9 @@ function renderSessions() {
     return String(s["Event / Session Title"] || "").includes(activeTrackFilter);
   });
 
+  const toggleEl = document.getElementById("previewUnlockToggle");
+  const livePreview = Boolean(previewUnlockAll || (toggleEl && toggleEl.checked));
+
   container.innerHTML = "";
 
   filtered.forEach((session, idx) => {
@@ -539,8 +632,6 @@ function renderSessions() {
     const timeStatus = getCountdownLabel(session.Date);
     const prevSession = idx > 0 ? filtered[idx - 1] : null;
     const prereqMet = !prevSession || completedSurveys.has(prevSession.Session_ID);
-    const toggleEl = document.getElementById("previewUnlockToggle");
-    const livePreview = Boolean(previewUnlockAll || (toggleEl && toggleEl.checked));
     const isUnlocked = livePreview || (timeStatus.unlockedByTime && prereqMet);
 
     const card = document.createElement("div");
@@ -569,10 +660,12 @@ function renderSessions() {
         </div>
         <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white leading-snug">${escapeHtml(title)}</h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Facilitator: <strong class="dark:text-slate-200">${escapeHtml(host)}</strong> • Location: ${escapeHtml(session.Location || "Zoom")}</p>
-        <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-          <p class="text-[11px] font-bold text-slate-400">Action-Plan Homework</p>
-          <p class="text-xs text-slate-700 dark:text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(prompt)}</p>
-        </div>
+        <details class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+          <summary class="text-[11px] font-bold text-slate-500 dark:text-slate-400 cursor-pointer hover:text-amber-600 select-none">
+            View Homework Prompt
+          </summary>
+          <p class="text-xs text-slate-700 dark:text-slate-300 mt-1.5 leading-relaxed">${escapeHtml(prompt)}</p>
+        </details>
       </div>
 
       <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2">
@@ -656,7 +749,6 @@ function renderLeaderboard() {
       member.fullName === currentUser.fullName &&
       member.businessName === currentUser.businessName;
 
-    let rankLabel = `#${rank}`;
     let barColor = "bg-brand-charcoal dark:bg-slate-400";
     if (rank === 1) {
       barColor = "bg-amber-500";
@@ -666,14 +758,17 @@ function renderLeaderboard() {
       barColor = "bg-amber-700";
     }
 
+    const isTopQuartile = rows.length >= 4 && rank <= Math.max(1, Math.ceil(rows.length * 0.25));
+
     return `
       <div class="p-3.5 rounded-xl border ${isMe ? "bg-amber-50/70 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700" : "bg-slate-50/60 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700/80"}">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex items-center gap-2.5">
-            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-brand-charcoal dark:text-white">${rankLabel}</span>
+            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-brand-charcoal dark:text-white">#${rank}</span>
             <div>
               <span class="text-sm font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(member.fullName)}</span>
               ${isMe ? `<span class="ml-1.5 text-[10px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">You</span>` : ""}
+              ${isTopQuartile ? `<span class="ml-1 text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-full">Top 25%</span>` : ""}
               <span class="block sm:inline sm:ml-2 text-xs text-slate-500 dark:text-slate-400">${escapeHtml(member.businessName)}</span>
             </div>
           </div>
@@ -727,6 +822,7 @@ function renderBadges() {
     const isEarned = earnedSet.has(badge.Badge_ID);
     const iconRaw = String(badge.Icon || "🏅").trim();
     const isImageUrl = iconRaw.startsWith("http://") || iconRaw.startsWith("https://") || iconRaw.startsWith("./");
+    const cleanDesc = String(badge.Description || "").replace(/\bNPS\b/g, "check-in");
 
     const iconVisual = isImageUrl
       ? `<img src="${escapeHtml(iconRaw)}" alt="${escapeHtml(badge.Badge_Name)}" class="w-12 h-12 object-contain mx-auto" />`
@@ -745,7 +841,7 @@ function renderBadges() {
             ${iconVisual}
           </div>
           <h4 class="text-sm font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(badge.Badge_Name)}</h4>
-          <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">${escapeHtml(String(badge.Description || "").replace(/\bNPS\b/g, "check-in"))}</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">${escapeHtml(cleanDesc)}</p>
         </div>
         <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
           ${
@@ -833,7 +929,7 @@ function parseKnowledgeText(raw) {
 
 function findBestKnowledgeAnswer(query) {
   if (!knowledgeEntries.length) {
-    return "Our program guide is currently updating. For immediate assistance, please email Julie Hoang at jhoang@f1stcp.com.";
+    return "Our program guide is currently updating. For immediate assistance, please contact your program facilitator.";
   }
 
   const stopWords = new Set(["how", "what", "when", "where", "why", "who", "do", "does", "is", "are", "the", "a", "an", "to", "for", "in", "on", "of", "my", "i", "can"]);
@@ -866,7 +962,7 @@ function findBestKnowledgeAnswer(query) {
     return bestEntry.answer;
   }
 
-  return "I didn't find an exact match for that in our Passport guide. Try asking about points, session times, the 34-character survey rule, badges, or email Julie Hoang at jhoang@f1stcp.com.";
+  return "I didn't find an exact match for that in our Passport guide. Try asking about points, session times, the 34-character survey rule, or badges.";
 }
 
 function handleUserQuestion(questionText) {
@@ -885,16 +981,3 @@ function handleUserQuestion(questionText) {
 
   feed.scrollTop = feed.scrollHeight;
 }
-
-
-document.addEventListener("change", (e) => {
-  if (e.target && e.target.id === "previewUnlockToggle") {
-    previewUnlockAll = Boolean(e.target.checked);
-    renderSessions();
-  }
-});
-
-
-
-
-
