@@ -9,18 +9,15 @@
   <title>Passport Community | Founders First CDC</title>
   <meta name="description" content="Founders First CDC Passport Community cohort portal for 90-minute sessions, check-ins, SuccessWork, and live leaderboard" />
 
-  <!-- Browser Tab Favicon and Apple Touch Icon -->
   <link rel="icon" type="image/png" href="./Passport%20Community_Black.png" />
   <link rel="apple-touch-icon" href="./Passport%20Community_Black.png" />
 
-  <!-- Open Graph / Facebook / LinkedIn / Text Link Preview -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://passport.foundersfirstcdc.org/" />
   <meta property="og:title" content="Passport Community | Founders First CDC" />
   <meta property="og:description" content="Your Founders First Passport Community Masterclass Live Cohort Standings." />
   <meta property="og:image" content="https://raw.githubusercontent.com/dresetar-prog/passport/main/Passport%20Community_Black.png" />
 
-  <!-- Twitter / X Link Preview -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Passport Community | Founders First CDC" />
   <meta name="twitter:description" content="Your Founders First Passport Community Masterclass Live Cohort Standings." />
@@ -208,26 +205,34 @@
   <!-- View 2: Main Portal Dashboard -->
   <main id="dashboardView" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24 space-y-6 sm:space-y-8">
     
-    <!-- Top Welcome and KPI Summary Cards -->
-    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
-      <div>
-        <span class="text-xs font-bold tracking-wide text-amber-600 dark:text-amber-400">Passport Community Dashboard</span>
-        <h2 id="dashWelcomeTitle" class="text-xl sm:text-2xl font-extrabold text-brand-charcoal dark:text-white mt-1">Welcome back!</h2>
-        <p id="dashBusinessSubtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5 break-all"></p>
+    <!-- 5-Second Action Hero (Rank, Points, Next Class, One-Click Zoom) -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <span id="heroTrackLabel" class="text-xs font-bold tracking-wide text-amber-600 dark:text-amber-400">Active Masterclass</span>
+          <h2 id="dashWelcomeTitle" class="text-xl sm:text-2xl font-extrabold text-brand-charcoal dark:text-white mt-0.5">Welcome back!</h2>
+          <p id="dashBusinessSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-all"></p>
+        </div>
+
+        <a id="heroZoomBtn" href="#" target="_blank" rel="noopener"
+          class="hidden inline-flex items-center justify-center gap-2.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white font-extrabold text-sm px-6 py-3.5 rounded-xl shadow-sm transition shrink-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Join Zoom Session</span>
+        </a>
       </div>
 
-      <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3 sm:px-4 py-3 text-center">
-          <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Points</p>
-          <p id="statTotalPoints" class="text-lg sm:text-2xl font-extrabold text-brand-charcoal dark:text-white mt-0.5">0</p>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="bg-slate-50 dark:bg-slate-800/80 rounded-xl px-4 py-3 flex items-center justify-between sm:block">
+          <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Current Rank</p>
+          <p id="statCurrentRank" class="text-lg sm:text-2xl font-extrabold text-brand-charcoal dark:text-white sm:mt-0.5">—</p>
         </div>
-        <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3 sm:px-4 py-3 text-center">
-          <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Streak</p>
-          <p id="statStreak" class="text-lg sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">0</p>
+        <div class="bg-slate-50 dark:bg-slate-800/80 rounded-xl px-4 py-3 flex items-center justify-between sm:block">
+          <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Period Points</p>
+          <p id="statTotalPoints" class="text-lg sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400 sm:mt-0.5">0</p>
         </div>
-        <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3 sm:px-4 py-3 text-center">
-          <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Badges</p>
-          <p id="statBadgesCount" class="text-lg sm:text-2xl font-extrabold text-brand-charcoal dark:text-white mt-0.5">0</p>
+        <div class="bg-slate-50 dark:bg-slate-800/80 rounded-xl px-4 py-3">
+          <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Next Class</p>
+          <p id="statNextClass" class="text-xs sm:text-sm font-extrabold text-brand-charcoal dark:text-white mt-0.5 truncate">Loading...</p>
         </div>
       </div>
     </section>
@@ -253,7 +258,7 @@
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2">
           <span id="activeTrackBadge" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-            Current &amp; Upcoming Masterclass
+            Current and Upcoming Masterclass
           </span>
           <div id="trackFilterBar" class="hidden flex flex-wrap gap-2">
             <button data-track="ALL" class="track-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white">All 40 Sessions</button>
@@ -292,11 +297,13 @@
       </div>
     </section>
 
-    <!-- Tab 4: SMS Settings -->
+    <!-- Tab 4: SMS Settings and Magic Link -->
     <section id="settingsPanel" class="dash-panel hidden">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-w-xl space-y-4">
-        <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">SMS Notification Preferences</h3>
-        <p class="text-sm text-slate-600 dark:text-slate-400">Opt in or update your mobile carrier settings to receive infrequent text reminders about upcoming Masterclass sessions and homework due dates.</p>
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-w-xl space-y-5">
+        <div>
+          <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">SMS Notification Preferences</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Opt in or update your mobile carrier settings to receive infrequent text reminders about upcoming Masterclass sessions and homework due dates.</p>
+        </div>
         <form id="smsPrefsForm" class="space-y-4">
           <label class="flex items-center gap-2.5 cursor-pointer">
             <input type="checkbox" id="prefSmsOptIn" class="rounded border-slate-300 dark:border-slate-600 text-amber-600 focus:ring-amber-500" />
@@ -327,6 +334,19 @@
             Save SMS Preferences
           </button>
         </form>
+
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <h4 class="text-sm font-extrabold text-brand-charcoal dark:text-white">One-Click Calendar Magic Link</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Bookmark this personal link to open your portal directly without typing a PIN.</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="personalMagicLinkInput" readonly
+              class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300" />
+            <button type="button" id="copyMagicLinkBtn"
+              class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-brand-charcoal dark:text-white font-bold px-4 py-2 rounded-xl text-xs transition">
+              Copy Link
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -483,4 +503,3 @@
   <script src="app.js"></script>
 </body>
 </html>
-
