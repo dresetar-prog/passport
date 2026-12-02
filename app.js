@@ -266,6 +266,11 @@ async function showDashboard() {
 async function refreshDashboardData(isSilent = false) {
   try {
     const data = await callApi({ action: "getDashboard", email: currentUser.email });
+    if (!data.ok) {
+      showToast(data.error || "Dashboard sync error.", true);
+      document.getElementById("sessionsContainer").innerHTML = `<div class="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl p-6 text-sm text-red-800 dark:text-red-300 col-span-full"><strong>Backend Error:</strong> ${escapeHtml(data.error || "Unknown error")}</div>`;
+      return;
+    }
     if (data.ok) {
       dashboardCache = data;
       if (data.userStats) {
@@ -853,4 +858,5 @@ document.addEventListener("change", (e) => {
     renderSessions();
   }
 });
+
 
