@@ -498,7 +498,9 @@ function renderSessions() {
     const timeStatus = getCountdownLabel(session.Date);
     const prevSession = idx > 0 ? filtered[idx - 1] : null;
     const prereqMet = !prevSession || completedSurveys.has(prevSession.Session_ID);
-    const isUnlocked = previewUnlockAll || (timeStatus.unlockedByTime && prereqMet);
+    const toggleEl = document.getElementById("previewUnlockToggle");
+    const livePreview = Boolean(previewUnlockAll || (toggleEl && toggleEl.checked));
+    const isUnlocked = livePreview || (timeStatus.unlockedByTime && prereqMet);
 
     const card = document.createElement("div");
     card.className = `rounded-2xl border p-5 flex flex-col justify-between transition ${
@@ -843,3 +845,10 @@ function handleUserQuestion(questionText) {
   feed.scrollTop = feed.scrollHeight;
 }
 
+
+document.addEventListener("change", (e) => {
+  if (e.target && e.target.id === "previewUnlockToggle") {
+    previewUnlockAll = Boolean(e.target.checked);
+    renderSessions();
+  }
+});
