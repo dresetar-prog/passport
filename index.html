@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
   <title>Passport Community | Founders First CDC</title>
-  <meta name="description" content="Founders First CDC Passport Community cohort portal for 90-minute sessions, check-ins, SuccessWork, and live leaderboard" />
+  <meta name="description" content="Founders First CDC Passport Community cohort portal for 90-minute sessions, check-ins, action-plan homework, and live standings." />
 
   <link rel="icon" type="image/png" href="./Passport%20Community_Black.png" />
   <link rel="apple-touch-icon" href="./Passport%20Community_Black.png" />
@@ -16,17 +16,10 @@
   <meta property="og:url" content="https://passport.foundersfirstcdc.org/" />
   <meta property="og:title" content="Passport Community | Founders First CDC" />
   <meta property="og:description" content="Your Founders First Passport Community Masterclass Live Cohort Standings." />
-  <meta property="og:image" content="https://raw.githubusercontent.com/dresetar-prog/passport/main/Passport%20Community_Black.png" />
+  <meta property="og:image" content="https://passport.foundersfirstcdc.org/Passport%20Community_Black.png" />
 
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Passport Community | Founders First CDC" />
-  <meta name="twitter:description" content="Your Founders First Passport Community Masterclass Live Cohort Standings." />
-  <meta name="twitter:image" content="https://raw.githubusercontent.com/dresetar-prog/passport/main/Passport%20Community_Black.png" />
-
+  <link rel="stylesheet" href="./fonts/fonts.css" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
       darkMode: 'media',
@@ -39,9 +32,7 @@
             brand: {
               charcoal: '#111827',
               slate: '#F8FAFC',
-              gold: '#D97706',
-              goldLight: '#FEF3C7',
-              goldBorder: '#F59E0B'
+              gold: '#D97706'
             }
           }
         }
@@ -51,10 +42,9 @@
 </head>
 <body class="bg-brand-slate dark:bg-slate-950 text-brand-charcoal dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors">
 
-  <!-- Top Navigation Bar -->
   <header class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-      <a href="https://foundersfirstcdc.org" target="_blank" rel="noopener" class="flex items-center gap-2.5 sm:gap-3 group min-w-0">
+      <a href="https://foundersfirstcdc.org" target="_blank" rel="noopener" class="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <div class="bg-white px-2 py-1 rounded-lg shrink-0 shadow-2xs">
           <img src="./Passport%20Community_Black.png" alt="Passport Community Logo" class="h-8 sm:h-9 w-auto object-contain" />
         </div>
@@ -66,152 +56,83 @@
 
       <div id="navUserControls" class="hidden flex items-center gap-2 sm:gap-4 shrink-0">
         <div class="flex items-center gap-1.5 sm:gap-2 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 px-2.5 sm:px-3 py-1.5 rounded-full">
-          <span class="text-xs font-bold text-amber-800 dark:text-amber-300" id="navPointsBadge">0 pts</span>
+          <span class="text-xs font-bold tabular-nums text-amber-800 dark:text-amber-300" id="navPointsBadge">0 pts</span>
           <span class="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
           <span class="hidden sm:inline text-xs font-semibold text-slate-700 dark:text-slate-300" id="navStreakBadge">0 streak</span>
         </div>
-        <div class="text-right hidden md:block">
-          <p id="navUserName" class="text-xs font-bold text-brand-charcoal dark:text-white leading-tight"></p>
-          <p id="navBusinessName" class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight"></p>
-        </div>
-        <button id="logoutBtn" class="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 px-2.5 sm:px-3 py-1.5 rounded-lg transition">
+        <span id="navAliasBadge" class="hidden md:inline text-xs font-bold text-brand-charcoal dark:text-white"></span>
+        <button id="logoutBtn" type="button" class="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white border border-slate-200 dark:border-slate-700 px-2.5 sm:px-3 py-1.5 rounded-lg transition">
           Sign Out
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Global Status Toast Banner -->
-  <div id="toastBanner" class="hidden fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm bg-brand-charcoal dark:bg-slate-800 text-white text-sm px-4 py-3 rounded-xl shadow-lg border border-slate-700 transition-all"></div>
+  <div id="toastBanner" role="status" class="hidden fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm bg-brand-charcoal dark:bg-slate-800 text-white text-sm px-4 py-3 rounded-xl shadow-lg border border-slate-700 transition-all"></div>
 
-  <!-- View 1: Authentication -->
+  <!-- View 1: Magic-Link Auth + Sanitized Public Leaderboard -->
   <main id="authView" class="flex-1 flex items-center justify-center px-4 py-8 sm:py-10">
-    <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-      <div class="lg:col-span-5 bg-brand-charcoal dark:bg-slate-950 text-white p-6 sm:p-8 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800">
+    <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <div class="lg:col-span-6 p-6 sm:p-10 space-y-5 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
         <div>
-          <span class="inline-block text-[11px] font-bold tracking-wide bg-amber-500/20 text-amber-300 border border-amber-400/30 px-3 py-1 rounded-full">
+          <span class="inline-block text-[11px] font-bold tracking-wide bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 px-3 py-1 rounded-full">
             Cohort Member Portal
           </span>
-          <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight mt-4 leading-snug">
-            Your Founders First Passport Community Masterclass Live Cohort Standings.
-          </h1>
-          <p class="text-slate-300 text-sm mt-3 leading-relaxed">
-            Your central hub for 90-minute interactive Masterclasses, attendance check-ins, action-plan homework, and live cohort standings.
-          </p>
-          <div class="mt-6 pt-6 border-t border-slate-800">
-            <p class="text-[11px] font-bold tracking-wide text-slate-400 mb-3">Five Core Growth Pillars</p>
-            <div class="flex flex-wrap gap-2">
-              <span class="text-xs font-medium bg-slate-800 text-slate-200 px-2.5 py-1 rounded-md">Operations</span>
-              <span class="text-xs font-medium bg-slate-800 text-slate-200 px-2.5 py-1 rounded-md">Finance</span>
-              <span class="text-xs font-medium bg-slate-800 text-slate-200 px-2.5 py-1 rounded-md">Sales</span>
-              <span class="text-xs font-medium bg-slate-800 text-slate-200 px-2.5 py-1 rounded-md">Leadership</span>
-              <span class="text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2.5 py-1 rounded-md">Marketing</span>
-            </div>
-          </div>
-        </div>
-        <div class="mt-6 sm:mt-8 pt-4 border-t border-slate-800 text-xs text-slate-400">
-          Powered by <a href="https://foundersfirstcdc.org" target="_blank" class="text-white underline hover:text-amber-300">Founders First CDC</a>
-        </div>
-      </div>
-
-      <div class="lg:col-span-7 p-6 sm:p-10">
-        <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mb-6">
-          <button id="tabLoginBtn" type="button" class="flex-1 py-2 text-sm font-bold rounded-lg bg-white dark:bg-slate-700 text-brand-charcoal dark:text-white shadow-sm transition">
-            Sign In
-          </button>
-          <button id="tabRegisterBtn" type="button" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">
-            Create Account
-          </button>
+          <h1 class="text-2xl font-extrabold tracking-tight mt-3">Enter Passport Portal</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Sign in with a one-click email magic link. Your real name and email are never shown publicly.</p>
         </div>
 
-        <form id="loginForm" class="space-y-4">
+        <form id="magicAuthForm" class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Work or Personal Email</label>
-            <input type="email" id="loginEmail" required placeholder="founder@yourcompany.com"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500" />
+            <label for="authEmail" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Work or Personal Email *</label>
+            <input type="email" id="authEmail" required autocomplete="email" placeholder="founder@yourcompany.com"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
+
           <div>
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Security PIN (4+ Digits or Characters)</label>
-            <input type="password" id="loginPin" required minlength="4" placeholder="••••"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500" />
-          </div>
-          <button type="submit" id="loginSubmitBtn"
-            class="w-full bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white font-bold py-3 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
-            <span>Enter Passport Portal</span>
-          </button>
-        </form>
-
-        <form id="registerForm" class="space-y-4 hidden">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Full Name *</label>
-              <input type="text" id="regFullName" required placeholder="Jordan Taylor"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Business Name *</label>
-              <input type="text" id="regBusinessName" required placeholder="Taylor Logistics LLC"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
+            <label for="authAlias" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Public Leaderboard Alias (New Members)</label>
+            <input type="text" id="authAlias" minlength="3" maxlength="32" placeholder="e.g., LoneStarBuilder (auto-generated if blank)"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Email Address *</label>
-              <input type="email" id="regEmail" required placeholder="jordan@taylorlogistics.com"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Create PIN (4+ Chars) *</label>
-              <input type="password" id="regPin" required minlength="4" placeholder="Choose a 4+ char PIN"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-          </div>
-
-          <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-3">
+          <!-- Mandatory COPPA / 18+ Adult Age Verification Gate -->
+          <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5">
             <label class="flex items-start gap-2.5 cursor-pointer">
-              <input type="checkbox" id="regSmsOptIn" class="mt-1 rounded border-slate-300 dark:border-slate-600 text-amber-600 focus:ring-amber-500" />
+              <input type="checkbox" id="ageGateCheckbox" required class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
               <span class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                <strong class="text-brand-charcoal dark:text-white">Optional SMS Reminders:</strong> Send me infrequent text alerts for upcoming Masterclass sessions, points milestones, and homework due dates.
+                <strong>Age Verification (Required):</strong> I confirm that I am at least <strong>18 years of age</strong> (not under 13/18) and authorized to participate in this business cohort.
               </span>
             </label>
-            <div id="regSmsFields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <input type="tel" id="regPhone" placeholder="10-digit mobile (e.g. 8175550199)"
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-base sm:text-xs bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
-              <select id="regCarrier"
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-base sm:text-xs bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500">
-                <option value="">Select Wireless Carrier...</option>
-                <option value="att">AT&amp;T</option>
-                <option value="verizon">Verizon</option>
-                <option value="tmobile">T-Mobile</option>
-                <option value="boost">Boost Mobile</option>
-                <option value="cricket">Cricket Wireless</option>
-                <option value="metro">Metro by T-Mobile</option>
-                <option value="uscellular">US Cellular</option>
-                <option value="googlefi">Google Fi</option>
-              </select>
-            </div>
           </div>
 
-          <button type="submit" id="registerSubmitBtn"
+          <button type="submit" id="sendMagicLinkBtn"
             class="w-full bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white font-bold py-3 rounded-xl text-sm transition shadow-sm">
-            Create Account for +50 Welcome Points
+            Send One-Click Magic Link
           </button>
         </form>
+      </div>
+
+      <!-- Sanitized Public Standings (Reads ONLY public_leaderboard view) -->
+      <div class="lg:col-span-6 p-6 sm:p-10 bg-slate-50/60 dark:bg-slate-950/50 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold">Live Cohort Standings</h2>
+          <span class="text-[11px] text-slate-500">Aliases Only • Privacy Protected</span>
+        </div>
+        <div id="publicLeaderboardList" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 px-4">
+          <p class="text-xs text-slate-500 py-4">Loading sanitized standings...</p>
+        </div>
       </div>
     </div>
   </main>
 
   <!-- View 2: Main Portal Dashboard -->
   <main id="dashboardView" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-24 space-y-6 sm:space-y-8">
-    
-    <!-- 5-Second Action Hero (Rank, Points, Next Class, One-Click Zoom) -->
     <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <span id="heroTrackLabel" class="text-xs font-bold tracking-wide text-amber-600 dark:text-amber-400">Active Masterclass</span>
           <h2 id="dashWelcomeTitle" class="text-xl sm:text-2xl font-extrabold text-brand-charcoal dark:text-white mt-0.5">Welcome back!</h2>
-          <p id="dashBusinessSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-all"></p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Privacy Mode Active • Public Alias Protected</p>
         </div>
 
         <a id="heroZoomBtn" href="#" target="_blank" rel="noopener"
@@ -228,7 +149,7 @@
         </div>
         <div class="bg-slate-50 dark:bg-slate-800/80 rounded-xl px-4 py-3 flex items-center justify-between sm:block">
           <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Period Points</p>
-          <p id="statTotalPoints" class="text-lg sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400 sm:mt-0.5">0</p>
+          <p id="statTotalPoints" class="text-lg sm:text-2xl font-extrabold tabular-nums text-amber-600 dark:text-amber-400 sm:mt-0.5">0</p>
         </div>
         <div class="bg-slate-50 dark:bg-slate-800/80 rounded-xl px-4 py-3">
           <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Next Class</p>
@@ -237,174 +158,83 @@
       </div>
     </section>
 
-    <!-- Sub-Navigation Tabs -->
     <nav class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-      <button data-tab="sessionsPanel" class="dash-tab-btn px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm text-center">
+      <button data-tab="sessionsPanel" class="dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm">
         Masterclass Sessions
       </button>
-      <button data-tab="leaderboardPanel" class="dash-tab-btn px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-brand-charcoal dark:hover:text-white text-center">
+      <button data-tab="leaderboardPanel" class="dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
         Live Leaderboard
       </button>
-      <button data-tab="badgesPanel" class="dash-tab-btn px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-brand-charcoal dark:hover:text-white text-center">
-        Badges and Milestones
-      </button>
-      <button data-tab="settingsPanel" class="dash-tab-btn px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-brand-charcoal dark:hover:text-white text-center">
+      <button data-tab="settingsPanel" class="dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
         SMS and Alerts
       </button>
     </nav>
 
-    <!-- Tab 1: Masterclass Sessions -->
-    <section id="sessionsPanel" class="dash-panel space-y-5">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <span id="activeTrackBadge" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-            Current and Upcoming Masterclass
-          </span>
-          <div id="trackFilterBar" class="hidden flex flex-wrap gap-2">
-            <button data-track="ALL" class="track-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white">All 40 Sessions</button>
-            <button data-track="Masterclass 5" class="track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">MC 5: Marketing</button>
-            <button data-track="Masterclass 6" class="track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Masterclass 6</button>
-            <button data-track="Masterclass 7" class="track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Masterclass 7</button>
-            <button data-track="Masterclass 8" class="track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Masterclass 8</button>
-            <button data-track="Masterclass 9" class="track-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700">Masterclass 9</button>
-          </div>
-        </div>
-
-        <label id="previewModeWrapper" class="hidden flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-lg">
-          <input type="checkbox" id="previewUnlockToggle" class="rounded border-slate-300 dark:border-slate-600 text-amber-600 focus:ring-amber-500" />
-          <span>Admin Preview: Unlock Future Sessions</span>
-        </label>
-      </div>
-
-      <div id="sessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-sm text-slate-600 dark:text-slate-400 col-span-full">
-          Loading your Masterclass schedule...
-        </div>
-      </div>
+    <section id="sessionsPanel" class="dash-panel space-y-4">
+      <div id="sessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
-    <!-- Tab 2: Leaderboard -->
     <section id="leaderboardPanel" class="dash-panel hidden">
-      <div id="leaderboardContainer" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 text-sm text-slate-600 dark:text-slate-400">
-        Loading live cohort standings...
-      </div>
+      <div id="leaderboardContainer" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6"></div>
     </section>
 
-    <!-- Tab 3: Badges -->
-    <section id="badgesPanel" class="dash-panel hidden">
-      <div id="badgesContainer" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 text-sm text-slate-600 dark:text-slate-400">
-        Loading your achievement badges...
-      </div>
-    </section>
-
-    <!-- Tab 4: SMS Settings and Magic Link -->
     <section id="settingsPanel" class="dash-panel hidden">
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-w-xl space-y-5">
         <div>
-          <h3 class="text-lg font-extrabold text-brand-charcoal dark:text-white">SMS Notification Preferences</h3>
-          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Opt in or update your mobile carrier settings to receive infrequent text reminders about upcoming Masterclass sessions and homework due dates.</p>
+          <h3 class="text-lg font-extrabold">SMS Notification Preferences</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Opt in to receive infrequent text reminders about upcoming sessions and due dates.</p>
         </div>
         <form id="smsPrefsForm" class="space-y-4">
           <label class="flex items-center gap-2.5 cursor-pointer">
-            <input type="checkbox" id="prefSmsOptIn" class="rounded border-slate-300 dark:border-slate-600 text-amber-600 focus:ring-amber-500" />
-            <span class="text-sm font-semibold text-brand-charcoal dark:text-slate-200">Enable SMS text message updates</span>
+            <input type="checkbox" id="prefSmsOptIn" class="rounded border-slate-300 text-amber-600" />
+            <span class="text-sm font-semibold">Enable SMS text message updates</span>
           </label>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">10-Digit Mobile Number</label>
-              <input type="tel" id="prefPhone" placeholder="8175550199"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Wireless Carrier</label>
-              <select id="prefCarrier" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm">
-                <option value="">Select Carrier...</option>
-                <option value="att">AT&amp;T</option>
-                <option value="verizon">Verizon</option>
-                <option value="tmobile">T-Mobile</option>
-                <option value="boost">Boost Mobile</option>
-                <option value="cricket">Cricket Wireless</option>
-                <option value="metro">Metro by T-Mobile</option>
-                <option value="uscellular">US Cellular</option>
-                <option value="googlefi">Google Fi</option>
-              </select>
-            </div>
+            <input type="tel" id="prefPhone" placeholder="10-Digit Mobile Number" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+            <select id="prefCarrier" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+              <option value="">Select Carrier...</option>
+              <option value="att">AT&amp;T</option>
+              <option value="verizon">Verizon</option>
+              <option value="tmobile">T-Mobile</option>
+              <option value="googlefi">Google Fi</option>
+            </select>
           </div>
-          <button type="submit" class="w-full sm:w-auto bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition">
+          <button type="submit" class="bg-brand-charcoal dark:bg-amber-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm">
             Save SMS Preferences
           </button>
         </form>
-
-        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-          <h4 class="text-sm font-extrabold text-brand-charcoal dark:text-white">Personal Magic Link</h4>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Bookmark this personal link to open your portal directly without typing a PIN.</p>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input type="text" id="personalMagicLinkInput" readonly
-              class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300" />
-            <button type="button" id="copyMagicLinkBtn"
-              class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-brand-charcoal dark:text-white font-bold px-4 py-2 rounded-xl text-xs transition">
-              Copy Link
-            </button>
-          </div>
-        </div>
       </div>
     </section>
-
   </main>
 
-  <!-- Modal 1: Attendance and Check In Survey -->
-  <div id="surveyModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 space-y-5">
+  <!-- Modal 1: Check-In Survey -->
+  <div id="surveyModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 space-y-5">
       <div class="flex items-start justify-between gap-4">
-        <div>
-          <span id="surveyModalDate" class="text-xs font-bold tracking-wide text-amber-600 dark:text-amber-400"></span>
-          <h3 id="surveyModalTitle" class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white mt-1 leading-snug"></h3>
-        </div>
-        <button type="button" id="closeSurveyModalBtn" class="text-slate-400 hover:text-brand-charcoal dark:hover:text-white text-2xl font-bold leading-none px-1">&times;</button>
+        <h3 id="surveyModalTitle" class="text-base sm:text-lg font-extrabold"></h3>
+        <button type="button" id="closeSurveyModalBtn" class="text-slate-400 text-2xl font-bold">&times;</button>
       </div>
-
-      <form id="surveySubmitForm" class="space-y-5">
+      <form id="surveySubmitForm" class="space-y-4">
         <input type="hidden" id="surveySessionId" />
-
-        <div class="bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-xl p-3.5">
-          <label class="flex items-start gap-2.5 cursor-pointer">
-            <input type="checkbox" id="attendanceConfirmCheck" required class="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
-            <span class="text-xs font-semibold text-brand-charcoal dark:text-slate-200 leading-relaxed">
-              I confirm my attendance for today's 90-minute Passport Community session and am submitting my check-in feedback to earn +100 pts (plus streak bonus).
-            </span>
-          </label>
-        </div>
-
+        <label class="flex items-start gap-2.5 cursor-pointer bg-amber-50/70 dark:bg-amber-950/40 p-3 rounded-xl border border-amber-200 dark:border-amber-800">
+          <input type="checkbox" id="attendanceConfirmCheck" required class="mt-0.5 rounded border-amber-400 text-amber-600" />
+          <span class="text-xs font-semibold">I confirm my attendance for today's 90-minute session (+100 pts + streak bonus).</span>
+        </label>
         <div>
-          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">
-            How likely are you to recommend today's session to a fellow founder? (0–10) *
-          </label>
-          <div id="npsButtonGrid" class="grid grid-cols-6 sm:grid-cols-11 gap-1.5 sm:gap-1"></div>
-          <div class="flex justify-between text-[11px] text-slate-400 mt-1.5">
-            <span>0 — Not likely</span>
-            <span>10 — Extremely likely</span>
-          </div>
+          <label class="block text-xs font-bold mb-2">Session Recommendation Score (0–10) *</label>
+          <div id="npsButtonGrid" class="grid grid-cols-6 sm:grid-cols-11 gap-1"></div>
           <input type="hidden" id="selectedNpsScore" required />
         </div>
-
         <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300">
-              Specific Session Takeaway or Feedback *
-            </label>
-            <span id="commentCharCounter" class="text-xs font-bold text-amber-600 dark:text-amber-400">0 / 34+ chars</span>
+          <div class="flex justify-between mb-1">
+            <label class="text-xs font-bold">Session Takeaway (34+ characters) *</label>
+            <span id="commentCharCounter" class="text-xs font-bold text-amber-600">0 / 34+ chars</span>
           </div>
-          <textarea id="surveyCommentInput" rows="3" required
-            placeholder="Share a specific insight, action step, or feedback from today's session (must be greater than 33 characters)..."
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+          <textarea id="surveyCommentInput" rows="3" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"></textarea>
         </div>
-
-        <div class="flex items-center justify-end gap-3 pt-2">
-          <button type="button" id="cancelSurveyBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
-            Cancel
-          </button>
-          <button type="submit" id="submitSurveyBtn" disabled
-            class="px-5 py-2.5 rounded-xl text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 dark:hover:bg-amber-500 transition">
+        <div class="flex justify-end gap-3">
+          <button type="button" id="cancelSurveyBtn" class="px-4 py-2 rounded-xl text-sm font-semibold">Cancel</button>
+          <button type="submit" id="submitSurveyBtn" disabled class="px-5 py-2 rounded-xl text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white disabled:opacity-40">
             Submit Check In Survey
           </button>
         </div>
@@ -412,55 +242,45 @@
     </div>
   </div>
 
-  <!-- Modal 2: Action-Plan Homework Submission -->
-  <div id="homeworkModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 space-y-5">
+  <!-- Modal 2: Action-Plan Homework with Content Ownership & Confidentiality Disclaimer -->
+  <div id="homeworkModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-8 shadow-xl border border-slate-200 dark:border-slate-800 space-y-5">
       <div class="flex items-start justify-between gap-4">
-        <div>
-          <span class="text-xs font-bold tracking-wide text-amber-600 dark:text-amber-400">Action-Plan Homework</span>
-          <h3 id="hwModalTitle" class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white mt-1 leading-snug"></h3>
-        </div>
-        <button type="button" id="closeHwModalBtn" class="text-slate-400 hover:text-brand-charcoal dark:hover:text-white text-2xl font-bold leading-none px-1">&times;</button>
+        <h3 id="hwModalTitle" class="text-base sm:text-lg font-extrabold"></h3>
+        <button type="button" id="closeHwModalBtn" class="text-slate-400 text-2xl font-bold">&times;</button>
       </div>
+      <p id="hwModalPrompt" class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl"></p>
 
-      <div class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-        <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Assignment Prompt</p>
-        <p id="hwModalPrompt" class="text-sm text-brand-charcoal dark:text-slate-200 font-medium leading-relaxed"></p>
-      </div>
-
-            <form id="homeworkSubmitForm" class="space-y-4">
+      <form id="homeworkSubmitForm" class="space-y-4">
         <input type="hidden" id="hwSessionId" />
-        <div>
-          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
-            Notes, Summary, or Link
-          </label>
-          <textarea id="hwSubmissionText" rows="3"
-            placeholder="Share your action-plan notes or paste a link (optional if attaching a file)..."
-            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
-        </div>
+        <textarea id="hwSubmissionText" rows="3" placeholder="Share your action-plan notes (optional if attaching a file)..."
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"></textarea>
 
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300">
-              Attach File (Optional • Max 10MB)
-            </label>
+            <label class="block text-xs font-bold">Attach File (Optional • Max 10MB)</label>
             <button type="button" id="clearHwFileBtn" class="hidden text-[11px] font-bold text-amber-600 hover:underline">Remove</button>
           </div>
-          <label for="hwFileInput" class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-amber-500 cursor-pointer transition">
-            <span id="hwFileLabel" class="text-xs text-slate-600 dark:text-slate-300 truncate">Choose PDF, Excel, Slides, Doc, or Image...</span>
-            <span class="text-xs font-bold text-brand-charcoal dark:text-amber-400 shrink-0">Browse</span>
+          <label for="hwFileInput" class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 cursor-pointer">
+            <span id="hwFileLabel" class="text-xs truncate">Choose PDF, Excel, Slides, Doc, or Image...</span>
+            <span class="text-xs font-bold shrink-0">Browse</span>
           </label>
-          <input type="file" id="hwFileInput" class="hidden"
-            accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.txt" />
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Earn <strong>+100 pts</strong> upon submission, plus <strong>+50 pts</strong> when submitted before the next session.</p>
+          <input type="file" id="hwFileInput" class="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.png,.jpg,.jpeg,.webp,.txt" />
         </div>
 
-        <div class="flex items-center justify-end gap-3 pt-2">
-          <button type="button" id="cancelHwBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
-            Cancel
-          </button>
-          <button type="submit" id="submitHwBtn"
-            class="px-5 py-2.5 rounded-xl text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white hover:bg-slate-800 dark:hover:bg-amber-500 transition">
+        <!-- Mandatory Content Ownership & Confidentiality Disclaimer -->
+        <div class="bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3">
+          <label class="flex items-start gap-2.5 cursor-pointer">
+            <input type="checkbox" id="hwDisclaimerCheck" required class="mt-0.5 rounded border-amber-400 text-amber-600" />
+            <span class="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
+              <strong>Submission Terms:</strong> I confirm that my text and attached files contain <strong>no confidential third-party data, SSNs, or regulated PII</strong>, that I own the rights to submit this material, and that my public alias and points may be displayed on the cohort leaderboard.
+            </span>
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-3">
+          <button type="button" id="cancelHwBtn" class="px-4 py-2 rounded-xl text-sm font-semibold">Cancel</button>
+          <button type="submit" id="submitHwBtn" class="px-5 py-2 rounded-xl text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white">
             Submit Homework
           </button>
         </div>
@@ -468,55 +288,28 @@
     </div>
   </div>
 
-  <!-- Collapsible Bottom-Right Knowledge-Base Concierge Widget -->
-  <div id="kbChatWidget" class="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end">
-    <div id="kbChatPanel" class="hidden mb-3 w-[calc(100vw-2rem)] sm:w-[380px] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
-      <div class="bg-brand-charcoal dark:bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between border-b border-slate-800">
-        <div class="flex items-center gap-2.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-          <div>
-            <p class="text-xs font-extrabold tracking-tight">Passport Program Concierge</p>
-            <p class="text-[10px] text-slate-300">Instant answers from our program guide</p>
-          </div>
-        </div>
-        <button id="closeKbChatBtn" type="button" class="text-slate-300 hover:text-white text-xl font-bold leading-none px-1">&times;</button>
+  <!-- Program Q&A Widget -->
+  <div id="kbChatWidget" class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
+    <div id="kbChatPanel" class="hidden mb-3 w-[calc(100vw-2rem)] sm:w-[360px] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
+      <div class="bg-brand-charcoal text-white px-4 py-3 flex items-center justify-between">
+        <p class="text-xs font-extrabold">Passport Program Concierge</p>
+        <button id="closeKbChatBtn" type="button" class="text-slate-300 text-xl font-bold">&times;</button>
       </div>
-
-      <div id="kbChatMessages" class="p-4 h-72 overflow-y-auto space-y-3 bg-slate-50 dark:bg-slate-950/60 text-xs">
-        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-xs p-3 text-slate-700 dark:text-slate-200 leading-relaxed shadow-2xs">
-          Hi! Ask me anything about <strong>Passport Community</strong>—points, session schedules, check-in survey rules, badges, or support contacts.
-        </div>
-        <div id="kbQuickPrompts" class="flex flex-wrap gap-1.5 pt-1">
-          <button type="button" data-q="How do I earn points?" class="kb-chip text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/70 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2.5 py-1 rounded-full transition">
-            How do I earn points?
-          </button>
-          <button type="button" data-q="When are sessions held?" class="kb-chip text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/70 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2.5 py-1 rounded-full transition">
-            Session schedule?
-          </button>
-          <button type="button" data-q="Why is the survey button disabled?" class="kb-chip text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/70 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2.5 py-1 rounded-full transition">
-            Survey 34-char rule?
-          </button>
+      <div id="kbChatMessages" class="p-4 h-64 overflow-y-auto space-y-3 bg-slate-50 dark:bg-slate-950/60 text-xs">
+        <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3">
+          Ask about points, session times, check-in rules, or the 1-hour post-finale leaderboard lock.
         </div>
       </div>
-
-      <form id="kbChatForm" class="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
-        <input type="text" id="kbChatInput" placeholder="Ask a program question..." required
-          class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white text-base sm:text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
-        <button type="submit" class="bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition">
-          Ask
-        </button>
+      <form id="kbChatForm" class="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+        <input type="text" id="kbChatInput" placeholder="Ask a program question..." required class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+        <button type="submit" class="bg-brand-charcoal dark:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs">Ask</button>
       </form>
     </div>
-
-    <button id="toggleKbChatBtn" type="button"
-      class="bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white shadow-lg border border-slate-700 dark:border-amber-500 rounded-full px-4 py-3 flex items-center gap-2.5 text-xs font-extrabold transition">
-      <span class="text-base leading-none">💬</span>
-      <span>Program Q and A</span>
+    <button id="toggleKbChatBtn" type="button" class="bg-brand-charcoal dark:bg-amber-600 text-white shadow-lg rounded-full px-4 py-3 flex items-center gap-2 text-xs font-extrabold">
+      <span>💬</span><span>Program Q and A</span>
     </button>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
-
-

@@ -1,0 +1,13 @@
+﻿.env
+.env.*
+!.env.example
+*.pem
+*.key
+cookies.txt
+*credentials*.json
+*secret*
+node_modules/
+dist/
+build/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,44 @@
+﻿name: Security & Privacy PR Gate
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened ]
+
+permissions:
+  contents: read
+
+jobs:
+  security-and-logic-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for Leaked Secrets, External CDNs & Direct Table Queries
+        run: |
+          set -e
+          FAILED=0
+
+          if grep -rnE "(service_role|pwd=[a-zA-Z0-9]{12,}|AKfycb[a-zA-Z0-9_-]{30,})" index.html app.js 2>/dev/null; then
+            echo "::error::CRITICAL: Secret key or Zoom passcode detected in client code."
+            FAILED=1
+          fi
+
+          if grep -rnE "(fonts\.googleapis\.com|fonts\.gstatic\.com)" index.html app.js fonts/ 2>/dev/null; then
+            echo "::error::PRIVACY VIOLATION: External Google Fonts CDN call detected."
+            FAILED=1
+          fi
+
+          if grep -rnE "(hotjar|fullstory|logrocket|clarity\.ms|mixpanel)" index.html app.js 2>/dev/null; then
+            echo "::error::PRIVACY VIOLATION: Third-party session replay or keystroke logger detected."
+            FAILED=1
+          fi
+
+          if grep -rnE "\.from\(\s*['\"](profiles|users|sessions|attendance_logs|homework_submissions)['\"]\s*\)" index.html app.js 2>/dev/null; then
+            echo "::error::SECURITY VIOLATION: Direct client query to restricted table detected."
+            FAILED=1
+          fi
+
+          [ "$FAILED" -eq 0 ]
