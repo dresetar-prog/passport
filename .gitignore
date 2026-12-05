@@ -11,3 +11,8 @@ dist/
 build/
 .DS_Store
 Thumbs.db
+
+transcribe*.py
+finish_transcripts.py
+transcript_video_*.txt
+video_summaries.md
