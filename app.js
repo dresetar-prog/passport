@@ -107,13 +107,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("smsPrefsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const optedIn = document.getElementById("prefSmsOptIn").checked;
+    const phone = document.getElementById("prefPhone").value.replace(/\D/g, "");
+    const carrier = document.getElementById("prefCarrier").value;
+
+    if (optedIn && (phone.length < 10 || !carrier)) {
+      showToast("Please enter a 10-digit mobile number and select your wireless carrier.", true);
+      return;
+    }
+
     const { error } = await supabase.rpc("update_sms_preferences", {
-      p_sms_opt_in: document.getElementById("prefSmsOptIn").checked,
-      p_phone_number: document.getElementById("prefPhone").value,
-      p_carrier: document.getElementById("prefCarrier").value
+      p_sms_opt_in: optedIn,
+      p_phone_number: phone,
+      p_carrier: carrier
     });
-    if (error) showToast(error.message, true);
-    else showToast("SMS preferences saved!");
+    if (error) {
+      showToast(error.message, true);
+    } else {
+      showToast("SMS preferences saved!");
+      if (optedIn) {
+        const smsTabBtn = document.querySelector('[data-tab="settingsPanel"]');
+        if (smsTabBtn) smsTabBtn.classList.add("hidden");
+        document.querySelector('[data-tab="sessionsPanel"]')?.click();
+      }
+    }
   });
 
   supabase.auth.onAuthStateChange(async (_event, session) => {
@@ -154,6 +171,10 @@ async function loadAuthenticatedDashboard() {
   document.getElementById("prefSmsOptIn").checked = Boolean(data.sms_opt_in);
   document.getElementById("prefPhone").value = data.phone_number || "";
   document.getElementById("prefCarrier").value = data.carrier || "";
+  if (data.sms_opt_in) {
+    const smsTabBtn = document.querySelector('[data-tab="settingsPanel"]');
+    if (smsTabBtn) smsTabBtn.classList.add("hidden");
+  }
 
   const zoomBtn = document.getElementById("heroZoomBtn");
   const isClosed = Boolean(data.is_track_locked && !data.is_admin);
@@ -271,6 +292,11 @@ function setupTabsAndModals() {
       const target = btn.getAttribute("data-tab");
       document.querySelectorAll(".dash-panel").forEach(p => p.classList.add("hidden"));
       document.getElementById(target).classList.remove("hidden");
+
+      document.querySelectorAll(".dash-tab-btn").forEach(b => {
+        b.className = "dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-brand-charcoal dark:hover:text-white transition";
+      });
+      btn.className = "dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition";
     });
   });
 
@@ -418,5 +444,6 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
+
 
 
