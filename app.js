@@ -14,6 +14,32 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 let dashboardState = null;
 let knowledgeEntries = [];
 
+function getUserTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
+  } catch (e) {
+    return "America/Los_Angeles";
+  }
+}
+
+function getLocalHomeworkDueLabel(session) {
+  const baseDate = session.next_starts_at
+    ? new Date(new Date(session.next_starts_at).getTime() - 24 * 60 * 60 * 1000)
+    : new Date(new Date(session.starts_at).getTime() + 6 * 24 * 60 * 60 * 1000);
+  baseDate.setHours(21, 0, 0, 0);
+
+  const datePart = baseDate.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric"
+  });
+  const tzShort = new Intl.DateTimeFormat("en-US", { timeZoneName: "short" })
+    .formatToParts(baseDate)
+    .find(p => p.type === "timeZoneName")?.value || "Local Time";
+
+  return `Due ${datePart} at 9:00 PM ${tzShort}`;
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -42,7 +68,7 @@ async function loadPublicLeaderboard() {
   const container = document.getElementById("publicLeaderboardList");
   const { data, error } = await supabase
     .from("public_leaderboard")
-    .select("alias, track_label, score, streak_count, rank")
+    .select("alias, track_label, score, streak_count, rank, is_checked_in_live")
     .eq("track_label", "Masterclass 5")
     .order("rank", { ascending: true })
     .limit(25);
@@ -53,12 +79,16 @@ async function loadPublicLeaderboard() {
   }
 
   container.innerHTML = data.map(row => `
-    <div class="py-3 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <span class="text-xs font-extrabold text-slate-400 w-6">#${Number(row.rank)}</span>
-        <span class="text-sm font-bold">${escapeHtml(row.alias)}</span>
+    <div class="py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
+        <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
+        ${row.is_checked_in_live
+          ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In</span>`
+          : ""
+        }
       </div>
-      <span class="text-xs font-extrabold tabular-nums">${Number(row.score).toLocaleString()} pts</span>
+      <span class="text-xs font-extrabold tabular-nums shrink-0">${Number(row.score).toLocaleString()} pts</span>
     </div>
   `).join("");
 }
@@ -93,11 +123,8 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.disabled = false;
     btn.textContent = "Send One-Click Magic Link";
 
-    if (error) {
-      showToast(error.message, true);
-    } else {
-      showToast("Magic link sent! Check your inbox to enter the portal.");
-    }
+    if (error) showToast(error.message, true);
+    else showToast("Magic link sent! Check your inbox to enter the portal.");
   });
 
   document.getElementById("logoutBtn").addEventListener("click", async () => {
@@ -141,6 +168,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+
+async function handleLiveCheckIn(sessionId) {
+  const { error } = await supabase.rpc("live_workshop_checkin", {
+    p_session_id: sessionId,
+    p_timezone: getUserTimezone()
+  });
+  if (error) {
+    showToast(error.message, true);
+  } else {
+    showToast("Checked in! Your live attendance badge is now active on the leaderboard.");
+    await loadAuthenticatedDashboard();
+  }
+}
 
 async function loadAuthenticatedDashboard() {
   const { data, error } = await supabase.rpc("get_member_dashboard");
@@ -196,69 +236,179 @@ async function loadAuthenticatedDashboard() {
     });
   }
 
+  renderLiveWorkshopBanner(data.live_session, data.sessions || []);
   renderSessions(data.sessions || []);
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
 }
 
+function renderLiveWorkshopBanner(liveSession, sessions) {
+  let banner = document.getElementById("liveWorkshopCallout");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "liveWorkshopCallout";
+    const heroSection = document.querySelector("#dashboardView > section");
+    heroSection.appendChild(banner);
+  }
+
+  if (!liveSession) {
+    banner.className = "hidden";
+    banner.innerHTML = "";
+    return;
+  }
+
+  const fullSession = sessions.find(x => x.id === liveSession.id) || liveSession;
+  const dueText = getLocalHomeworkDueLabel(fullSession);
+
+  banner.className = "mt-4 rounded-xl border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-600 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
+  banner.innerHTML = `
+    <div class="space-y-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold bg-emerald-600 text-white px-2.5 py-0.5 rounded-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>LIVE WORKSHOP WINDOW
+        </span>
+        <span class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(liveSession.title)}</span>
+      </div>
+      <p class="text-xs text-slate-700 dark:text-slate-300">
+        ${liveSession.checkout_open && !liveSession.survey_done
+          ? "<strong>Action Required:</strong> Check-out is now open! Complete the Check-Out Survey below to log your attendance points and unlock today's homework (" + escapeHtml(dueText) + ")."
+          : liveSession.checked_in
+            ? "You are <strong>Checked In</strong> on the live leaderboard. Check-out survey and homework open 15 minutes before the workshop ends."
+            : "Workshop check-in is open now through 15 minutes after class. Check in to show your live status on the leaderboard."}
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      ${liveSession.checked_in
+        ? `<span class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>`
+        : `<button type="button" id="bannerCheckInBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In to Workshop</button>`
+      }
+      ${liveSession.checkout_open && !liveSession.survey_done
+        ? `<button type="button" id="bannerCheckOutBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm ring-2 ring-amber-400 animate-pulse">Complete Check-Out Survey</button>`
+        : ""
+      }
+    </div>
+  `;
+
+  document.getElementById("bannerCheckInBtn")?.addEventListener("click", () => handleLiveCheckIn(liveSession.id));
+  document.getElementById("bannerCheckOutBtn")?.addEventListener("click", () => openSurveyModal(fullSession));
+}
+
+function openSurveyModal(s) {
+  document.getElementById("surveySessionId").value = s.id;
+  document.getElementById("surveyModalTitle").textContent = `Workshop Check-Out: ${s.title}`;
+  document.getElementById("attendanceConfirmCheck").checked = false;
+  document.getElementById("selectedNpsScore").value = "";
+  document.querySelectorAll(".nps-score-btn").forEach(x => x.classList.remove("bg-amber-600", "text-white"));
+  document.getElementById("surveyCommentInput").value = "";
+  validateSurveyForm();
+  document.getElementById("surveyModal").classList.remove("hidden");
+}
+
+function openHomeworkModal(s) {
+  const dueText = getLocalHomeworkDueLabel(s);
+  document.getElementById("hwSessionId").value = s.id;
+  document.getElementById("hwModalTitle").textContent = s.title;
+  document.getElementById("hwModalPrompt").innerHTML = `<strong>${escapeHtml(dueText)}</strong><br/>${escapeHtml(s.homework_prompt)}`;
+  document.getElementById("hwSubmissionText").value = "";
+  document.getElementById("hwDisclaimerCheck").checked = false;
+  document.getElementById("homeworkModal").classList.remove("hidden");
+}
+
 function renderSessions(sessions) {
   const container = document.getElementById("sessionsContainer");
-  container.innerHTML = sessions.map((s, idx) => {
+  container.innerHTML = sessions.map((s) => {
     const locked = Boolean(s.is_locked);
-    const prevDone = idx === 0 || Boolean(sessions[idx - 1].survey_done);
-    const timeOpen = new Date() >= new Date(s.starts_at);
-    const canAct = !locked && (dashboardState.is_admin || (timeOpen && prevDone));
+    const checkinOpen = Boolean(s.checkin_open) && !locked;
+    const checkoutOpen = (Boolean(s.checkout_open) || Boolean(dashboardState.is_admin)) && !locked;
+    const hwVisible = (Boolean(s.homework_visible) || Boolean(dashboardState.is_admin)) && !locked;
+    const dueLabel = getLocalHomeworkDueLabel(s);
 
     return `
-      <div class="rounded-2xl border p-5 flex flex-col justify-between bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+      <div class="rounded-2xl border p-5 flex flex-col justify-between bg-white dark:bg-slate-900 ${
+        checkoutOpen && !s.survey_done ? "border-amber-400 ring-1 ring-amber-300" : "border-slate-200 dark:border-slate-800"
+      }">
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold text-slate-500">${new Date(s.starts_at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</span>
+            <span class="text-xs font-bold text-slate-500">${new Date(s.starts_at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })} • ${new Date(s.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</span>
             <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-              s.survey_done && s.homework_done ? "bg-emerald-100 text-emerald-800" : locked ? "bg-slate-200 text-slate-600" : "bg-amber-100 text-amber-800"
-            }">${s.survey_done && s.homework_done ? "Completed" : locked ? "Cohort Closed" : canAct ? "Open Now" : "Upcoming"}</span>
+              s.survey_done && s.homework_done
+                ? "bg-emerald-100 text-emerald-800"
+                : locked
+                  ? "bg-slate-200 text-slate-600"
+                  : checkoutOpen && !s.survey_done
+                    ? "bg-amber-500 text-white"
+                    : checkinOpen
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-slate-100 text-slate-600"
+            }">${
+              s.survey_done && s.homework_done
+                ? "Completed"
+                : locked
+                  ? "Cohort Closed"
+                  : checkoutOpen && !s.survey_done
+                    ? "Check-Out Open"
+                    : checkinOpen
+                      ? "Live Check-In Open"
+                      : "Upcoming"
+            }</span>
           </div>
+
           <h3 class="text-base font-extrabold">${escapeHtml(s.title)}</h3>
-          <p class="text-xs text-slate-600 dark:text-slate-300 mt-2">${escapeHtml(s.homework_prompt)}</p>
+
+          ${hwVisible
+            ? `<div class="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1">
+                 <div class="flex items-center justify-between gap-2">
+                   <span class="text-[11px] font-extrabold text-amber-700 dark:text-amber-400">Action-Plan Homework</span>
+                   <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${escapeHtml(dueLabel)}</span>
+                 </div>
+                 <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(s.homework_prompt)}</p>
+               </div>`
+            : `<p class="text-xs text-slate-400 mt-2">Live check-in opens 15 min before start. Check-out survey and homework unlock 15 min before the session ends.</p>`
+          }
         </div>
 
-        <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex gap-2">
-          ${s.survey_done
-            ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Check-In Logged</span>`
-            : `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl ${canAct ? "bg-brand-charcoal dark:bg-amber-600 text-white" : "bg-slate-200 text-slate-400 cursor-not-allowed"}" ${canAct ? "" : "disabled"}>Check In Survey</button>`
+        <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+          ${checkinOpen
+            ? (s.checked_in
+                ? `<span class="inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In</span>`
+                : `<button data-sid="${escapeHtml(s.id)}" class="live-checkin-btn text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">Check In</button>`)
+            : ""
           }
-          ${s.homework_done
-            ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Homework Submitted</span>`
-            : `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 rounded-xl border ${canAct ? "border-slate-300 hover:border-brand-charcoal" : "border-slate-200 text-slate-400 cursor-not-allowed"}" ${canAct ? "" : "disabled"}>Submit Homework</button>`
+
+          ${s.survey_done
+            ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Checked Out</span>`
+            : `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl ${
+                checkoutOpen
+                  ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
+                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
+              }" ${checkoutOpen ? "" : "disabled"}>${checkoutOpen ? "Check Out (Survey)" : "Check-Out Opens 15m Before End"}</button>`
+          }
+
+          ${hwVisible
+            ? (s.homework_done
+                ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Homework Submitted</span>`
+                : `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 rounded-xl border border-slate-300 hover:border-brand-charcoal">Submit Homework</button>`)
+            : ""
           }
         </div>
       </div>
     `;
   }).join("");
 
+  document.querySelectorAll(".live-checkin-btn").forEach(btn => {
+    btn.addEventListener("click", () => handleLiveCheckIn(btn.getAttribute("data-sid")));
+  });
+
   document.querySelectorAll(".open-survey-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
-      if (!s) return;
-      document.getElementById("surveySessionId").value = s.id;
-      document.getElementById("surveyModalTitle").textContent = s.title;
-      document.getElementById("attendanceConfirmCheck").checked = false;
-      document.getElementById("selectedNpsScore").value = "";
-      document.getElementById("surveyCommentInput").value = "";
-      validateSurveyForm();
-      document.getElementById("surveyModal").classList.remove("hidden");
+      if (s) openSurveyModal(s);
     });
   });
 
   document.querySelectorAll(".open-hw-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
-      if (!s) return;
-      document.getElementById("hwSessionId").value = s.id;
-      document.getElementById("hwModalTitle").textContent = s.title;
-      document.getElementById("hwModalPrompt").textContent = s.homework_prompt;
-      document.getElementById("hwSubmissionText").value = "";
-      document.getElementById("hwDisclaimerCheck").checked = false;
-      document.getElementById("homeworkModal").classList.remove("hidden");
+      if (s) openHomeworkModal(s);
     });
   });
 }
@@ -273,12 +423,17 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
       </div>
       <div class="divide-y divide-slate-100 dark:divide-slate-800">
         ${standings.map(row => `
-          <div class="py-3 px-2 flex items-center justify-between ${row.is_me ? "bg-amber-50/70 dark:bg-amber-950/30 rounded-lg" : ""}">
-            <div class="flex items-center gap-3">
-              <span class="text-xs font-extrabold text-slate-400 w-6">#${Number(row.rank)}</span>
-              <span class="text-sm font-bold">${escapeHtml(row.alias)} ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full ml-1">You</span>' : ""}</span>
+          <div class="py-3 px-2 flex items-center justify-between gap-2 ${row.is_me ? "bg-amber-50/70 dark:bg-amber-950/30 rounded-lg" : ""}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
+              <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
+              ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
+              ${row.is_checked_in_live
+                ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>'
+                : ""
+              }
             </div>
-            <span class="text-sm font-extrabold tabular-nums">${Number(row.score).toLocaleString()} pts</span>
+            <span class="text-sm font-extrabold tabular-nums shrink-0">${Number(row.score).toLocaleString()} pts</span>
           </div>
         `).join("")}
       </div>
@@ -331,7 +486,7 @@ function setupTabsAndModals() {
       showToast(error.message, true);
     } else {
       document.getElementById("surveyModal").classList.add("hidden");
-      showToast(`Check-in logged! +${data.points_awarded} pts`);
+      showToast(`Checked out! +${data.points_awarded} pts`);
       await loadAuthenticatedDashboard();
     }
   });
@@ -392,7 +547,8 @@ function setupTabsAndModals() {
       p_session_id: sessionId,
       p_notes_text: notesText || null,
       p_storage_path: storagePath,
-      p_disclaimer_accepted: true
+      p_disclaimer_accepted: true,
+      p_timezone: getUserTimezone()
     });
     if (error) {
       showToast(error.message, true);
@@ -440,10 +596,7 @@ async function setupKnowledgeChatWidget() {
     const feed = document.getElementById("kbChatMessages");
     const match = knowledgeEntries.find(entry => entry.keywords.some(kw => q.toLowerCase().includes(kw)));
     feed.innerHTML += `<div class="ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl px-3 py-2">${escapeHtml(q)}</div>`;
-    feed.innerHTML += `<div class="mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2">${escapeHtml(match ? match.answer : "Check your cohort guide or contact your program facilitator for details.")}</div>`;
+    feed.innerHTML += `<div class="mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2">${escapeHtml(match ? match.answer : "Check your cohort guide or contact Program Coordinator Julie Sanchez at jsanchez@foundersfirstcdc.org.")}</div>`;
     feed.scrollTop = feed.scrollHeight;
   });
 }
-
-
-
