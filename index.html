@@ -75,11 +75,8 @@
     <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
       <div class="lg:col-span-6 p-6 sm:p-10 space-y-5 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
         <div>
-          <span class="inline-block text-[11px] font-bold tracking-wide bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 px-3 py-1 rounded-full">
-            Cohort Member Portal
-          </span>
-          <h1 class="text-2xl font-extrabold tracking-tight mt-3">Enter Passport Portal</h1>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Sign in with a one-click email magic link. Your real name and email are never shown publicly.</p>
+          <h1 class="text-2xl font-extrabold tracking-tight">Sign In</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Enter your email for a one-click login link. Only your alias appears on standings.</p>
         </div>
 
         <form id="magicAuthForm" class="space-y-4">
@@ -100,7 +97,7 @@
             <label class="flex items-start gap-2.5 cursor-pointer">
               <input type="checkbox" id="ageGateCheckbox" required class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
               <span class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                <strong>Age Verification (Required):</strong> I confirm that I am at least <strong>18 years of age</strong> (not under 13/18) and authorized to participate in this business cohort.
+                <strong>Age &amp; Eligibility:</strong> I am at least 18 years old and enrolled in a Founders First CDC cohort.
               </span>
             </label>
           </div>
@@ -132,7 +129,7 @@
         <div>
           <span id="heroTrackLabel" class="text-xs font-bold tracking-wide text-amber-600 dark:text-amber-400">Active Masterclass</span>
           <h2 id="dashWelcomeTitle" class="text-xl sm:text-2xl font-extrabold text-brand-charcoal dark:text-white mt-0.5">Welcome back!</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Privacy Mode Active • Public Alias Protected</p>
+
         </div>
 
         <a id="heroZoomBtn" href="#" target="_blank" rel="noopener"
@@ -182,7 +179,7 @@
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-w-xl space-y-5">
         <div>
           <h3 class="text-lg font-extrabold">SMS Notification Preferences</h3>
-          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Opt in to receive infrequent text reminders about upcoming sessions and due dates.</p>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Receive recurring SMS reminders for sessions and homework deadlines. Msg &amp; data rates may apply. Reply STOP to opt out.</p>
         </div>
         <form id="smsPrefsForm" class="space-y-4">
           <label class="flex items-center gap-2.5 cursor-pointer">
@@ -273,7 +270,7 @@
           <label class="flex items-start gap-2.5 cursor-pointer">
             <input type="checkbox" id="hwDisclaimerCheck" required class="mt-0.5 rounded border-amber-400 text-amber-600" />
             <span class="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
-              <strong>Submission Terms:</strong> I confirm that my text and attached files contain <strong>no confidential third-party data, SSNs, or regulated PII</strong>, that I own the rights to submit this material, and that my public alias and points may be displayed on the cohort leaderboard.
+              <strong>Submission Terms:</strong> I own the rights to this submission, it contains no confidential third-party information or sensitive personal data (such as SSNs or financial account numbers), and I consent to displaying my alias and points on cohort standings.
             </span>
           </label>
         </div>
@@ -313,3 +310,4 @@
   <script type="module" src="./app.js"></script>
 </body>
 </html>
+

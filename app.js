@@ -362,7 +362,7 @@ function renderSessions(sessions) {
                  </div>
                  <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(s.homework_prompt)}</p>
                </div>`
-            : `<p class="text-xs text-slate-400 mt-2">Live check-in opens 15 min before start. Check-out survey and homework unlock 15 min before the session ends.</p>`
+            : ""
           }
         </div>
 
@@ -380,7 +380,7 @@ function renderSessions(sessions) {
                 checkoutOpen
                   ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
                   : "bg-slate-200 text-slate-400 cursor-not-allowed"
-              }" ${checkoutOpen ? "" : "disabled"}>${checkoutOpen ? "Check Out (Survey)" : "Check-Out Opens 15m Before End"}</button>`
+              }" ${checkoutOpen ? "" : "disabled"}>${checkoutOpen ? "Check Out (Survey)" : "Check-Out Opens 15m Prior"}</button>`
           }
 
           ${hwVisible
@@ -600,5 +600,6 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
+
 
 
