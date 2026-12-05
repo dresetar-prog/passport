@@ -318,8 +318,8 @@ function renderSessions(sessions) {
   container.innerHTML = sessions.map((s) => {
     const locked = Boolean(s.is_locked);
     const checkinOpen = Boolean(s.checkin_open) && !locked;
-    const checkoutOpen = (Boolean(s.checkout_open) || Boolean(dashboardState.is_admin)) && !locked;
-    const hwVisible = (Boolean(s.homework_visible) || Boolean(dashboardState.is_admin)) && !locked;
+    const checkoutOpen = Boolean(s.checkout_open) && !locked;
+    const hwVisible = Boolean(s.homework_visible) && !locked;
     const dueLabel = getLocalHomeworkDueLabel(s);
 
     return `
@@ -600,3 +600,4 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
+
