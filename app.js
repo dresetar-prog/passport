@@ -1381,3 +1381,24 @@ async function setupKnowledgeChatWidget() {
 
 
 
+
+// Live US 10-digit formatter for #prefPhone (strips leading +1/1 automatically)
+(function initUsPhoneFormatter() {
+  const formatUsDigits = (val) => {
+    let d = String(val || "").replace(/\D/g, "");
+    if (d.length === 11 && d.startsWith("1")) d = d.slice(1);
+    d = d.slice(0, 10);
+    if (d.length <= 3) return d;
+    if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+    return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+  };
+
+  const phoneEl = document.getElementById("prefPhone");
+  if (!phoneEl) return;
+  phoneEl.addEventListener("input", () => {
+    phoneEl.value = formatUsDigits(phoneEl.value);
+  });
+  setTimeout(() => {
+    if (phoneEl.value) phoneEl.value = formatUsDigits(phoneEl.value);
+  }, 600);
+})();
