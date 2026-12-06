@@ -806,8 +806,16 @@ function openSurveyModal(s) {
 function openHomeworkModal(s) {
   const dueText = getLocalHomeworkDueLabel(s);
   document.getElementById("hwSessionId").value = s.id;
-  document.getElementById("hwModalTitle").textContent = s.title;
-  document.getElementById("hwModalPrompt").innerHTML = `<strong>${escapeHtml(dueText)}</strong><br/>${escapeHtml(s.homework_prompt)}`;
+  document.getElementById("hwModalTitle").textContent = `SuccessWork • ${s.title}`;
+  const pdfUrl = s.successwork_pdf_url || s.worksheet_pdf_url || "";
+  const promptText = s.successwork_prompt || s.homework_prompt || "Complete your session SuccessWork reflection, action steps, or upload your supporting PDF/image below.";
+  document.getElementById("hwModalPrompt").innerHTML = `
+    <div class="space-y-2">
+      <div><strong>${escapeHtml(dueText)}</strong></div>
+      <div>${escapeHtml(promptText)}</div>
+      ${pdfUrl ? `<div class="pt-1"><a href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-700 dark:text-amber-400 underline">Download Session Worksheet (PDF)</a></div>` : ""}
+    </div>
+  `;
   document.getElementById("hwSubmissionText").value = "";
   document.getElementById("hwDisclaimerCheck").checked = false;
   document.getElementById("homeworkModal").classList.remove("hidden");
@@ -896,11 +904,9 @@ function renderSessions(sessions) {
         <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
           ${checkInControl}
           ${surveyControl}
-          ${hwUnlocked
-            ? (s.homework_done
-                ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Homework Submitted</span>`
-                : `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 rounded-xl border border-slate-300 hover:border-brand-charcoal">Submit Homework</button>`)
-            : ""
+          ${s.homework_done
+            ? `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">SuccessWork ✓</button>`
+            : `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal dark:hover:border-amber-500 transition">SuccessWork</button>`
           }
         </div>
       </div>
@@ -946,8 +952,21 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
           <div class="py-3 px-2 flex items-center justify-between gap-2 ${row.is_me ? "bg-amber-50/70 dark:bg-amber-950/30 rounded-lg" : ""}">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
-              <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
-              ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
+              ${row.avatar_url
+                ? `<img src="${escapeHtml(row.avatar_url)}" alt="" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+                : `<span class="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold flex items-center justify-center shrink-0">${escapeHtml((row.alias || "?").slice(0, 1).toUpperCase())}</span>`
+              }
+              ${row.logo_url
+                ? `<img src="${escapeHtml(row.logo_url)}" alt="" class="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 p-0.5 shrink-0" />`
+                : ""
+              }
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
+                  ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
+                </div>
+                ${row.company_name ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
+              </div>
               ${row.is_checked_in_live
                 ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>'
                 : ""
@@ -1569,3 +1588,126 @@ function renderBadgesShowcase(data) {
     </div>
   `).join("");
 }
+
+
+// Client-side image compression (<60KB WebP) + Headshot & Company Logo uploader in Notifications
+(function initMemberBrandingUploader() {
+  async function compressImageToBlob(file, maxDim = 256) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("Image compression failed"))),
+          "image/webp",
+          0.82
+        );
+      };
+      img.onerror = () => reject(new Error("Could not read image file"));
+      img.src = url;
+    });
+  }
+
+  function ensureBrandingCard() {
+    const settingsPanel = document.getElementById("settingsPanel");
+    if (!settingsPanel || document.getElementById("memberBrandingCard")) return;
+
+    const card = document.createElement("div");
+    card.id = "memberBrandingCard";
+    card.className = "mt-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-w-xl space-y-4";
+    card.innerHTML = `
+      <div>
+        <h3 class="text-base font-extrabold">Profile Photo &amp; Company Logo</h3>
+        <p class="text-xs text-slate-500 mt-1">Upload your headshot and company logo to display alongside your name on the cohort leaderboard.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xs font-extrabold">Founder Headshot</div>
+          <img id="previewAvatarImg" src="" alt="Headshot preview" class="hidden w-14 h-14 rounded-full object-cover border border-slate-300" />
+          <input type="file" id="uploadAvatarInput" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
+        </div>
+        <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+          <div class="text-xs font-extrabold">Company Logo</div>
+          <img id="previewLogoImg" src="" alt="Logo preview" class="hidden w-14 h-14 rounded-lg object-contain bg-white border border-slate-300 p-1" />
+          <input type="file" id="uploadLogoInput" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold mb-1">Company Name</label>
+        <input type="text" id="brandingCompanyInput" placeholder="e.g., Acme Solutions LLC" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+      </div>
+      <button type="button" id="saveBrandingBtn" class="px-4 py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold hover:opacity-95 transition">Save Photo &amp; Logo</button>
+    `;
+
+    settingsPanel.appendChild(card);
+
+    document.getElementById("saveBrandingBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("saveBrandingBtn");
+      const { data: { user } } = await supabase.auth.getUser();
+      const uid = user?.id || window.currentUserProfile?.id;
+      if (!uid) {
+        showToast("Please sign in again to upload images.", true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Uploading...";
+      try {
+        let avatarUrl = null;
+        let logoUrl = null;
+
+        const avatarFile = document.getElementById("uploadAvatarInput")?.files?.[0];
+        if (avatarFile) {
+          const compressed = await compressImageToBlob(avatarFile, 256);
+          const path = `headshots/${uid}-${Date.now()}.webp`;
+          const { error: upErr } = await supabase.storage.from("member-branding").upload(path, compressed, { contentType: "image/webp", upsert: true });
+          if (upErr) throw upErr;
+          avatarUrl = supabase.storage.from("member-branding").getPublicUrl(path).data.publicUrl;
+          const prev = document.getElementById("previewAvatarImg");
+          if (prev) { prev.src = avatarUrl; prev.classList.remove("hidden"); }
+        }
+
+        const logoFile = document.getElementById("uploadLogoInput")?.files?.[0];
+        if (logoFile) {
+          const compressed = await compressImageToBlob(logoFile, 256);
+          const path = `logos/${uid}-${Date.now()}.webp`;
+          const { error: upErr } = await supabase.storage.from("member-branding").upload(path, compressed, { contentType: "image/webp", upsert: true });
+          if (upErr) throw upErr;
+          logoUrl = supabase.storage.from("member-branding").getPublicUrl(path).data.publicUrl;
+          const prev = document.getElementById("previewLogoImg");
+          if (prev) { prev.src = logoUrl; prev.classList.remove("hidden"); }
+        }
+
+        const companyName = document.getElementById("brandingCompanyInput")?.value || null;
+        const { error: rpcErr } = await supabase.rpc("update_member_branding", {
+          p_user_id: uid,
+          p_avatar_url: avatarUrl,
+          p_logo_url: logoUrl,
+          p_company_name: companyName
+        });
+        if (rpcErr) throw rpcErr;
+
+        showToast("Headshot & Company Logo saved!");
+        await loadAuthenticatedDashboard();
+      } catch (err) {
+        showToast(err.message || "Could not save profile branding.", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save Photo & Logo";
+      }
+    });
+  }
+
+  const obs = new MutationObserver(() => ensureBrandingCard());
+  obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(ensureBrandingCard, 600);
+})();
