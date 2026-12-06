@@ -513,7 +513,7 @@ async function loadAdminRoster() {
   try {
     const { data: members, error } = await supabase
       .from("profiles")
-      .select("id, email, public_alias, company_name, role, total_points, sms_opt_in, phone_number, created_at")
+      .select("id, email, public_alias, role, total_points, sms_opt_in, phone_number, created_at")
       .order("total_points", { ascending: false });
 
     if (error) throw error;
@@ -1416,3 +1416,4 @@ async function setupKnowledgeChatWidget() {
   observer.observe(document.body, { childList: true, subtree: true });
   setTimeout(triggerIfNeeded, 300);
 })();
+
