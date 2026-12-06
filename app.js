@@ -392,7 +392,7 @@ function setupAdminControls(data) {
         </select>
         <form id="promoteAdminForm" class="flex items-center gap-2">
           <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
-          <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button><button type="button" id="reloadAdminRosterBtn" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
+          <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button><button type="button" id="reloadAdminRosterBtn" onclick="loadAdminRoster()" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
         </form>
       </div>
     </div>
@@ -508,78 +508,67 @@ function openEditSessionModal(s) {
 async function loadAdminRoster() {
   const list = document.getElementById("adminRosterList");
   if (!list) return;
-  const { data, error } = await supabase.rpc("admin_list_profiles");
-  if (error || !data) {
-    list.textContent = error?.message || "Unable to load users.";
-    return;
-  }
+  list.innerHTML = `<div class="text-xs text-slate-500 py-2">Loading registered members...</div>`;
 
-  list.innerHTML = `
-    <div class="text-[11px] font-bold text-slate-500 mb-2">Registered Users (${data.length})</div>
-    <div class="divide-y divide-amber-200/70 dark:divide-slate-800">
-      ${data.map(u => {
-        const isCurrentUser = u.public_alias === dashboardState?.alias;
-        return `
-          <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div class="space-y-0.5">
-              <div>
-                <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
-                <span class="text-slate-500 ml-1.5">(${escapeHtml(u.email)})</span>
-                <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
-                <span class="ml-1.5 text-[11px] font-extrabold text-amber-700">${Number(u.score)} pts</span>
-              </div>
-              <div class="text-[11px] text-slate-500">
-                Tracks: ${escapeHtml((u.assigned_tracks || []).join(", "))} • SMS: ${u.sms_opt_in ? `Opted In (${escapeHtml(u.phone_number)})` : "Off"}
-              </div>
+  try {
+    const { data: members, error } = await supabase
+      .from("profiles")
+      .select("id, email, public_alias, company_name, role, total_points, sms_opt_in, phone_number, created_at")
+      .order("total_points", { ascending: false });
+
+    if (error) throw error;
+
+    if (!members || members.length === 0) {
+      list.innerHTML = `<div class="text-xs text-slate-500 py-2">No registered members found.</div>`;
+      return;
+    }
+
+    list.innerHTML = members.map((m) => {
+      const safeAlias = escapeHtml(m.public_alias || "Member");
+      const safeEmail = escapeHtml(m.email || "");
+      const safeCompany = escapeHtml(m.company_name || "");
+      const isAdmin = m.role === "admin";
+      const smsBadge = m.sms_opt_in && m.phone_number
+        ? `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 dark:text-emerald-300 px-2 py-0.5 rounded-full">SMS: ${escapeHtml(m.phone_number)}</span>`
+        : `<span class="text-[11px] text-slate-400">SMS Off</span>`;
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-bold text-slate-900 dark:text-white">${safeAlias}</span>
+              ${isAdmin ? `<span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Admin</span>` : ""}
+              ${smsBadge}
             </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" class="award-bonus-btn text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">+ Bonus Pts</button>
-              <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" data-sms="${u.sms_opt_in ? "1" : "0"}" class="send-dm-btn text-[11px] font-bold px-2.5 py-1 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Message</button>
-              ${isCurrentUser
-                ? `<span class="text-[11px] font-semibold text-slate-400 px-1.5">Protected</span>`
-                : `<button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:border-brand-charcoal">
-                    ${u.role === "admin" ? "Revoke Admin" : "Grant Admin"}
-                  </button>`
-              }
-            </div>
+            <div class="text-xs text-slate-500 truncate">${safeEmail}${safeCompany ? " • " + safeCompany : ""} • <strong>${m.total_points ?? 0} pts</strong></div>
           </div>
-        `;
-      }).join("")}
-    </div>
-  `;
+          <div class="flex items-center gap-2">
+            <button type="button" data-dm-id="${m.id}" data-dm-alias="${safeAlias}" data-dm-email="${safeEmail}" data-dm-sms="${m.sms_opt_in ? "1" : "0"}" class="admin-dm-btn text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Message</button>
+            <button type="button" data-bonus-id="${m.id}" data-bonus-alias="${safeAlias}" class="admin-bonus-btn text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500 text-white hover:bg-amber-600">+ Points</button>
+          </div>
+        </div>
+      `;
+    }).join("");
 
-  document.querySelectorAll(".award-bonus-btn").forEach(btn => {
-    btn.onclick = () => openBonusPointsModal(
-      btn.getAttribute("data-uid"),
-      btn.getAttribute("data-alias")
-    );
-  });
-
-  document.querySelectorAll(".send-dm-btn").forEach(btn => {
-    btn.onclick = () => openDirectMessageModal(
-      btn.getAttribute("data-uid"),
-      btn.getAttribute("data-alias"),
-      btn.getAttribute("data-email"),
-      btn.getAttribute("data-sms") === "1"
-    );
-  });
-
-  document.querySelectorAll(".toggle-role-btn").forEach(btn => {
-    btn.onclick = async () => {
-      const email = btn.getAttribute("data-email");
-      const nextRole = btn.getAttribute("data-next-role");
-      if (!confirm(`Change ${email} role to ${nextRole.toUpperCase()}?`)) return;
-      const { error: roleErr } = await supabase.rpc("admin_set_user_role", {
-        p_target_email: email,
-        p_new_role: nextRole
+    list.querySelectorAll(".admin-dm-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (typeof openAdminDmModal === "function") {
+          openAdminDmModal(btn.dataset.dmId, btn.dataset.dmAlias, btn.dataset.dmEmail, btn.dataset.dmSms === "1");
+        }
       });
-      if (roleErr) showToast(roleErr.message, true);
-      else {
-        showToast(`Updated ${email} to ${nextRole}.`);
-        await loadAdminRoster();
-      }
-    };
-  });
+    });
+
+    list.querySelectorAll(".admin-bonus-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (typeof openAdminBonusModal === "function") {
+          openAdminBonusModal(btn.dataset.bonusId, btn.dataset.bonusAlias);
+        }
+      });
+    });
+  } catch (err) {
+    console.error("loadAdminRoster failed:", err);
+    list.innerHTML = `<div class="text-xs font-semibold text-red-600 py-2">Could not load members: ${escapeHtml(err.message || String(err))}</div>`;
+  }
 }
 
 function openBonusPointsModal(userId, alias) {
@@ -1404,3 +1393,26 @@ async function setupKnowledgeChatWidget() {
 })();
 
 
+
+// Automatically populate #adminRosterList whenever Admin Inspector re-renders
+(function initAdminRosterAutoLoader() {
+  let loadingNow = false;
+  const triggerIfNeeded = async () => {
+    const list = document.getElementById("adminRosterList");
+    if (!list || loadingNow) return;
+    if (list.textContent.trim() === "Loading registered members...") {
+      loadingNow = true;
+      try {
+        await loadAdminRoster();
+      } finally {
+        loadingNow = false;
+      }
+    }
+  };
+
+  const observer = new MutationObserver(() => {
+    triggerIfNeeded();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  setTimeout(triggerIfNeeded, 300);
+})();
