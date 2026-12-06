@@ -1,11 +1,11 @@
 ﻿===
 Q: How do I earn points in Passport Community?
-KEYWORDS: points, score, earn, leaderboard, how many points, bonus, streak
+KEYWORDS: points, score, earn, leaderboard, how many points, bonus
 A: You earn points across four activities:
 • Account Creation: +50 welcome points automatically upon signup.
-• Session Check In Survey: +100 points per session (plus a +25 point streak bonus starting on your 2nd consecutive session).
-• Action-Plan Homework: +100 points per completed assignment.
-• On-Time Homework Bonus: +50 extra points when submitted before the next weekly Masterclass begins.
+• Session Check In Survey: +100 points per session.
+• SuccessWork: +100 points per completed assignment.
+• On-Time SuccessWork Bonus: +50 extra points when submitted before the next weekly Masterclass begins.
 ===
 Q: Why is the Submit button disabled on the Check In Survey?
 KEYWORDS: survey, submit button, disabled, 33 characters, 34 characters, check in, attendance
@@ -16,31 +16,28 @@ A: To earn your +100 attendance points, all three fields in the check-in modal m
 ===
 Q: When are the weekly Masterclass sessions held and where is the Zoom link?
 KEYWORDS: schedule, time, date, zoom, tuesday, when, 3:30, pacific, link, julie
-A: Passport Community Masterclass sessions meet on Tuesdays from 3:30 PM to 5:00 PM Pacific Time (America/Los_Angeles) via Zoom. Each 90-minute interactive session is facilitated by Julie Hoang (jhoang@f1stcp.com). Check the Masterclass Sessions tab for exact dates and topics across Masterclasses 5 through 9.
+A: Passport Community Masterclass sessions meet on Tuesdays from 3:30 PM to 5:00 PM Pacific Time (America/Los_Angeles) via Zoom. Each 90-minute interactive session is facilitated by Julie Hoang (jhoang@f1stcp.com). The full schedule with exact dates is on the sign-in page, and session topics and Zoom links appear in the Masterclass Sessions tab after you sign in.
 ===
 Q: How do sessions unlock? Why is a future session locked?
 KEYWORDS: locked, unlock, countdown, prerequisite, future, session locked, open
-A: Sessions unlock automatically based on two triggers:
-1. Schedule Timer: The session date and start time (3:30 PM PT) must arrive.
-2. Prerequisite Check: You must complete the check-in survey for the prior session in that track.
+A: Each session's Session Survey and SuccessWork open as soon as that session starts (Tuesdays at 3:30 PM PT) and stay open until one week after the last session of the Masterclass. Before a session starts, its survey and SuccessWork buttons show the date they open. SuccessWork also requires completing that session's survey first.
 ===
 Q: What are the five core growth pillars of Founders First CDC?
 KEYWORDS: pillars, growth pillars, operations, finance, sales, leadership, marketing, curriculum
 A: Founders First CDC organizes curriculum and founder milestones around five core business growth pillars: Operations, Finance, Sales, Leadership, and Marketing.
 ===
 Q: How do I unlock badges?
-KEYWORDS: badges, milestones, achievements, pioneer, streak, ironclad, action taker
-A: Badges unlock automatically in your dashboard when you hit program milestones:
-• Passport Pioneer: Create your founder portal account.
-• First Session Checked In: Complete your first check-in survey.
-• 3-Session Momentum: Attend and check in for 3 consecutive sessions.
-• Masterclass Ironclad: Complete all 8 sessions in a Masterclass track.
-• Action Taker: Submit your first homework assignment on time.
-• Marketing Growth Pillar: Complete all 8 sessions of Masterclass 5: Marketing.
+KEYWORDS: badges, milestones, achievements, pioneer, ironclad, action taker
+A: Badges unlock automatically in your dashboard when you hit program milestones. Four badges are live now:
+• First Stamp: Check in to your very first Masterclass session.
+• 100-Point Club: Reach 100 cumulative points in the current Masterclass.
+• SuccessWork Executor: Submit on-time SuccessWork to capture the top weekly point tier.
+• 3-Week Momentum: Attend and check in for 3 consecutive Masterclass sessions.
+Four more badges are coming soon: Weekly Top Executor, Most Improved (Weeks 5–8), Top Breakout Group, and Golden Passport.
 ===
 Q: How do I turn on or stop SMS text reminders?
 KEYWORDS: sms, text, text message, phone, carrier, reminders, opt in, opt out, notifications
-A: Click the "SMS and Alerts" tab in your dashboard anytime to enable or disable infrequent SMS reminders, update your 10-digit mobile number, or change your wireless carrier.
+A: Click the "Profile" tab in your dashboard anytime to enable or disable infrequent SMS reminders, update your 10-digit mobile number, or change your wireless carrier.
 ===
 Q: Who do I contact if I need program support or have a question about my account?
 KEYWORDS: help, support, contact, email, julie, david, issue, problem, pin, forgot
