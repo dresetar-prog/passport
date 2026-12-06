@@ -392,7 +392,7 @@ function setupAdminControls(data) {
         </select>
         <form id="promoteAdminForm" class="flex items-center gap-2">
           <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
-          <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
+          <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button><button type="button" id="reloadAdminRosterBtn" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
         </form>
       </div>
     </div>
@@ -1402,4 +1402,5 @@ async function setupKnowledgeChatWidget() {
     if (phoneEl.value) phoneEl.value = formatUsDigits(phoneEl.value);
   }, 600);
 })();
+
 
