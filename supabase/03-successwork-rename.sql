@@ -42,8 +42,11 @@
 --      0 rows (attendance_logs, homework_submissions and
 --      successwork_submissions are all empty, verified Dec 6, 10:26 CST)
 --      — they are included so the migration is correct for any rows
---      created before it runs. Bonus points are NOT touched (see the
---      OPTIONAL block at the end).
+--      created before it runs. Test bonus rows are ALSO cleared (Step
+--      14b, owner decision Dec 6, 2026): the 149/63/50 leaderboard
+--      scores were manual test numbers, and the accounts are deleted
+--      soon — after the clear every leaderboard score is the 50 base
+--      until real work is completed.
 --
 -- RUN ORDER: 00 is reference only — never run. 01 and 02 have ALREADY RUN
 --   on live (Dec 6, 2026, all verifications passed). Run 03 AFTER 01+02.
@@ -812,13 +815,34 @@ CREATE POLICY "Users upload own SuccessWork files"
 --   are 100 + 50 if on-time (recomputed from the stored is_on_time flag).
 --   Today both UPDATEs affect 0 rows (the tables are empty — Step 0.2);
 --   they are included so the migration is correct for any rows created
---   before it runs. Bonus points are NOT touched (see the OPTIONAL block
---   at the end).
+--   before it runs. Test bonus rows are cleared in Step 14b (owner
+--   decision Dec 6, 2026).
 -- --------------------------------------------------------------------------
 UPDATE public.attendance_logs SET points_awarded = 100;
 
 UPDATE public.successwork_submissions
 SET points_awarded = 100 + CASE WHEN is_on_time THEN 50 ELSE 0 END;
+
+-- --------------------------------------------------------------------------
+-- Step 14b — Clear test bonus rows (owner decision Dec 6, 2026).
+--   The leaderboard scores (149 / 63 / 50) are bonus_points_logs rows the
+--   owner added by hand as test numbers (FFCDC_Admin 99, TestUser1 13,
+--   TestUser2 0, TestCompany123 0 — see the Step 0.3 pre-flight SELECT).
+--   The accounts are all test accounts the owner plans to delete soon.
+--   After this DELETE every leaderboard score is the 50 base only, until
+--   real work is completed. (Previously an OPTIONAL block after COMMIT;
+--   applied here inside the transaction per the owner's decision.)
+-- --------------------------------------------------------------------------
+DELETE FROM public.bonus_points_logs
+WHERE user_id IN (
+  SELECT id FROM public.profiles
+  WHERE public_alias IN ('FFCDC_Admin', 'TestUser1', 'TestUser2', 'TestCompany123')
+);
+
+-- Verify the clear (expect all 0).
+SELECT p.public_alias, COALESCE(sum(b.points_awarded), 0) AS bonus_total
+FROM public.profiles p LEFT JOIN public.bonus_points_logs b ON b.user_id = p.id
+GROUP BY p.public_alias ORDER BY p.public_alias;
 
 -- --------------------------------------------------------------------------
 -- Step 15 — Verification (read-only). These run inside the transaction,
@@ -902,21 +926,9 @@ SELECT bucket_id, count(*) AS objects FROM storage.objects WHERE bucket_id IN ('
 COMMIT;
 
 -- ============================================================================
--- OPTIONAL — CLEAR TEST BONUS ROWS (do NOT run unless the owner agrees).
---   The leaderboard scores (149 / 63 / 50 / 50) come from bonus_points_logs
---   rows the owner added by hand as test numbers (FFCDC_Admin 99,
---   TestUser1 13, TestUser2 0, TestCompany123 0 — see the Step 0.3
---   pre-flight SELECT). The accounts are all test accounts the owner
---   plans to delete soon. If the owner wants the bonus test numbers
---   cleared now, run the DELETE below (it is commented out on purpose).
--- ============================================================================
--- DELETE FROM public.bonus_points_logs
--- WHERE user_id IN (
---   SELECT id FROM public.profiles
---   WHERE public_alias IN ('FFCDC_Admin', 'TestUser1', 'TestUser2', 'TestCompany123')
--- );
---   (Then verify: SELECT p.public_alias, COALESCE(sum(b.points_awarded), 0)
---    FROM public.profiles p LEFT JOIN public.bonus_points_logs b ON b.user_id = p.id
---    GROUP BY p.public_alias; — expect all 0, and the leaderboard scores
---    become the 50 base only.)
+-- NOTE — TEST BONUS ROWS: APPLIED as Step 14b inside the transaction
+--   (owner decision Dec 6, 2026, 'Clear the test bonus rows'). The DELETE
+--   that used to sit here commented out now runs before the Step 15
+--   verification SELECTs, so they show the post-clear state (all bonus
+--   totals 0, leaderboard scores at the 50 base only).
 -- ============================================================================
