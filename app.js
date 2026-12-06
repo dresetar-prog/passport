@@ -99,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupTabsAndModals();
   setupKnowledgeChatWidget();
 
-  document.getElementById("magicAuthForm").addEventListener("submit", async (e) => {
+  document.getElementById("magicAuthForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!document.getElementById("ageGateCheckbox").checked) {
       showToast("You must confirm you are at least 18 years old.", true);
@@ -1348,9 +1348,10 @@ async function setupKnowledgeChatWidget() {
 
     const { data, error } = await client
       .from("public_leaderboard")
-      .select("*")
-      .order("points", { ascending: false })
-      .limit(15);
+      .select("alias, track_label, score, streak_count, rank, is_checked_in_live")
+      .eq("track_label", "Masterclass 5")
+      .order("rank", { ascending: true })
+      .limit(25);
 
     if (error) throw error;
 
@@ -1367,7 +1368,7 @@ async function setupKnowledgeChatWidget() {
             <span class="text-xs font-extrabold text-slate-400">#${row.rank ?? idx + 1}</span>
             <span class="text-sm font-extrabold text-slate-900 dark:text-white">${String(row.alias || row.public_alias || row.display_name || row.company_name || "Member").replace(/[<>&"']/g, "")}</span>
           </div>
-          <span class="text-xs font-extrabold text-slate-700 dark:text-slate-300">${row.points ?? 0} pts</span>
+          <span class="text-xs font-extrabold text-slate-700 dark:text-slate-300">${Number(row.score ?? 0).toLocaleString()} pts</span>
         </div>`
       )
       .join("");
@@ -1376,4 +1377,5 @@ async function setupKnowledgeChatWidget() {
     container.innerHTML = `<p class="text-xs text-rose-600 p-3">Unable to load standings: ${err.message}</p>`;
   }
 })();
+
 

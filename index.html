@@ -154,43 +154,7 @@
   </button>
 </form>
 
-<!-- TAB 2: NEW MEMBER CREATE ACCOUNT -->
-<form id="signUpForm" class="hidden space-y-4">
-  <div>
-    <label for="signUpEmail" class="block text-xs font-bold mb-1">Work or Personal Email *</label>
-    <input id="signUpEmail" type="email" required placeholder="founder@company.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
-  </div>
 
-  <div id="signUpStep1Details" class="space-y-4">
-    <div>
-      <label for="signUpAlias" class="block text-xs font-bold mb-1">Company Name *</label>
-      <input id="signUpAlias" type="text" maxlength="24" placeholder="e.g., Lone Star Logistics" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
-      <p class="text-[11px] text-slate-500 mt-1">Only your company name appears publicly on standings—never your personal name or email.</p>
-    </div>
-
-    <div>
-      <label for="signUpPin" class="block text-xs font-bold mb-1">Create a 6-Digit PIN *</label>
-      <input id="signUpPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Choose 6 numbers (e.g., 482910)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
-      <p class="text-[11px] text-slate-500 mt-1">You'll use this 6-digit PIN for fast sign-in anytime.</p>
-    </div>
-
-    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-      <input id="signUpAgeCheck" type="checkbox" required class="mt-0.5 rounded" />
-      <span><strong>Age &amp; Eligibility:</strong> I am at least 18 years old and enrolled in a Founders First CDC cohort.</span>
-    </label>
-  </div>
-
-  <!-- Step 2: Verify Email Code to Finish Account Creation -->
-  <div id="signUpVerifyCodeBox" class="hidden space-y-2 p-3.5 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
-    <label for="signUpOtpCode" class="block text-xs font-extrabold text-amber-900 dark:text-amber-300">Step 2: Enter 6-Digit Verification Code Sent to Your Email *</label>
-    <input id="signUpOtpCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono tracking-[0.35em] text-center" />
-    <p class="text-[11px] text-slate-500">Once verified, your account and 6-digit PIN will be active immediately.</p>
-  </div>
-
-  <button id="signUpSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-charcoal hover:bg-slate-800 text-white font-extrabold text-sm transition">
-    Send Verification Code &amp; Create Account
-  </button>
-</form>
       </div>
 
       <!-- Sanitized Public Standings (Reads ONLY public_leaderboard view) -->
@@ -392,6 +356,7 @@
   <script type="module" src="./app.js"></script>
 </body>
 </html>
+
 
 
 
