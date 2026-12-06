@@ -246,6 +246,7 @@ async function loadAuthenticatedDashboard() {
   const sessionsToRender = adminShowAll && data.is_admin ? getFilteredAdminSessions(data) : (data.sessions || []);
   renderSessions(sessionsToRender);
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
+  renderBadgesShowcase(data);
 }
 
 function renderMemberMessages(messages) {
@@ -315,6 +316,7 @@ function switchMainView(viewName, data) {
   const panels = {
     sessions: "sessionsPanel",
     leaderboard: "leaderboardPanel",
+    badges: "badgesPanel",
     notifications: "settingsPanel"
   };
 
@@ -357,6 +359,7 @@ function setupAdminControls(data) {
     centerNav.innerHTML = `
       <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
+      <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Badges</button>
       <button type="button" data-nav="notifications" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Notifications</button>
       ${data.is_admin ? `<button type="button" id="adminShowAllBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
         adminShowAll
@@ -1457,3 +1460,112 @@ async function setupKnowledgeChatWidget() {
 
 
 
+
+
+function renderBadgesShowcase(data) {
+  const grid = document.getElementById("badgesGrid");
+  const counter = document.getElementById("badgesEarnedCount");
+  if (!grid) return;
+
+  const pts = Number(data?.period_points ?? data?.points ?? 0);
+  const streak = Number(data?.streak_count ?? data?.streak ?? 0);
+  const checkedIn = pts > 0 || streak > 0;
+
+  const catalog = [
+    {
+      id: "first-checkin",
+      icon: "🎟️",
+      title: "First Stamp",
+      tag: "Onboarding",
+      desc: "Check in to your very first Masterclass session.",
+      unlocked: checkedIn
+    },
+    {
+      id: "century-club",
+      icon: "💯",
+      title: "100-Point Club",
+      tag: "Milestone",
+      desc: "Reach 100 cumulative points in the current Masterclass.",
+      unlocked: pts >= 100
+    },
+    {
+      id: "successwork-pro",
+      icon: "⚡",
+      title: "SuccessWork Executor",
+      tag: "100 pts / wk",
+      desc: "Submit on-time SuccessWork to capture the top weekly point tier.",
+      unlocked: pts >= 100
+    },
+    {
+      id: "streak-builder",
+      icon: "🔥",
+      title: "3-Week Momentum",
+      tag: "Consistency",
+      desc: "Attend and check in for 3 consecutive Masterclass sessions.",
+      unlocked: streak >= 3
+    },
+    {
+      id: "weekly-top-executor",
+      icon: "🏅",
+      title: "Weekly Top Executor",
+      tag: "Workshop Spotlight",
+      desc: "Recognized at a workshop for leading weekly execution points.",
+      unlocked: false
+    },
+    {
+      id: "most-improved",
+      icon: "🚀",
+      title: "Most Improved (Weeks 5–8)",
+      tag: "Comeback Award",
+      desc: "Biggest second-half surge in attendance, SuccessWork, and quizzes.",
+      unlocked: false
+    },
+    {
+      id: "breakout-champion",
+      icon: "🤝",
+      title: "Top Breakout Group",
+      tag: "Team Award",
+      desc: "Member of the highest-executing peer breakout group.",
+      unlocked: false
+    },
+    {
+      id: "golden-passport",
+      icon: "🏆",
+      title: "Golden Passport",
+      tag: "Grand Finale",
+      desc: "Masterclass finale winner—awarded at the end of the cohort.",
+      unlocked: false
+    }
+  ];
+
+  const unlockedCount = catalog.filter(b => b.unlocked).length;
+  if (counter) counter.textContent = `${unlockedCount} / ${catalog.length} Unlocked`;
+
+  grid.innerHTML = catalog.map(b => `
+    <div class="rounded-2xl border p-4 flex flex-col justify-between transition ${
+      b.unlocked
+        ? "border-amber-300 bg-amber-50/50 dark:border-amber-700/60 dark:bg-amber-950/20 shadow-sm"
+        : "border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 opacity-85"
+    }">
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl ${
+            b.unlocked ? "bg-amber-100 dark:bg-amber-900/50" : "bg-slate-200/70 dark:bg-slate-800 grayscale"
+          }">${b.icon}</div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-full ${
+            b.unlocked
+              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+              : "bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+          }">${b.unlocked ? "Unlocked" : b.tag}</span>
+        </div>
+        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">${b.title}</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">${b.desc}</p>
+      </div>
+      <div class="mt-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold ${
+        b.unlocked ? "text-amber-700 dark:text-amber-400" : "text-slate-400"
+      }">
+        ${b.unlocked ? "Earned & displayed on your Passport" : "Artwork & automated award rules coming soon"}
+      </div>
+    </div>
+  `).join("");
+}
