@@ -46,16 +46,14 @@
 --   dashboard's forced-open flags would lie to them. Admins can still
 --   submit a survey / homework at any time (e.g. to test a session).
 --
--- KNOWN CONFLICT — OWNER DECISION NEEDED (see "OPTIONAL" at the end)
---   is_track_locked() is deliberately NOT changed here: it locks a track
---   1 hour after the LATEST ends_at in that track. That means the last
---   session's 7-day tail is cut off for non-admins — the track locks
---   ~1 hour after the last session ends, so the window guard's +7 days
---   never takes effect for the last session. Everything else (sessions
---   1–7) is unaffected: their windows close at the last session's start,
---   which is before the lock. See the OPTIONAL section at the end of
---   this file for the one-line change that would make the 7-day tail
---   real, and decide before relying on it.
+-- TRACK LOCK — OWNER DECISION APPLIED Dec 6, 2026
+--   is_track_locked() is changed by this file (see "TRACK LOCK" at the
+--   end): it now locks a track when the last window closes (last
+--   starts_at + 7 days) instead of 1 hour after the latest ends_at.
+--   Without this, the last session's 7-day tail would be cut off for
+--   non-admins ~1 hour after the last session ends. Sessions 1–7 are
+--   unaffected: their windows close at the last session's start, which
+--   is before the lock.
 --
 -- BEHAVIOUR NOTES (preserved exactly — do not "fix" while applying)
 --   * The survey's old rule (opens at ends_at - 15 min) is REPLACED by
@@ -549,29 +547,25 @@ SELECT position('ends_at - INTERVAL' IN pg_get_functiondef(oid)) AS old_rule_pos
 FROM pg_proc WHERE proname = 'get_member_dashboard';
 
 -- --------------------------------------------------------------------------
--- OPTIONAL — OWNER DECISION REQUIRED — DO NOT RUN unless the owner agrees.
---   Conflict: is_track_locked() locks a track 1 hour after the LATEST
---   ends_at in that track. The last session's 7-day tail therefore never
---   takes effect for non-admins: the track locks ~1 hour after the last
---   session ends, and the lock check (kept unchanged above) rejects the
---   survey/homework even though the window guard would allow it. The
---   dashboard has the same cut-off (v_is_locked disables the buttons).
---   Sessions 1–7 are unaffected — their windows close at the last
---   session's start, before the lock.
---   If the owner wants the last session's 7-day tail to be real, change
---   is_track_locked so the track locks when the last window closes
---   (last starts_at + 7 days) instead of last ends_at + 1 hour:
+-- TRACK LOCK — applied per owner decision Dec 6, 2026 ("Apply the lock
+--   change (recommended)").
+--   is_track_locked() used to lock a track 1 hour after the LATEST
+--   ends_at in that track, which cut off the last session's 7-day tail
+--   for non-admins. It now locks when the last window closes (last
+--   starts_at + 7 days), so the lock and the window agree. Sessions 1–7
+--   are unaffected — their windows close at the last session's start,
+--   before the lock.
 -- --------------------------------------------------------------------------
--- CREATE OR REPLACE FUNCTION public.is_track_locked(p_track_label text)
--- RETURNS boolean
--- LANGUAGE sql STABLE SECURITY DEFINER
--- SET search_path TO 'public'
--- AS $function$
---   SELECT COALESCE(now() > (MAX(starts_at) + INTERVAL '7 days'), false)
---   FROM public.sessions
---   WHERE track_label = p_track_label;
--- $function$;
---   (Then verify: SELECT public.is_track_locked('Masterclass 5');)
---   Until/unless this is applied, the effective close for the last
---   session is the track lock (last ends_at + 1 hour), not +7 days.
+CREATE OR REPLACE FUNCTION public.is_track_locked(p_track_label text)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+  SELECT COALESCE(now() > (MAX(starts_at) + INTERVAL '7 days'), false)
+  FROM public.sessions
+  WHERE track_label = p_track_label;
+$function$;
+
+-- Verify the new lock (expect 'f' while Masterclass 5 sessions are upcoming).
+SELECT public.is_track_locked('Masterclass 5') AS mc5_locked;
 -- ============================================================================
