@@ -1,6 +1,7 @@
 ﻿import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   getSessionWindow,
+  getSessionWindowFromServer,
   formatShortDatePT,
   formatSessionStartPT,
   programTzAbbreviation
@@ -30,12 +31,12 @@ function getUserTimezone() {
   }
 }
 
-// Homework due label in program time (America/Los_Angeles), e.g.
+// SuccessWork due label in program time (America/Los_Angeles), e.g.
 // "Due Mon, Jan 18 at 9:00 PM PST". The due instant is the day before
 // the next session starts, at 9:00 PM PT (or 6 days after this session
 // starts when there is no next session). The server still owns the
-// on-time determination in submit_homework_entry; this is display only.
-function getHomeworkDueLabel(session) {
+// on-time determination in submit_successwork_entry; this is display only.
+function getSuccessWorkDueLabel(session) {
   const baseDate = session.next_starts_at
     ? new Date(new Date(session.next_starts_at).getTime() - 24 * 60 * 60 * 1000)
     : new Date(new Date(session.starts_at).getTime() + 6 * 24 * 60 * 60 * 1000);
@@ -48,10 +49,18 @@ function getHomeworkDueLabel(session) {
 // Never pre-fill the member's own phone field with this number (item 12).
 const PROGRAM_SMS_DIGITS = "5044086299";
 
-// --- Session availability windows (item 1) ---
-// The window for one session is derived from the start times of the
-// sessions in its masterclass track (see session-window.js).
+// --- Session availability windows (item 1, revised Dec 6, 2026) ---
+// The server computes each session's exact window and sends it in the
+// dashboard payload (window_opens_at / window_closes_at) — it is the
+// single source of truth, because the client only receives its own
+// track's sessions and cannot see the next masterclass start that caps
+// the window. The local computation below is only a fallback for
+// payloads that predate the window fields (close = last session start
+// + 7 days, uncapped).
 function getSessionWindowFor(s) {
+  if (s.window_opens_at && s.window_closes_at) {
+    return getSessionWindowFromServer(s.window_opens_at, s.window_closes_at, new Date());
+  }
   const pool = [...(dashboardState?.sessions || []), ...(dashboardState?.all_sessions || [])];
   const trackLabel = s.track_label || "";
   const siblings = pool.filter((x) => (x.track_label || "") === trackLabel);
@@ -119,7 +128,7 @@ async function loadPublicLeaderboard() {
   const container = document.getElementById("publicLeaderboardList");
   const { data, error } = await supabase
     .from("public_leaderboard_enriched")
-    .select("alias, track_label, score, streak_count, rank, is_checked_in_live, avatar_url, logo_url, company_name")
+    .select("alias, track_label, score, rank, is_checked_in_live, avatar_url, logo_url, company_name")
     .eq("track_label", "Masterclass 5")
     .order("rank", { ascending: true })
     .limit(25);
@@ -232,11 +241,9 @@ async function loadAuthenticatedDashboard() {
   } catch (_e) {}
   const me = standings.find(s => s.is_me);
   const myScore = me ? Number(me.score) : 50;
-  const myStreak = me ? Number(me.streak_count) : 0;
   const myRank = me ? `#${me.rank} of ${standings.length}` : "—";
 
   document.getElementById("navPointsBadge").textContent = `${myScore} pts`;
-  document.getElementById("navStreakBadge").textContent = `${myStreak} streak`;
   document.getElementById("navAliasBadge").textContent = `@${data.alias}`;
   // Only reveal the header stats once the real values are in — the
   // initial "—" placeholders must never flash as "0 pts" (item 11).
@@ -533,8 +540,8 @@ function openEditSessionModal(s) {
           <input id="editSessZoom" type="url" placeholder="https://us02web.zoom.us/j/..." value="${escapeHtml(s.zoom_join_url || "")}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
         </div>
         <div>
-          <label class="block text-xs font-bold mb-1">Homework Prompt</label>
-          <textarea id="editSessHw" rows="3" placeholder="Enter action-plan homework prompt..." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.homework_prompt || "")}</textarea>
+          <label class="block text-xs font-bold mb-1">SuccessWork Prompt</label>
+          <textarea id="editSessSw" rows="3" placeholder="Enter SuccessWork prompt..." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.successwork_prompt || "")}</textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancelEditSessionBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
@@ -558,7 +565,7 @@ function openEditSessionModal(s) {
       p_starts_at: startsIso,
       p_ends_at: endsIso,
       p_zoom_join_url: document.getElementById("editSessZoom").value.trim(),
-      p_homework_prompt: document.getElementById("editSessHw").value.trim()
+      p_successwork_prompt: document.getElementById("editSessSw").value.trim()
     });
 
     if (error) {
@@ -799,7 +806,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
   }
 
   const fullSession = sessions.find(x => x.id === liveSession.id) || liveSession;
-  const dueText = getHomeworkDueLabel(fullSession);
+  const dueText = getSuccessWorkDueLabel(fullSession);
 
   banner.className = "mt-4 rounded-xl border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-600 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
   banner.innerHTML = `
@@ -812,9 +819,9 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
       </div>
       <p class="text-xs text-slate-700 dark:text-slate-300">
         ${liveSession.survey_open && !liveSession.survey_done
-          ? "<strong>Session Survey Open:</strong> Submit your Session Survey to earn attendance points and unlock today's homework (" + escapeHtml(dueText) + ")."
+          ? "<strong>Session Survey Open:</strong> Submit your Session Survey to earn attendance points and unlock today's SuccessWork (" + escapeHtml(dueText) + ")."
           : liveSession.checked_in
-            ? "You are <strong>Checked In</strong> on standings. Each session's survey and homework stay open until the last session of this Masterclass begins."
+            ? "You are <strong>Checked In</strong> on standings. Each session's survey and SuccessWork stay open until one week after the last session of this Masterclass."
             : "Live check-in is open now through 15 minutes after the session ends."}
       </p>
     </div>
@@ -845,50 +852,50 @@ function openSurveyModal(s) {
   document.getElementById("surveyModal").classList.remove("hidden");
 }
 
-function openHomeworkModal(s) {
-  const dueText = getHomeworkDueLabel(s);
+function openSuccessWorkModal(s) {
+  const dueText = getSuccessWorkDueLabel(s);
   const win = getSessionWindowFor(s);
-  document.getElementById("hwSessionId").value = s.id;
-  document.getElementById("hwModalTitle").textContent = `SuccessWork • ${s.title}`;
+  document.getElementById("swSessionId").value = s.id;
+  document.getElementById("swModalTitle").textContent = `SuccessWork • ${s.title}`;
   const pdfUrl = s.successwork_pdf_url || s.worksheet_pdf_url || "";
-  const promptText = s.successwork_prompt || s.homework_prompt || "Complete your session SuccessWork reflection, action steps, or upload your supporting PDF/image below.";
-  document.getElementById("hwModalPrompt").innerHTML = `
+  const promptText = s.successwork_prompt || "Complete your session SuccessWork reflection, action steps, or upload your supporting PDF/image below.";
+  document.getElementById("swModalPrompt").innerHTML = `
     <div class="space-y-2">
       <div><strong>${escapeHtml(dueText)}</strong></div>
       <div>${escapeHtml(promptText)}</div>
       ${pdfUrl ? `<div class="pt-1"><a href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-700 dark:text-amber-400 underline">Download Session Worksheet (PDF)</a></div>` : ""}
     </div>
   `;
-  document.getElementById("hwSubmissionText").value = "";
-  document.getElementById("hwDisclaimerCheck").checked = false;
-  clearInlineError(document.getElementById("hwInlineError"));
+  document.getElementById("swSubmissionText").value = "";
+  document.getElementById("swDisclaimerCheck").checked = false;
+  clearInlineError(document.getElementById("swInlineError"));
   // Prerequisite + window, stated before the member writes anything
   // (item 9). The submit button is disabled while locked so no work
   // can be lost to a late rejection.
-  const notice = document.getElementById("hwPrereqNotice");
-  const submitBtn = document.getElementById("submitHwBtn");
+  const notice = document.getElementById("swPrereqNotice");
+  const submitBtn = document.getElementById("submitSwBtn");
   if (win.state === "upcoming") {
-    notice.textContent = `Homework for this session opens ${formatSessionStartPT(win.opensAt)} — come back then to submit.`;
+    notice.textContent = `SuccessWork for this session opens ${formatSessionStartPT(win.opensAt)} — come back then to submit.`;
     submitBtn.disabled = true;
   } else if (win.state === "closed") {
     notice.textContent = `Submissions for this session closed ${formatShortDatePT(win.closesAt)}.`;
     submitBtn.disabled = true;
   } else if (!s.survey_done) {
-    notice.textContent = `Complete the Session Survey for this session first to unlock homework. Homework stays open until ${formatShortDatePT(win.closesAt)}.`;
+    notice.textContent = `Complete the Session Survey for this session first to unlock SuccessWork. SuccessWork stays open until ${formatShortDatePT(win.closesAt)}.`;
     submitBtn.disabled = true;
   } else {
-    notice.textContent = `Survey complete — homework is open until ${formatShortDatePT(win.closesAt)}.`;
+    notice.textContent = `Survey complete — SuccessWork is open until ${formatShortDatePT(win.closesAt)}.`;
     submitBtn.disabled = false;
   }
   notice.classList.remove("hidden");
-  document.getElementById("homeworkModal").classList.remove("hidden");
+  document.getElementById("successWorkModal").classList.remove("hidden");
 }
 
 // Expose on window: the SuccessWork file-viewer enhancement below wraps
-// window.openHomeworkModal to show a member's previous submission. (It
-// previously read window.openHomeworkModal before it was ever assigned,
+// window.openSuccessWorkModal to show a member's previous submission. (It
+// previously read window.openSuccessWorkModal before it was ever assigned,
 // so the previous-submission box never appeared.)
-window.openHomeworkModal = openHomeworkModal;
+window.openSuccessWorkModal = openSuccessWorkModal;
 
 function renderSessions(sessions) {
   const container = document.getElementById("sessionsContainer");
@@ -897,11 +904,11 @@ function renderSessions(sessions) {
     const win = getSessionWindowFor(s);
     const windowOpen = win.state === "open";
     // Check In stays live-only (server's checkin_open window); the
-    // survey + homework follow the session availability window (item 1).
+    // survey + SuccessWork follow the session availability window (item 1).
     const checkinOpen = Boolean(s.checkin_open) && !locked;
     const surveyOpen = Boolean(s.survey_open) && windowOpen && !locked;
-    const hwUnlocked = Boolean(s.survey_done) && windowOpen && !locked;
-    const dueLabel = getHomeworkDueLabel(s);
+    const swUnlocked = Boolean(s.survey_done) && windowOpen && !locked;
+    const dueLabel = getSuccessWorkDueLabel(s);
 
     // Check-In: grey & disabled unless within 15m before start to 15m after end
     const checkInControl = s.checked_in
@@ -931,7 +938,7 @@ function renderSessions(sessions) {
           <div class="flex items-center justify-between gap-2 mb-2">
             <span class="text-xs font-bold text-slate-500">${formatSessionStartPT(s.starts_at)}</span>
             <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-              s.survey_done && s.homework_done
+              s.survey_done && s.successwork_done
                 ? "bg-emerald-100 text-emerald-800"
                 : locked
                   ? "bg-slate-200 text-slate-600"
@@ -943,7 +950,7 @@ function renderSessions(sessions) {
                         ? "bg-emerald-100 text-emerald-800"
                         : "bg-slate-100 text-slate-600"
             }">${
-              s.survey_done && s.homework_done
+              s.survey_done && s.successwork_done
                 ? "Completed"
                 : locked
                   ? "Concluded"
@@ -965,13 +972,13 @@ function renderSessions(sessions) {
             }
           </div>
 
-          ${hwUnlocked
+          ${swUnlocked
             ? `<div class="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1">
                  <div class="flex items-center justify-between gap-2">
-                   <span class="text-[11px] font-extrabold text-amber-700 dark:text-amber-400">Action-Plan Homework</span>
+                   <span class="text-[11px] font-extrabold text-amber-700 dark:text-amber-400">SuccessWork</span>
                    <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${escapeHtml(dueLabel)}</span>
                  </div>
-                 <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(s.homework_prompt || "Submit your session action plan or upload supporting work.")}</p>
+                 <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(s.successwork_prompt || "Submit your session action plan or upload supporting work.")}</p>
                </div>`
             : ""
           }
@@ -987,15 +994,15 @@ function renderSessions(sessions) {
         <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
           ${checkInControl}
           ${surveyControl}
-          ${s.homework_done
+          ${s.successwork_done
             ? `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">SuccessWork ✓</button>`
-            : hwUnlocked
+            : swUnlocked
               ? `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal dark:hover:border-amber-500 transition">SuccessWork</button>`
               : win.state === "upcoming"
                 ? `<button type="button" disabled title="Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Opens ${formatShortDatePT(win.opensAt)}</button>`
                 : win.state === "closed"
-                  ? `<button type="button" disabled title="Closed ${formatShortDatePT(win.closesAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Homework Closed</button>`
-                  : `<button type="button" disabled title="Complete the Session Survey for this session first to unlock homework" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Locked — Survey First</button>`
+                  ? `<button type="button" disabled title="Closed ${formatShortDatePT(win.closesAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">SuccessWork Closed</button>`
+                  : `<button type="button" disabled title="Complete the Session Survey for this session first to unlock SuccessWork" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Locked — Survey First</button>`
           }
         </div>
       </div>
@@ -1017,8 +1024,8 @@ function renderSessions(sessions) {
     btn.addEventListener("click", () => {
       const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
       // Call through window so the SuccessWork file-viewer enhancement
-      // (previous-submission box) runs — see window.openHomeworkModal.
-      if (s) window.openHomeworkModal(s);
+      // (previous-submission box) runs — see window.openSuccessWorkModal.
+      if (s) window.openSuccessWorkModal(s);
     });
   });
 
@@ -1132,20 +1139,20 @@ function setupTabsAndModals() {
       showInlineError(surveyErr, error.message);
     } else {
       document.getElementById("surveyModal").classList.add("hidden");
-      showToast(`Session Survey submitted! +${data.points_awarded} pts • Homework unlocked`);
+      showToast(`Session Survey submitted! +${data.points_awarded} pts • SuccessWork unlocked`);
       await loadAuthenticatedDashboard();
     }
   });
 
-  const fileInput = document.getElementById("hwFileInput");
-  const fileLabel = document.getElementById("hwFileLabel");
-  const clearBtn = document.getElementById("clearHwFileBtn");
+  const fileInput = document.getElementById("swFileInput");
+  const fileLabel = document.getElementById("swFileLabel");
+  const clearBtn = document.getElementById("clearSwFileBtn");
 
   fileInput.addEventListener("change", () => {
     const f = fileInput.files?.[0];
     if (!f) return;
     if (f.size > 10 * 1024 * 1024) {
-      showInlineError(document.getElementById("hwInlineError"), "File must be 10MB or smaller.");
+      showInlineError(document.getElementById("swInlineError"), "File must be 10MB or smaller.");
       fileInput.value = "";
       return;
     }
@@ -1159,14 +1166,14 @@ function setupTabsAndModals() {
     clearBtn.classList.add("hidden");
   });
 
-  document.getElementById("closeHwModalBtn").addEventListener("click", () => document.getElementById("homeworkModal").classList.add("hidden"));
-  document.getElementById("cancelHwBtn").addEventListener("click", () => document.getElementById("homeworkModal").classList.add("hidden"));
+  document.getElementById("closeSwModalBtn").addEventListener("click", () => document.getElementById("successWorkModal").classList.add("hidden"));
+  document.getElementById("cancelSwBtn").addEventListener("click", () => document.getElementById("successWorkModal").classList.add("hidden"));
 
-  document.getElementById("homeworkSubmitForm").addEventListener("submit", async (e) => {
+  document.getElementById("successWorkSubmitForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const hwErr = document.getElementById("hwInlineError");
-    clearInlineError(hwErr);
-    const sessionId = document.getElementById("hwSessionId").value;
+    const swErr = document.getElementById("swInlineError");
+    clearInlineError(swErr);
+    const sessionId = document.getElementById("swSessionId").value;
     // Re-check the window and the survey prerequisite BEFORE doing any
     // work (upload or RPC) so a stale modal can never lose the member's
     // notes or file to a late rejection (items 1 + 9).
@@ -1174,27 +1181,27 @@ function setupTabsAndModals() {
     if (session) {
       const win = getSessionWindowFor(session);
       if (win.state === "upcoming") {
-        showInlineError(hwErr, `Homework for this session opens ${formatSessionStartPT(win.opensAt)}. Your notes and file are still in this form — come back then.`);
+        showInlineError(swErr, `SuccessWork for this session opens ${formatSessionStartPT(win.opensAt)}. Your notes and file are still in this form — come back then.`);
         return;
       }
       if (win.state === "closed") {
-        showInlineError(hwErr, `Homework for this session closed ${formatShortDatePT(win.closesAt)}.`);
+        showInlineError(swErr, `SuccessWork for this session closed ${formatShortDatePT(win.closesAt)}.`);
         return;
       }
       if (!session.survey_done) {
-        showInlineError(hwErr, "Complete the Session Survey for this session first to unlock homework.");
+        showInlineError(swErr, "Complete the Session Survey for this session first to unlock SuccessWork.");
         return;
       }
     }
-    if (!document.getElementById("hwDisclaimerCheck").checked) {
-      showInlineError(hwErr, "Please accept the submission terms.");
+    if (!document.getElementById("swDisclaimerCheck").checked) {
+      showInlineError(swErr, "Please accept the submission terms.");
       return;
     }
 
-    const notesText = document.getElementById("hwSubmissionText").value.trim();
+    const notesText = document.getElementById("swSubmissionText").value.trim();
     const file = fileInput.files?.[0] || null;
     if (notesText.length < 10 && !file) {
-      showInlineError(hwErr, "Enter 10+ characters of notes or attach a file.");
+      showInlineError(swErr, "Enter 10+ characters of notes or attach a file.");
       return;
     }
 
@@ -1203,14 +1210,14 @@ function setupTabsAndModals() {
       const { data: u } = await supabase.auth.getUser();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       storagePath = `${u.user.id}/${sessionId}-${Date.now()}-${safeName}`;
-      const { error: upErr } = await supabase.storage.from("cohort-homework").upload(storagePath, file);
+      const { error: upErr } = await supabase.storage.from("cohort-successwork").upload(storagePath, file);
       if (upErr) {
-        showInlineError(hwErr, upErr.message);
+        showInlineError(swErr, upErr.message);
         return;
       }
     }
 
-    const { data, error } = await supabase.rpc("submit_homework_entry", {
+    const { data, error } = await supabase.rpc("submit_successwork_entry", {
       p_session_id: sessionId,
       p_notes_text: notesText || null,
       p_storage_path: storagePath,
@@ -1218,10 +1225,10 @@ function setupTabsAndModals() {
       p_timezone: getUserTimezone()
     });
     if (error) {
-      showInlineError(hwErr, error.message);
+      showInlineError(swErr, error.message);
     } else {
-      document.getElementById("homeworkModal").classList.add("hidden");
-      showToast(`Homework submitted! +${data.points_awarded} pts`);
+      document.getElementById("successWorkModal").classList.add("hidden");
+      showToast(`SuccessWork submitted! +${data.points_awarded} pts`);
       await loadAuthenticatedDashboard();
     }
   });
@@ -1628,7 +1635,7 @@ async function setupKnowledgeChatWidget() {
 
     const { data, error } = await client
       .from("public_leaderboard_enriched")
-      .select("alias, track_label, score, streak_count, rank, is_checked_in_live, avatar_url, logo_url, company_name")
+      .select("alias, track_label, score, rank, is_checked_in_live, avatar_url, logo_url, company_name")
       .eq("track_label", "Masterclass 5")
       .order("rank", { ascending: true })
       .limit(25);
@@ -1723,9 +1730,32 @@ function renderBadgesShowcase(data) {
   const counter = document.getElementById("badgesEarnedCount");
   if (!grid) return;
 
-  const pts = Number(data?.period_points ?? data?.points ?? 0);
-  const streak = Number(data?.streak_count ?? data?.streak ?? 0);
-  const checkedIn = pts > 0 || streak > 0;
+  // The member's points come from their leaderboard row (the dashboard
+  // object itself carries no points field). "Checked in" means the
+  // member actually checked in to, or completed the survey for, at
+  // least one session — the old pts > 0 shortcut was true for everyone
+  // because of the +50 welcome points.
+  const meRow = (data?.standings || []).find((s) => s.is_me);
+  const pts = Number(meRow?.score ?? 50);
+  const sessionsSorted = [...(data?.sessions || [])].sort(
+    (a, b) => (a.session_number || 0) - (b.session_number || 0)
+  );
+  const checkedIn = sessionsSorted.some((s) => s.survey_done || s.checked_in);
+  // Longest run of consecutive attended sessions (survey_done flags in
+  // session-number order). The old per-member survey-count field is gone
+  // (Dec 6, 2026: the +25 bonus and the count were removed); the 3-Week
+  // Momentum badge is a consecutive-attendance milestone, so it is
+  // computed from the sessions themselves.
+  let bestRun = 0;
+  let run = 0;
+  for (const s of sessionsSorted) {
+    if (s.survey_done) {
+      run += 1;
+      bestRun = Math.max(bestRun, run);
+    } else {
+      run = 0;
+    }
+  }
 
   const catalog = [
     {
@@ -1753,12 +1783,12 @@ function renderBadgesShowcase(data) {
       unlocked: pts >= 100
     },
     {
-      id: "streak-builder",
+      id: "momentum-3week",
       icon: "🔥",
       title: "3-Week Momentum",
       tag: "Consistency",
       desc: "Attend and check in for 3 consecutive Masterclass sessions.",
-      unlocked: streak >= 3
+      unlocked: bestRun >= 3
     },
     {
       id: "weekly-top-executor",
@@ -1956,31 +1986,31 @@ function renderBadgesShowcase(data) {
 
 // User & Admin SuccessWork File Viewer + Leaderboard Avatar Fallback
 (function initSuccessWorkFileAccess() {
-  // Enhance openHomeworkModal to show user's existing submission & signed file download link
-  const origOpenHomeworkModal = window.openHomeworkModal;
-  if (typeof origOpenHomeworkModal === "function") {
-    window.openHomeworkModal = async function(s) {
-      origOpenHomeworkModal(s);
-      const promptBox = document.getElementById("hwModalPrompt");
+  // Enhance openSuccessWorkModal to show user's existing submission & signed file download link
+  const origOpenSuccessWorkModal = window.openSuccessWorkModal;
+  if (typeof origOpenSuccessWorkModal === "function") {
+    window.openSuccessWorkModal = async function(s) {
+      origOpenSuccessWorkModal(s);
+      const promptBox = document.getElementById("swModalPrompt");
       if (!promptBox || !s?.id) return;
 
-      let prevBox = document.getElementById("myPrevHomeworkBox");
+      let prevBox = document.getElementById("myPrevSuccessWorkBox");
       if (!prevBox) {
         prevBox = document.createElement("div");
-        prevBox.id = "myPrevHomeworkBox";
+        prevBox.id = "myPrevSuccessWorkBox";
         promptBox.insertAdjacentElement("afterend", prevBox);
       }
       prevBox.className = "hidden";
       prevBox.innerHTML = "";
 
       try {
-        const { data: sub } = await supabase.rpc("get_my_session_homework", { p_session_id: s.id });
+        const { data: sub } = await supabase.rpc("get_my_session_successwork", { p_session_id: s.id });
         if (sub && sub.id) {
           const notes = sub.notes || sub.submission_text || sub.response_text || "";
           const path = sub.storage_path || sub.file_path || sub.attachment_path || "";
           let downloadHtml = "";
           if (path) {
-            const { data: signed } = await supabase.storage.from("cohort-homework").createSignedUrl(path, 3600);
+            const { data: signed } = await supabase.storage.from("cohort-successwork").createSignedUrl(path, 3600);
             if (signed?.signedUrl) {
               const fileName = path.split("/").pop();
               downloadHtml = `<a href="${escapeHtml(signed.signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 underline mt-1.5">View / Download Uploaded File (${escapeHtml(fileName)})</a>`;
@@ -2000,11 +2030,11 @@ function renderBadgesShowcase(data) {
   // Add "Review SuccessWork" button next to Reload Users in Admin Inspector
   function ensureAdminSuccessWorkButton() {
     const reloadBtn = document.getElementById("reloadAdminRosterBtn");
-    if (!reloadBtn || document.getElementById("adminReviewHwBtn")) return;
+    if (!reloadBtn || document.getElementById("adminReviewSwBtn")) return;
 
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.id = "adminReviewHwBtn";
+    btn.id = "adminReviewSwBtn";
     btn.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition";
     btn.textContent = "Review SuccessWork";
     btn.addEventListener("click", openAdminSuccessWorkModal);
@@ -2012,10 +2042,10 @@ function renderBadgesShowcase(data) {
   }
 
   async function openAdminSuccessWorkModal() {
-    let modal = document.getElementById("adminHwReviewModal");
+    let modal = document.getElementById("adminSwReviewModal");
     if (!modal) {
       modal = document.createElement("div");
-      modal.id = "adminHwReviewModal";
+      modal.id = "adminSwReviewModal";
       modal.className = "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4";
       document.body.appendChild(modal);
     }
@@ -2029,13 +2059,13 @@ function renderBadgesShowcase(data) {
           </div>
           <button type="button" id="closeAdminHwModalBtn" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
         </div>
-        <div id="adminHwListBody" class="p-6 overflow-y-auto space-y-3 text-xs">Loading submissions...</div>
+        <div id="adminSwListBody" class="p-6 overflow-y-auto space-y-3 text-xs">Loading submissions...</div>
       </div>
     `;
-    document.getElementById("closeAdminHwModalBtn")?.addEventListener("click", () => modal.classList.add("hidden"));
+    document.getElementById("closeAdminSwModalBtn")?.addEventListener("click", () => modal.classList.add("hidden"));
 
-    const body = document.getElementById("adminHwListBody");
-    const { data, error } = await supabase.rpc("admin_list_homework_submissions");
+    const body = document.getElementById("adminSwListBody");
+    const { data, error } = await supabase.rpc("admin_list_successwork_submissions");
     if (error) {
       body.innerHTML = `<p class="text-red-600 font-semibold">${escapeHtml(error.message)}</p>`;
       return;
@@ -2048,7 +2078,7 @@ function renderBadgesShowcase(data) {
     const rowsHtml = await Promise.all(data.map(async (item) => {
       let fileLinkHtml = "";
       if (item.storage_path) {
-        const { data: signed } = await supabase.storage.from("cohort-homework").createSignedUrl(item.storage_path, 3600);
+        const { data: signed } = await supabase.storage.from("cohort-successwork").createSignedUrl(item.storage_path, 3600);
         if (signed?.signedUrl) {
           const fname = item.storage_path.split("/").pop();
           fileLinkHtml = `<a href="${escapeHtml(signed.signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-extrabold text-amber-700 dark:text-amber-400 underline">Download Attachment (${escapeHtml(fname)})</a>`;

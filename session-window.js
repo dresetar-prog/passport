@@ -5,22 +5,54 @@
 // fake `now`). app.js imports these and uses them to render locked /
 // open / closed states for the Session Survey and SuccessWork buttons.
 //
-// The rule (owner decision, Dec 6, 2026): a session's survey and
-// homework open as soon as that session starts and stay open until
-// the start of the last session of the masterclass. The last session
-// itself closes LAST_SESSION_CLOSE_DAYS after it starts — otherwise
-// its window would be zero-length ("until the last session starts").
-// The window is derived from the session start times in the data, so
-// rescheduling a session moves its window automatically.
+// The rule (owner decision, Dec 6, 2026, revised): a session's survey and
+// SuccessWork open as soon as that session starts and stay open until
+// one week after the last session of the masterclass starts — but never
+// past the start of the next masterclass. The close is
+// MIN(last session start + 7 days, next masterclass first start).
+// The client only receives its own track's sessions, so it cannot see
+// the next masterclass start: the server computes each session's exact
+// window and sends it in the dashboard payload (window_opens_at /
+// window_closes_at). getSessionWindowFromServer() builds the state from
+// those server values and is the single source of truth.
+// getSessionWindow() is the local fallback, used only when the server
+// fields are absent: it uses last session start + 7 days as the close
+// (the uncapped close), because the next-masterclass cap is not visible
+// client-side.
 
 export const PROGRAM_TIME_ZONE = "America/Los_Angeles";
 
-// How long the LAST session of a masterclass stays open after it
-// starts. Every other session closes at the last session's start.
-export const LAST_SESSION_CLOSE_DAYS = 7;
+// How long after the last session starts every session's window stays
+// open (the uncapped close; the server also applies the next-masterclass
+// cap, which the client cannot see).
+export const WINDOW_CLOSE_DAYS = 7;
+
+function windowState(opensAt, closesAt, now) {
+  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  return nowMs < opensAt.getTime() ? "upcoming" : nowMs < closesAt.getTime() ? "open" : "closed";
+}
 
 /**
- * Availability window for one session's survey + homework.
+ * Availability window for one session's survey + SuccessWork, from
+ * server-computed values (single source of truth).
+ *
+ * @param {string} opensAtIso - ISO open instant from the server.
+ * @param {string} closesAtIso - ISO close instant from the server.
+ * @param {Date} [now=new Date()] - The moment to evaluate (injectable for tests).
+ * @returns {{ state: "upcoming" | "open" | "closed", opensAt: Date, closesAt: Date, isLastSession: boolean }}
+ */
+export function getSessionWindowFromServer(opensAtIso, closesAtIso, now = new Date()) {
+  const opensAt = new Date(opensAtIso);
+  const closesAt = new Date(closesAtIso);
+  // isLastSession is not determinable from the server window alone, and
+  // nothing in the app reads it — it is kept only so the return shape
+  // matches getSessionWindow().
+  return { state: windowState(opensAt, closesAt, now), opensAt, closesAt, isLastSession: false };
+}
+
+/**
+ * Availability window for one session's survey + SuccessWork — local
+ * fallback when the server window fields are absent.
  *
  * @param {string} sessionStartIso - ISO start of the session in question.
  * @param {string[]} trackStartIsos - ISO starts of all sessions in the
@@ -36,16 +68,11 @@ export function getSessionWindow(sessionStartIso, trackStartIsos, now = new Date
     .sort((a, b) => a - b);
   const lastStartMs = starts.length ? starts[starts.length - 1] : start.getTime();
   const isLastSession = start.getTime() === lastStartMs;
-  // The last session closes LAST_SESSION_CLOSE_DAYS after it starts;
-  // every other session closes when the last session starts.
-  const closesAt = new Date(
-    isLastSession
-      ? lastStartMs + LAST_SESSION_CLOSE_DAYS * 24 * 60 * 60 * 1000
-      : lastStartMs
-  );
-  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
-  const state = nowMs < start.getTime() ? "upcoming" : nowMs < closesAt.getTime() ? "open" : "closed";
-  return { state, opensAt: start, closesAt, isLastSession };
+  // Every session closes one week after the last session starts. (The
+  // server also caps the close at the next masterclass start, which the
+  // client cannot see — see the header comment.)
+  const closesAt = new Date(lastStartMs + WINDOW_CLOSE_DAYS * 24 * 60 * 60 * 1000);
+  return { state: windowState(start, closesAt, now), opensAt: start, closesAt, isLastSession };
 }
 
 /** Short date in program time, e.g. "Tue, Jan 12". */
