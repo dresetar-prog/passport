@@ -1319,3 +1319,4 @@ async function setupKnowledgeChatWidget() {
   document.getElementById("navNotificationsBtn")?.addEventListener("click", ensureMemberPinCard);
   setTimeout(ensureMemberPinCard, 800);
 })();
+
