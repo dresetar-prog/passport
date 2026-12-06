@@ -1233,6 +1233,14 @@ async function setupKnowledgeChatWidget() {
 
     try {
       if (!signUpCodeSent) {
+        signUpSubmitBtn.textContent = "Checking Email...";
+        const { data: alreadyExists, error: checkErr } = await supabase.rpc("check_email_exists", {
+          p_email: email
+        });
+        if (!checkErr && alreadyExists === true) {
+          throw new Error("An account with this email already exists. Switch to 'Sign In' (or click 'Forgot PIN? Use Email Code').");
+        }
+
         signUpSubmitBtn.textContent = "Sending Verification Code...";
         const { error } = await supabase.auth.signInWithOtp({
           email,
@@ -1320,3 +1328,51 @@ async function setupKnowledgeChatWidget() {
   setTimeout(ensureMemberPinCard, 800);
 })();
 
+
+// ============================================================================
+// Guaranteed Live Cohort Standings Loader (Resilient to Early DOM Ref Changes)
+// ============================================================================
+(async function ensureLiveStandingsLoaded() {
+  const container =
+    document.getElementById("publicLeaderboardList") ||
+    document.getElementById("publicStandingsList") ||
+    Array.from(document.querySelectorAll("div, ul")).find(
+      (el) => el.textContent && el.textContent.trim() === "Loading sanitized standings..."
+    );
+
+  if (!container) return;
+
+  try {
+    const client = window.supabaseClient || (typeof supabase !== "undefined" ? supabase : null);
+    if (!client) return;
+
+    const { data, error } = await client
+      .from("public_leaderboard")
+      .select("public_alias, points, rank")
+      .order("points", { ascending: false })
+      .limit(15);
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      container.innerHTML = `<p class="text-xs text-slate-500 p-3">No cohort standings posted yet.</p>`;
+      return;
+    }
+
+    container.innerHTML = data
+      .map(
+        (row, idx) => `
+        <div class="flex items-center justify-between px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-extrabold text-slate-400">#${row.rank ?? idx + 1}</span>
+            <span class="text-sm font-extrabold text-slate-900 dark:text-white">${String(row.public_alias || "Member").replace(/[<>&"']/g, "")}</span>
+          </div>
+          <span class="text-xs font-extrabold text-slate-700 dark:text-slate-300">${row.points ?? 0} pts</span>
+        </div>`
+      )
+      .join("");
+  } catch (err) {
+    console.error("Standings load error:", err);
+    container.innerHTML = `<p class="text-xs text-rose-600 p-3">Unable to load standings: ${err.message}</p>`;
+  }
+})();
