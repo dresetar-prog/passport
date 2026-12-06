@@ -13,6 +13,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 
 let dashboardState = null;
 let adminShowAll = false;
+let adminTrackFilter = "ALL";
 let knowledgeEntries = [];
 
 function getUserTimezone() {
@@ -190,6 +191,7 @@ async function loadAuthenticatedDashboard() {
   document.getElementById("authView").classList.add("hidden");
   document.getElementById("dashboardView").classList.remove("hidden");
   document.getElementById("navUserControls").classList.remove("hidden");
+  document.getElementById("sessionsPanel")?.classList.remove("hidden");
 
   const standings = data.standings || [];
   const me = standings.find(s => s.is_me);
@@ -244,6 +246,12 @@ async function loadAuthenticatedDashboard() {
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
 }
 
+function getFilteredAdminSessions(data) {
+  const all = data?.all_sessions || [];
+  if (adminTrackFilter === "ALL") return all;
+  return all.filter(s => s.track_label === adminTrackFilter);
+}
+
 function switchMainView(viewName, data) {
   const panels = {
     sessions: "sessionsPanel",
@@ -266,15 +274,17 @@ function switchMainView(viewName, data) {
   });
 
   if (viewName === "sessions" && data) {
-    renderSessions(adminShowAll && data.is_admin ? (data.all_sessions || []) : (data.sessions || []));
+    renderSessions(adminShowAll && data.is_admin ? getFilteredAdminSessions(data) : (data.sessions || []));
   }
 }
 
 function setupAdminControls(data) {
+  // Remove any leftover middle tab buttons if cached in DOM
+  document.querySelectorAll(".dash-tab-btn").forEach(b => b.parentElement?.remove());
+
   const headerInner = document.querySelector("header > div");
   const navControls = document.getElementById("navUserControls");
 
-  // Create centered segmented navigation bar (Sessions | Leaderboard | Notifications | Admin)
   let centerNav = document.getElementById("primaryTopNav");
   if (!centerNav && headerInner && navControls) {
     centerNav = document.createElement("nav");
@@ -284,6 +294,7 @@ function setupAdminControls(data) {
   }
 
   if (centerNav) {
+    const totalCount = (data.all_sessions || []).length;
     centerNav.innerHTML = `
       <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
@@ -292,7 +303,7 @@ function setupAdminControls(data) {
         adminShowAll
           ? "bg-amber-600 text-white shadow-sm"
           : "text-amber-700 dark:text-amber-400 hover:bg-amber-100/70"
-      }">${adminShowAll ? "Admin: All (114)" : "Admin View"}</button>` : ""}
+      }">${adminShowAll ? `Admin: All (${totalCount})` : "Admin View"}</button>` : ""}
     `;
 
     centerNav.querySelectorAll(".top-nav-link").forEach(btn => {
@@ -328,20 +339,32 @@ function setupAdminControls(data) {
     return;
   }
 
+  const tracks = ["ALL", ...Array.from(new Set((data.all_sessions || []).map(s => s.track_label)))];
+
   adminPanel.className = "rounded-2xl border-2 border-amber-400 bg-amber-50/70 dark:bg-slate-900 p-5 space-y-4";
   adminPanel.innerHTML = `
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200 dark:border-slate-800 pb-3">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-amber-200 dark:border-slate-800 pb-3">
       <div>
-        <h3 class="text-sm font-extrabold text-brand-charcoal dark:text-white">Admin Inspector &amp; Team Roles</h3>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Showing all 114 sessions across Masterclasses 1–15 below. Toggle <strong>Admin: All (114)</strong> in the top bar anytime to return to standard Member view.</p>
+        <h3 class="text-sm font-extrabold text-brand-charcoal dark:text-white">Admin Inspector, Session Editor &amp; Team Roles</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Browse or edit any past or future Masterclass session below, or manage Admin access.</p>
       </div>
-      <form id="promoteAdminForm" class="flex items-center gap-2">
-        <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
-        <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
-      </form>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="adminCohortSelect" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+          ${tracks.map(t => `<option value="${escapeHtml(t)}" ${t === adminTrackFilter ? "selected" : ""}>${t === "ALL" ? `All Cohorts (${(data.all_sessions || []).length})` : escapeHtml(t)}</option>`).join("")}
+        </select>
+        <form id="promoteAdminForm" class="flex items-center gap-2">
+          <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
+        </form>
+      </div>
     </div>
     <div id="adminRosterList" class="text-xs text-slate-500">Loading registered members...</div>
   `;
+
+  document.getElementById("adminCohortSelect").onchange = (e) => {
+    adminTrackFilter = e.target.value;
+    renderSessions(getFilteredAdminSessions(data));
+  };
 
   document.getElementById("promoteAdminForm").onsubmit = async (e) => {
     e.preventDefault();
@@ -357,6 +380,89 @@ function setupAdminControls(data) {
       showToast(`${email} is now an Admin!`);
       document.getElementById("promoteEmailInput").value = "";
       await loadAdminRoster();
+    }
+  };
+}
+
+function toLocalDatetimeInputValue(isoStr) {
+  const d = new Date(isoStr);
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function openEditSessionModal(s) {
+  let modal = document.getElementById("adminEditSessionModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "adminEditSessionModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4";
+    document.body.appendChild(modal);
+  }
+
+  modal.classList.remove("hidden");
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <span class="text-[11px] font-extrabold text-amber-700">${escapeHtml(s.track_label)} • ID: ${escapeHtml(s.id)}</span>
+          <h3 class="text-base font-extrabold">Edit Workshop Session</h3>
+        </div>
+        <button type="button" id="closeEditSessionBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
+      </div>
+      <form id="adminEditSessionForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold mb-1">Session Title</label>
+          <input id="editSessTitle" type="text" required value="${escapeHtml(s.title)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1">Start Date &amp; Time (Local)</label>
+            <input id="editSessStart" type="datetime-local" required value="${toLocalDatetimeInputValue(s.starts_at)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">End Date &amp; Time (Local)</label>
+            <input id="editSessEnd" type="datetime-local" required value="${toLocalDatetimeInputValue(s.ends_at)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Zoom Join URL</label>
+          <input id="editSessZoom" type="url" placeholder="https://us02web.zoom.us/j/..." value="${escapeHtml(s.zoom_join_url || "")}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Homework Prompt</label>
+          <textarea id="editSessHw" rows="3" placeholder="Enter action-plan homework prompt..." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.homework_prompt || "")}</textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelEditSessionBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
+          <button type="submit" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Save Session</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  document.getElementById("closeEditSessionBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("cancelEditSessionBtn").onclick = () => modal.classList.add("hidden");
+
+  document.getElementById("adminEditSessionForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const startsIso = new Date(document.getElementById("editSessStart").value).toISOString();
+    const endsIso = new Date(document.getElementById("editSessEnd").value).toISOString();
+
+    const { error } = await supabase.rpc("admin_update_session", {
+      p_session_id: s.id,
+      p_title: document.getElementById("editSessTitle").value.trim(),
+      p_starts_at: startsIso,
+      p_ends_at: endsIso,
+      p_zoom_join_url: document.getElementById("editSessZoom").value.trim(),
+      p_homework_prompt: document.getElementById("editSessHw").value.trim()
+    });
+
+    if (error) {
+      showToast(error.message, true);
+    } else {
+      modal.classList.add("hidden");
+      showToast(`Saved changes to ${s.id}!`);
+      await loadAuthenticatedDashboard();
     }
   };
 }
@@ -535,7 +641,13 @@ function renderSessions(sessions) {
             }</span>
           </div>
 
-          <h3 class="text-base font-extrabold">${escapeHtml(s.title)}</h3>
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-base font-extrabold">${escapeHtml(s.title)}</h3>
+            ${adminShowAll && dashboardState?.is_admin
+              ? `<button type="button" data-sid="${escapeHtml(s.id)}" class="edit-session-btn shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal bg-slate-50 dark:bg-slate-800">Edit</button>`
+              : ""
+            }
+          </div>
 
           ${hwUnlocked
             ? `<div class="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1">
@@ -585,6 +697,13 @@ function renderSessions(sessions) {
     btn.addEventListener("click", () => {
       const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
       if (s) openHomeworkModal(s);
+    });
+  });
+
+  document.querySelectorAll(".edit-session-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
+      if (s) openEditSessionModal(s);
     });
   });
 }
@@ -776,6 +895,7 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
+
 
 
 
