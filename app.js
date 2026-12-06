@@ -1203,7 +1203,7 @@ async function setupKnowledgeChatWidget() {
       }
     } catch (err) {
       showToast(err.message || "Sign-in failed.", true);
-      if (!signInRecoveryMode) signInSubmitBtn.textContent = "Sign In";
+      signInSubmitBtn.textContent = !signInRecoveryMode ? "Sign In" : (recoveryCodeSent ? "Verify Code & Sign In" : "Send 6-Digit Sign-In Code");
     } finally {
       signInSubmitBtn.disabled = false;
     }
@@ -1377,5 +1377,6 @@ async function setupKnowledgeChatWidget() {
     container.innerHTML = `<p class="text-xs text-rose-600 p-3">Unable to load standings: ${err.message}</p>`;
   }
 })();
+
 
 
