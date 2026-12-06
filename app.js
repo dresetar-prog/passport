@@ -138,7 +138,7 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     const optedIn = document.getElementById("prefSmsOptIn").checked;
     const phone = document.getElementById("prefPhone").value.replace(/\D/g, "");
-    const carrier = document.getElementById("prefCarrier").value;
+    const carrier = document.getElementById("prefCarrier")?.value || "direct";
 
     if (optedIn && (phone.length < 10 || !carrier)) {
       showToast("Please enter a 10-digit mobile number and select your wireless carrier.", true);
@@ -209,7 +209,7 @@ async function loadAuthenticatedDashboard() {
 
   document.getElementById("prefSmsOptIn").checked = Boolean(data.sms_opt_in);
   document.getElementById("prefPhone").value = data.phone_number || "";
-  document.getElementById("prefCarrier").value = data.carrier || "";
+  if (document.getElementById("prefCarrier")) document.getElementById("prefCarrier").value = data.carrier || "";
 
 
   const zoomBtn = document.getElementById("heroZoomBtn");
@@ -1402,3 +1402,4 @@ async function setupKnowledgeChatWidget() {
     if (phoneEl.value) phoneEl.value = formatUsDigits(phoneEl.value);
   }, 600);
 })();
+
