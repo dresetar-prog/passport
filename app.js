@@ -275,13 +275,34 @@ function renderMemberMessages(messages) {
         <div class="py-3 space-y-1 ${m.is_read ? "" : "bg-amber-50/60 dark:bg-amber-950/20 px-3 rounded-xl"}">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold">${escapeHtml(m.subject)}</span>
-            <span class="text-[11px] text-slate-400">${new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} • From ${escapeHtml(m.sender_alias)}</span>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="text-[11px] text-slate-400">${new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} • From ${escapeHtml(m.sender_alias)}</span>
+              <button type="button" data-delete-msg-id="${m.id}" class="delete-direct-msg-btn text-[11px] font-bold text-red-600 hover:text-red-700 hover:underline">Delete</button>
+            </div>
           </div>
           <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">${escapeHtml(m.body)}</p>
         </div>
       `).join("")}
     </div>
   `;
+
+  inbox.querySelectorAll(".delete-direct-msg-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const msgId = btn.dataset.deleteMsgId;
+      if (!msgId) return;
+      btn.disabled = true;
+      btn.textContent = "Deleting...";
+      const { error } = await supabase.from("direct_messages").delete().eq("id", msgId);
+      if (error) {
+        showToast(error.message || "Could not delete message.", true);
+        btn.disabled = false;
+        btn.textContent = "Delete";
+        return;
+      }
+      showToast("Message deleted.");
+      await loadAuthenticatedDashboard();
+    });
+  });
 }
 
 function getFilteredAdminSessions(data) {
@@ -1427,6 +1448,7 @@ async function setupKnowledgeChatWidget() {
   observer.observe(document.body, { childList: true, subtree: true });
   setTimeout(triggerIfNeeded, 300);
 })();
+
 
 
 
