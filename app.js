@@ -156,6 +156,8 @@ async function loadPublicLeaderboard() {
 document.addEventListener("DOMContentLoaded", () => {
   setupTabsAndModals();
   setupKnowledgeChatWidget();
+  wireModalDismiss(document.getElementById("surveyModal"));
+  wireModalDismiss(document.getElementById("successWorkModal"));
 
   document.getElementById("logoutBtn").addEventListener("click", async () => {
     await supabase.auth.signOut();
@@ -464,7 +466,7 @@ function setupAdminControls(data) {
           ${tracks.map(t => `<option value="${escapeHtml(t)}" ${t === adminTrackFilter ? "selected" : ""}>${t === "ALL" ? `All Cohorts (${(data.all_sessions || []).length})` : escapeHtml(t)}</option>`).join("")}
         </select>
         <form id="promoteAdminForm" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="min-w-0 flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="min-w-[180px] flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button><button type="button" id="reloadAdminRosterBtn" onclick="loadAdminRoster()" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
         </form>
       </div>
@@ -501,6 +503,24 @@ function toLocalDatetimeInputValue(isoStr) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+// Dismiss a modal by tapping its backdrop (the overlay itself) or pressing
+// Escape. Wiring is once-per-element; safe to call on every open.
+function wireModalDismiss(modal) {
+  if (!modal || modal.dataset.dismissWired) return;
+  modal.dataset.dismissWired = "1";
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
+}
+
+// Escape closes whichever modal is open (member or admin).
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal"].forEach((id) => {
+    document.getElementById(id)?.classList.add("hidden");
+  });
+});
+
 function openEditSessionModal(s) {
   let modal = document.getElementById("adminEditSessionModal");
   if (!modal) {
@@ -511,6 +531,7 @@ function openEditSessionModal(s) {
   }
 
   modal.classList.remove("hidden");
+  wireModalDismiss(modal);
   modal.innerHTML = `
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -593,11 +614,11 @@ async function loadAdminRoster() {
       ${data.map(u => {
         const isCurrentUser = u.public_alias === dashboardState?.alias;
         return `
-          <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div class="min-w-0 flex-1 space-y-0.5">
               <div>
                 <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
-                <span class="text-slate-500 ml-1.5 break-all">(${escapeHtml(u.email)})</span>
+                <span class="text-slate-500 ml-1.5 break-words">(${escapeHtml(u.email)})</span>
                 <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
                 <span class="ml-1.5 text-[11px] font-extrabold text-amber-700">${Number(u.score)} pts</span>
               </div>
@@ -664,6 +685,7 @@ function openBonusPointsModal(userId, alias) {
     document.body.appendChild(modal);
   }
   modal.classList.remove("hidden");
+  wireModalDismiss(modal);
   modal.innerHTML = `
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -717,6 +739,7 @@ function openDirectMessageModal(userId, alias, email, hasSms) {
     document.body.appendChild(modal);
   }
   modal.classList.remove("hidden");
+  wireModalDismiss(modal);
   modal.innerHTML = `
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -2050,6 +2073,7 @@ function renderBadgesShowcase(data) {
       document.body.appendChild(modal);
     }
     modal.classList.remove("hidden");
+  wireModalDismiss(modal);
     modal.innerHTML = `
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
