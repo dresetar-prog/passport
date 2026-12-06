@@ -395,7 +395,7 @@
   <div id="kbChatBackdrop" class="hidden fixed inset-0 z-30 bg-slate-950/40 sm:hidden"></div>
 
   <!-- Program Q&A Widget -->
-  <div id="kbChatWidget" class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
+  <div id="kbChatWidget" class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 flex flex-col items-end">
     <div id="kbChatPanel" class="hidden mb-3 w-[calc(100vw-2rem)] sm:w-[360px] max-h-[55vh] sm:max-h-[560px] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
       <div class="bg-brand-charcoal text-white px-4 py-3 flex items-center justify-between">
         <p class="text-xs font-extrabold">Passport Program Concierge</p>
@@ -411,8 +411,8 @@
         <button type="submit" class="bg-brand-charcoal dark:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs">Ask</button>
       </form>
     </div>
-    <button id="toggleKbChatBtn" type="button" class="bg-brand-charcoal dark:bg-amber-600 text-white shadow-lg rounded-full px-4 py-3 flex items-center gap-2 text-xs font-extrabold">
-      <span>💬</span><span>Program Q and A</span>
+    <button id="toggleKbChatBtn" type="button" aria-label="Program Q and A" class="bg-brand-charcoal dark:bg-amber-600 text-white shadow-lg rounded-full w-11 h-11 sm:w-auto sm:h-auto p-3 sm:px-4 sm:py-3 flex items-center justify-center gap-2 text-xs font-extrabold">
+      <span>💬</span><span class="hidden sm:inline">Program Q and A</span>
     </button>
   </div>
 
