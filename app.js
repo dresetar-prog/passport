@@ -69,8 +69,8 @@ function generateDefaultAlias() {
 async function loadPublicLeaderboard() {
   const container = document.getElementById("publicLeaderboardList");
   const { data, error } = await supabase
-    .from("public_leaderboard")
-    .select("alias, track_label, score, streak_count, rank, is_checked_in_live")
+    .from("public_leaderboard_enriched")
+    .select("alias, track_label, score, streak_count, rank, is_checked_in_live, avatar_url, logo_url, company_name")
     .eq("track_label", "Masterclass 5")
     .order("rank", { ascending: true })
     .limit(25);
@@ -194,6 +194,22 @@ async function loadAuthenticatedDashboard() {
   document.getElementById("sessionsPanel")?.classList.remove("hidden");
 
   const standings = data.standings || [];
+  try {
+    const { data: enriched } = await supabase
+      .from("public_leaderboard_enriched")
+      .select("alias, avatar_url, logo_url, company_name");
+    if (enriched && enriched.length) {
+      const byAlias = new Map(enriched.map(r => [r.alias, r]));
+      standings.forEach(row => {
+        const extra = byAlias.get(row.alias);
+        if (extra) {
+          row.avatar_url = extra.avatar_url;
+          row.logo_url = extra.logo_url;
+          row.company_name = extra.company_name;
+        }
+      });
+    }
+  } catch (_e) {}
   const me = standings.find(s => s.is_me);
   const myScore = me ? Number(me.score) : 50;
   const myStreak = me ? Number(me.streak_count) : 0;
@@ -1390,8 +1406,8 @@ async function setupKnowledgeChatWidget() {
     if (!client) return;
 
     const { data, error } = await client
-      .from("public_leaderboard")
-      .select("alias, track_label, score, streak_count, rank, is_checked_in_live")
+      .from("public_leaderboard_enriched")
+      .select("alias, track_label, score, streak_count, rank, is_checked_in_live, avatar_url, logo_url, company_name")
       .eq("track_label", "Masterclass 5")
       .order("rank", { ascending: true })
       .limit(25);
@@ -1710,4 +1726,126 @@ function renderBadgesShowcase(data) {
   const obs = new MutationObserver(() => ensureBrandingCard());
   obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(ensureBrandingCard, 600);
+})();
+
+
+// User & Admin SuccessWork File Viewer + Leaderboard Avatar Fallback
+(function initSuccessWorkFileAccess() {
+  // Enhance openHomeworkModal to show user's existing submission & signed file download link
+  const origOpenHomeworkModal = window.openHomeworkModal;
+  if (typeof origOpenHomeworkModal === "function") {
+    window.openHomeworkModal = async function(s) {
+      origOpenHomeworkModal(s);
+      const promptBox = document.getElementById("hwModalPrompt");
+      if (!promptBox || !s?.id) return;
+
+      let prevBox = document.getElementById("myPrevHomeworkBox");
+      if (!prevBox) {
+        prevBox = document.createElement("div");
+        prevBox.id = "myPrevHomeworkBox";
+        promptBox.insertAdjacentElement("afterend", prevBox);
+      }
+      prevBox.className = "hidden";
+      prevBox.innerHTML = "";
+
+      try {
+        const { data: sub } = await supabase.rpc("get_my_session_homework", { p_session_id: s.id });
+        if (sub && sub.id) {
+          const notes = sub.notes || sub.submission_text || sub.response_text || "";
+          const path = sub.storage_path || sub.file_path || sub.attachment_path || "";
+          let downloadHtml = "";
+          if (path) {
+            const { data: signed } = await supabase.storage.from("cohort-homework").createSignedUrl(path, 3600);
+            if (signed?.signedUrl) {
+              const fileName = path.split("/").pop();
+              downloadHtml = `<a href="${escapeHtml(signed.signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 underline mt-1.5">View / Download Uploaded File (${escapeHtml(fileName)})</a>`;
+            }
+          }
+          prevBox.className = "p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 space-y-1";
+          prevBox.innerHTML = `
+            <div class="text-[11px] font-extrabold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Your Submitted SuccessWork</div>
+            ${notes ? `<p class="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line">${escapeHtml(notes)}</p>` : ""}
+            ${downloadHtml}
+          `;
+        }
+      } catch (_err) {}
+    };
+  }
+
+  // Add "Review SuccessWork" button next to Reload Users in Admin Inspector
+  function ensureAdminSuccessWorkButton() {
+    const reloadBtn = document.getElementById("reloadAdminRosterBtn");
+    if (!reloadBtn || document.getElementById("adminReviewHwBtn")) return;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "adminReviewHwBtn";
+    btn.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition";
+    btn.textContent = "Review SuccessWork";
+    btn.addEventListener("click", openAdminSuccessWorkModal);
+    reloadBtn.insertAdjacentElement("afterend", btn);
+  }
+
+  async function openAdminSuccessWorkModal() {
+    let modal = document.getElementById("adminHwReviewModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "adminHwReviewModal";
+      modal.className = "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4";
+      document.body.appendChild(modal);
+    }
+    modal.classList.remove("hidden");
+    modal.innerHTML = `
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h3 class="text-base font-extrabold">Cohort SuccessWork Submissions</h3>
+            <p class="text-xs text-slate-500">Review member action-plan notes and download attached PDFs or images.</p>
+          </div>
+          <button type="button" id="closeAdminHwModalBtn" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
+        </div>
+        <div id="adminHwListBody" class="p-6 overflow-y-auto space-y-3 text-xs">Loading submissions...</div>
+      </div>
+    `;
+    document.getElementById("closeAdminHwModalBtn")?.addEventListener("click", () => modal.classList.add("hidden"));
+
+    const body = document.getElementById("adminHwListBody");
+    const { data, error } = await supabase.rpc("admin_list_homework_submissions");
+    if (error) {
+      body.innerHTML = `<p class="text-red-600 font-semibold">${escapeHtml(error.message)}</p>`;
+      return;
+    }
+    if (!data || !data.length) {
+      body.innerHTML = `<p class="text-slate-500">No SuccessWork submissions yet.</p>`;
+      return;
+    }
+
+    const rowsHtml = await Promise.all(data.map(async (item) => {
+      let fileLinkHtml = "";
+      if (item.storage_path) {
+        const { data: signed } = await supabase.storage.from("cohort-homework").createSignedUrl(item.storage_path, 3600);
+        if (signed?.signedUrl) {
+          const fname = item.storage_path.split("/").pop();
+          fileLinkHtml = `<a href="${escapeHtml(signed.signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-extrabold text-amber-700 dark:text-amber-400 underline">Download Attachment (${escapeHtml(fname)})</a>`;
+        }
+      }
+      return `
+        <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-sm text-slate-900 dark:text-white">${escapeHtml(item.public_alias)} <span class="text-xs font-normal text-slate-500">(${escapeHtml(item.email)})</span></span>
+            <span class="text-[11px] text-slate-400">${new Date(item.submitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+          </div>
+          <div class="text-[11px] font-bold text-amber-700 dark:text-amber-400">${escapeHtml(item.session_title)}</div>
+          ${item.notes ? `<p class="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line">${escapeHtml(item.notes)}</p>` : ""}
+          ${fileLinkHtml ? `<div>${fileLinkHtml}</div>` : ""}
+        </div>
+      `;
+    }));
+
+    body.innerHTML = rowsHtml.join("");
+  }
+
+  const obs = new MutationObserver(() => ensureAdminSuccessWorkButton());
+  obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(ensureAdminSuccessWorkButton, 600);
 })();
