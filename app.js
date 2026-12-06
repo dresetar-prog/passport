@@ -1,4 +1,10 @@
 ﻿import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  getSessionWindow,
+  formatShortDatePT,
+  formatSessionStartPT,
+  programTzAbbreviation
+} from "./session-window.js";
 
 const SUPABASE_URL = "https://fswpydvpmymyfwehzjqp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp";
@@ -24,22 +30,71 @@ function getUserTimezone() {
   }
 }
 
-function getLocalHomeworkDueLabel(session) {
+// Homework due label in program time (America/Los_Angeles), e.g.
+// "Due Mon, Jan 18 at 9:00 PM PST". The due instant is the day before
+// the next session starts, at 9:00 PM PT (or 6 days after this session
+// starts when there is no next session). The server still owns the
+// on-time determination in submit_homework_entry; this is display only.
+function getHomeworkDueLabel(session) {
   const baseDate = session.next_starts_at
     ? new Date(new Date(session.next_starts_at).getTime() - 24 * 60 * 60 * 1000)
     : new Date(new Date(session.starts_at).getTime() + 6 * 24 * 60 * 60 * 1000);
-  baseDate.setHours(21, 0, 0, 0);
+  const datePart = formatShortDatePT(baseDate);
+  const tzAbbr = programTzAbbreviation(baseDate);
+  return `Due ${datePart} at 9:00 PM ${tzAbbr}`;
+}
 
-  const datePart = baseDate.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric"
-  });
-  const tzShort = new Intl.DateTimeFormat("en-US", { timeZoneName: "short" })
-    .formatToParts(baseDate)
-    .find(p => p.type === "timeZoneName")?.value || "Local Time";
+// The program's SMS sender number shown in the settings instructions.
+// Never pre-fill the member's own phone field with this number (item 12).
+const PROGRAM_SMS_DIGITS = "5044086299";
 
-  return `Due ${datePart} at 9:00 PM ${tzShort}`;
+// --- Session availability windows (item 1) ---
+// The window for one session is derived from the start times of the
+// sessions in its masterclass track (see session-window.js).
+function getSessionWindowFor(s) {
+  const pool = [...(dashboardState?.sessions || []), ...(dashboardState?.all_sessions || [])];
+  const trackLabel = s.track_label || "";
+  const siblings = pool.filter((x) => (x.track_label || "") === trackLabel);
+  const starts = (siblings.length ? siblings : [s]).map((x) => x.starts_at);
+  return getSessionWindow(s.starts_at, starts, new Date());
+}
+
+function findSessionById(id) {
+  const pool = [...(dashboardState?.sessions || []), ...(dashboardState?.all_sessions || [])];
+  return pool.find((x) => x.id === id) || null;
+}
+
+// --- Inline errors (item 18): errors that need the member to act appear
+// next to the relevant field. Toasts are for confirmations only.
+function showInlineError(el, message) {
+  if (!el) return;
+  el.textContent = message;
+  el.classList.remove("hidden");
+}
+
+function clearInlineError(el) {
+  if (!el) return;
+  el.textContent = "";
+  el.classList.add("hidden");
+}
+
+// 60-second resend cooldown with a countdown label (item 6).
+function startResendCooldown(btn, seconds = 60) {
+  if (!btn) return () => {};
+  let remaining = seconds;
+  btn.disabled = true;
+  btn.textContent = `Resend code (${remaining}s)`;
+  const timer = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearInterval(timer);
+      btn.disabled = false;
+      btn.textContent = "Resend code";
+    } else {
+      btn.textContent = `Resend code (${remaining}s)`;
+    }
+  }, 1000);
+  return () => clearInterval(timer);
 }
 
 function escapeHtml(str) {
@@ -58,12 +113,6 @@ function showToast(message, isError = false) {
   }`;
   toast.classList.remove("hidden");
   setTimeout(() => toast.classList.add("hidden"), 4500);
-}
-
-function generateDefaultAlias() {
-  const adj = ["Swift", "Steady", "Bold", "Summit", "Harbor", "Cedar", "Frontier", "Beacon"];
-  const noun = ["Founder", "Builder", "Venture", "Pilot", "Catalyst", "Craft", "Studio", "Enterprise"];
-  return `${adj[Math.floor(Math.random() * adj.length)]}${noun[Math.floor(Math.random() * noun.length)]}${Math.floor(100 + Math.random() * 900)}`;
 }
 
 async function loadPublicLeaderboard() {
@@ -99,36 +148,6 @@ document.addEventListener("DOMContentLoaded", () => {
   setupTabsAndModals();
   setupKnowledgeChatWidget();
 
-  document.getElementById("magicAuthForm")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!document.getElementById("ageGateCheckbox").checked) {
-      showToast("You must confirm you are at least 18 years old.", true);
-      return;
-    }
-
-    const email = document.getElementById("authEmail").value.trim().toLowerCase();
-    const rawAlias = document.getElementById("authAlias").value.trim().replace(/[^a-zA-Z0-9_-]/g, "");
-    const alias = rawAlias.length >= 3 ? rawAlias : generateDefaultAlias();
-
-    const btn = document.getElementById("sendMagicLinkBtn");
-    btn.disabled = true;
-    btn.textContent = "Sending magic link...";
-
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: window.location.origin + window.location.pathname,
-        data: { public_alias: alias, is_adult_verified: true }
-      }
-    });
-
-    btn.disabled = false;
-    btn.textContent = "Send One-Click Magic Link";
-
-    if (error) showToast(error.message, true);
-    else showToast("Magic link sent! Check your inbox to enter the portal.");
-  });
-
   document.getElementById("logoutBtn").addEventListener("click", async () => {
     await supabase.auth.signOut();
     window.location.reload();
@@ -139,11 +158,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const optedIn = document.getElementById("prefSmsOptIn").checked;
     const phone = document.getElementById("prefPhone").value.replace(/\D/g, "");
     const carrier = document.getElementById("prefCarrier")?.value || "direct";
+    const smsErr = document.getElementById("smsPrefsError");
 
     if (optedIn && (phone.length < 10 || !carrier)) {
-      showToast("Please enter a 10-digit mobile number and select your wireless carrier.", true);
+      showInlineError(smsErr, "Please enter your own 10-digit mobile number and select your wireless carrier.");
       return;
     }
+    clearInlineError(smsErr);
 
     const { error } = await supabase.rpc("update_sms_preferences", {
       p_sms_opt_in: optedIn,
@@ -151,7 +172,7 @@ document.addEventListener("DOMContentLoaded", () => {
       p_carrier: carrier
     });
     if (error) {
-      showToast(error.message, true);
+      showInlineError(smsErr, error.message);
     } else {
       showToast("SMS preferences saved!");
       switchMainView("sessions", dashboardState);
@@ -190,7 +211,6 @@ async function loadAuthenticatedDashboard() {
   dashboardState = data;
   document.getElementById("authView").classList.add("hidden");
   document.getElementById("dashboardView").classList.remove("hidden");
-  document.getElementById("navUserControls").classList.remove("hidden");
   document.getElementById("sessionsPanel")?.classList.remove("hidden");
 
   const standings = data.standings || [];
@@ -218,13 +238,21 @@ async function loadAuthenticatedDashboard() {
   document.getElementById("navPointsBadge").textContent = `${myScore} pts`;
   document.getElementById("navStreakBadge").textContent = `${myStreak} streak`;
   document.getElementById("navAliasBadge").textContent = `@${data.alias}`;
+  // Only reveal the header stats once the real values are in — the
+  // initial "—" placeholders must never flash as "0 pts" (item 11).
+  document.getElementById("navUserControls").classList.remove("hidden");
   document.getElementById("heroTrackLabel").textContent = data.active_track;
   document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${data.alias}`;
   document.getElementById("statCurrentRank").textContent = myRank;
   document.getElementById("statTotalPoints").textContent = myScore;
 
   document.getElementById("prefSmsOptIn").checked = Boolean(data.sms_opt_in);
-  document.getElementById("prefPhone").value = data.phone_number || "";
+  // Never pre-fill the member's phone field with the program's SMS
+  // number: a stored program number is not the member's number. Blank
+  // means "no phone on file" — the member enters their own (item 12).
+  const storedPhoneDigits = String(data.phone_number || "").replace(/\D/g, "");
+  document.getElementById("prefPhone").value =
+    storedPhoneDigits && storedPhoneDigits !== PROGRAM_SMS_DIGITS ? data.phone_number : "";
   if (document.getElementById("prefCarrier")) document.getElementById("prefCarrier").value = data.carrier || "";
 
 
@@ -239,7 +267,7 @@ async function loadAuthenticatedDashboard() {
     zoomBtn.className = "inline-flex items-center justify-center gap-2 bg-slate-200 dark:bg-slate-800 text-slate-500 font-bold text-sm px-6 py-3.5 rounded-xl cursor-not-allowed";
     zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>Zoom Link Pending</span>`;
     document.getElementById("statNextClass").textContent = data.next_session?.starts_at
-      ? new Date(data.next_session.starts_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      ? formatSessionStartPT(data.next_session.starts_at)
       : `${data.active_track} Concluded`;
   } else {
     zoomBtn.href = data.next_session.zoom_join_url;
@@ -251,9 +279,7 @@ async function loadAuthenticatedDashboard() {
     };
     zoomBtn.className = "inline-flex items-center justify-center gap-2.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 text-white font-extrabold text-sm px-6 py-3.5 rounded-xl shadow-sm transition";
     zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Join Zoom Session</span>`;
-    document.getElementById("statNextClass").textContent = new Date(data.next_session.starts_at).toLocaleString("en-US", {
-      weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
-    });
+    document.getElementById("statNextClass").textContent = formatSessionStartPT(data.next_session.starts_at);
   }
 
   setupAdminControls(data);
@@ -376,7 +402,7 @@ function setupAdminControls(data) {
       <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
       <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Badges</button>
-      <button type="button" data-nav="notifications" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Notifications</button>
+      <button type="button" data-nav="notifications" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Profile</button>
       ${data.is_admin ? `<button type="button" id="adminShowAllBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
         adminShowAll
           ? "bg-amber-600 text-white shadow-sm"
@@ -705,7 +731,7 @@ function openDirectMessageModal(userId, alias, email, hasSms) {
         <div class="space-y-1.5 pt-1 text-xs">
           <label class="flex items-center gap-2 font-semibold">
             <input type="checkbox" checked disabled class="rounded" />
-            <span>Post to Member's In-App Notifications</span>
+            <span>Post to Member's Program Messages</span>
           </label>
           <label class="flex items-center gap-2 font-semibold">
             <input id="dmSendEmailCheck" type="checkbox" checked class="rounded" />
@@ -773,7 +799,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
   }
 
   const fullSession = sessions.find(x => x.id === liveSession.id) || liveSession;
-  const dueText = getLocalHomeworkDueLabel(fullSession);
+  const dueText = getHomeworkDueLabel(fullSession);
 
   banner.className = "mt-4 rounded-xl border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-600 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
   banner.innerHTML = `
@@ -788,7 +814,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
         ${liveSession.survey_open && !liveSession.survey_done
           ? "<strong>Session Survey Open:</strong> Submit your Session Survey to earn attendance points and unlock today's homework (" + escapeHtml(dueText) + ")."
           : liveSession.checked_in
-            ? "You are <strong>Checked In</strong> on standings. The Session Survey and homework unlock 15 minutes before the workshop ends."
+            ? "You are <strong>Checked In</strong> on standings. Each session's survey and homework stay open until the last session of this Masterclass begins."
             : "Live check-in is open now through 15 minutes after the session ends."}
       </p>
     </div>
@@ -820,7 +846,8 @@ function openSurveyModal(s) {
 }
 
 function openHomeworkModal(s) {
-  const dueText = getLocalHomeworkDueLabel(s);
+  const dueText = getHomeworkDueLabel(s);
+  const win = getSessionWindowFor(s);
   document.getElementById("hwSessionId").value = s.id;
   document.getElementById("hwModalTitle").textContent = `SuccessWork • ${s.title}`;
   const pdfUrl = s.successwork_pdf_url || s.worksheet_pdf_url || "";
@@ -834,17 +861,47 @@ function openHomeworkModal(s) {
   `;
   document.getElementById("hwSubmissionText").value = "";
   document.getElementById("hwDisclaimerCheck").checked = false;
+  clearInlineError(document.getElementById("hwInlineError"));
+  // Prerequisite + window, stated before the member writes anything
+  // (item 9). The submit button is disabled while locked so no work
+  // can be lost to a late rejection.
+  const notice = document.getElementById("hwPrereqNotice");
+  const submitBtn = document.getElementById("submitHwBtn");
+  if (win.state === "upcoming") {
+    notice.textContent = `Homework for this session opens ${formatSessionStartPT(win.opensAt)} — come back then to submit.`;
+    submitBtn.disabled = true;
+  } else if (win.state === "closed") {
+    notice.textContent = `Submissions for this session closed ${formatShortDatePT(win.closesAt)}.`;
+    submitBtn.disabled = true;
+  } else if (!s.survey_done) {
+    notice.textContent = `Complete the Session Survey for this session first to unlock homework. Homework stays open until ${formatShortDatePT(win.closesAt)}.`;
+    submitBtn.disabled = true;
+  } else {
+    notice.textContent = `Survey complete — homework is open until ${formatShortDatePT(win.closesAt)}.`;
+    submitBtn.disabled = false;
+  }
+  notice.classList.remove("hidden");
   document.getElementById("homeworkModal").classList.remove("hidden");
 }
+
+// Expose on window: the SuccessWork file-viewer enhancement below wraps
+// window.openHomeworkModal to show a member's previous submission. (It
+// previously read window.openHomeworkModal before it was ever assigned,
+// so the previous-submission box never appeared.)
+window.openHomeworkModal = openHomeworkModal;
 
 function renderSessions(sessions) {
   const container = document.getElementById("sessionsContainer");
   container.innerHTML = sessions.map((s) => {
     const locked = Boolean(s.is_locked);
+    const win = getSessionWindowFor(s);
+    const windowOpen = win.state === "open";
+    // Check In stays live-only (server's checkin_open window); the
+    // survey + homework follow the session availability window (item 1).
     const checkinOpen = Boolean(s.checkin_open) && !locked;
-    const surveyOpen = Boolean(s.survey_open) && !locked;
-    const hwUnlocked = Boolean(s.survey_done) && !locked;
-    const dueLabel = getLocalHomeworkDueLabel(s);
+    const surveyOpen = Boolean(s.survey_open) && windowOpen && !locked;
+    const hwUnlocked = Boolean(s.survey_done) && windowOpen && !locked;
+    const dueLabel = getHomeworkDueLabel(s);
 
     // Check-In: grey & disabled unless within 15m before start to 15m after end
     const checkInControl = s.checked_in
@@ -853,12 +910,18 @@ function renderSessions(sessions) {
         ? `<button data-sid="${escapeHtml(s.id)}" class="live-checkin-btn text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In</button>`
         : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Check In</button>`;
 
-    // Session Survey: grey & disabled before session; stays open for current & past sessions in active Masterclass
+    // Session Survey: locked before the session starts (shows the unlock
+    // date) or after the window closes; the server flag still applies
+    // on top (e.g. the prior-session prerequisite).
     const surveyControl = s.survey_done
       ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Survey Submitted</span>`
       : surveyOpen
         ? `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition">Session Survey</button>`
-        : `<button type="button" disabled class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Session Survey</button>`;
+        : win.state === "upcoming"
+          ? `<button type="button" disabled title="Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Opens ${formatShortDatePT(win.opensAt)}</button>`
+          : win.state === "closed"
+            ? `<button type="button" disabled title="Closed ${formatShortDatePT(win.closesAt)}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Survey Closed</button>`
+            : `<button type="button" disabled title="Complete the prior session's survey to unlock this survey" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Survey Locked</button>`;
 
     return `
       <div class="rounded-2xl border p-5 flex flex-col justify-between bg-white dark:bg-slate-900 ${
@@ -866,27 +929,31 @@ function renderSessions(sessions) {
       }">
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold text-slate-500">${new Date(s.starts_at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })} • ${new Date(s.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</span>
+            <span class="text-xs font-bold text-slate-500">${formatSessionStartPT(s.starts_at)}</span>
             <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
               s.survey_done && s.homework_done
                 ? "bg-emerald-100 text-emerald-800"
                 : locked
                   ? "bg-slate-200 text-slate-600"
-                  : surveyOpen && !s.survey_done
-                    ? "bg-amber-500 text-white"
-                    : checkinOpen
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-slate-100 text-slate-600"
+                  : win.state === "closed"
+                    ? "bg-slate-200 text-slate-600"
+                    : surveyOpen && !s.survey_done
+                      ? "bg-amber-500 text-white"
+                      : checkinOpen
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-100 text-slate-600"
             }">${
               s.survey_done && s.homework_done
                 ? "Completed"
                 : locked
                   ? "Concluded"
-                  : surveyOpen && !s.survey_done
-                    ? "Survey Open"
-                    : checkinOpen
-                      ? "Live Now"
-                      : "Upcoming"
+                  : win.state === "closed"
+                    ? "Closed"
+                    : surveyOpen && !s.survey_done
+                      ? "Survey Open"
+                      : checkinOpen
+                        ? "Live Now"
+                        : "Upcoming"
             }</span>
           </div>
 
@@ -922,7 +989,13 @@ function renderSessions(sessions) {
           ${surveyControl}
           ${s.homework_done
             ? `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">SuccessWork ✓</button>`
-            : `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal dark:hover:border-amber-500 transition">SuccessWork</button>`
+            : hwUnlocked
+              ? `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal dark:hover:border-amber-500 transition">SuccessWork</button>`
+              : win.state === "upcoming"
+                ? `<button type="button" disabled title="Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Opens ${formatShortDatePT(win.opensAt)}</button>`
+                : win.state === "closed"
+                  ? `<button type="button" disabled title="Closed ${formatShortDatePT(win.closesAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Homework Closed</button>`
+                  : `<button type="button" disabled title="Complete the Session Survey for this session first to unlock homework" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Locked — Survey First</button>`
           }
         </div>
       </div>
@@ -943,7 +1016,9 @@ function renderSessions(sessions) {
   document.querySelectorAll(".open-hw-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
-      if (s) openHomeworkModal(s);
+      // Call through window so the SuccessWork file-viewer enhancement
+      // (previous-submission box) runs — see window.openHomeworkModal.
+      if (s) window.openHomeworkModal(s);
     });
   });
 
@@ -1032,13 +1107,29 @@ function setupTabsAndModals() {
 
   document.getElementById("surveySubmitForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const surveyErr = document.getElementById("surveyInlineError");
+    clearInlineError(surveyErr);
+    const sessionId = document.getElementById("surveySessionId").value;
+    // Re-check the window before submitting (the modal may be stale).
+    const session = findSessionById(sessionId);
+    if (session) {
+      const win = getSessionWindowFor(session);
+      if (win.state === "upcoming") {
+        showInlineError(surveyErr, `This survey opens ${formatSessionStartPT(win.opensAt)}.`);
+        return;
+      }
+      if (win.state === "closed") {
+        showInlineError(surveyErr, `This survey closed ${formatShortDatePT(win.closesAt)}.`);
+        return;
+      }
+    }
     const { data, error } = await supabase.rpc("submit_attendance_checkin", {
-      p_session_id: document.getElementById("surveySessionId").value,
+      p_session_id: sessionId,
       p_nps_score: Number(document.getElementById("selectedNpsScore").value),
       p_feedback_text: document.getElementById("surveyCommentInput").value.trim()
     });
     if (error) {
-      showToast(error.message, true);
+      showInlineError(surveyErr, error.message);
     } else {
       document.getElementById("surveyModal").classList.add("hidden");
       showToast(`Session Survey submitted! +${data.points_awarded} pts • Homework unlocked`);
@@ -1054,7 +1145,7 @@ function setupTabsAndModals() {
     const f = fileInput.files?.[0];
     if (!f) return;
     if (f.size > 10 * 1024 * 1024) {
-      showToast("File must be 10MB or smaller.", true);
+      showInlineError(document.getElementById("hwInlineError"), "File must be 10MB or smaller.");
       fileInput.value = "";
       return;
     }
@@ -1073,16 +1164,37 @@ function setupTabsAndModals() {
 
   document.getElementById("homeworkSubmitForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const hwErr = document.getElementById("hwInlineError");
+    clearInlineError(hwErr);
+    const sessionId = document.getElementById("hwSessionId").value;
+    // Re-check the window and the survey prerequisite BEFORE doing any
+    // work (upload or RPC) so a stale modal can never lose the member's
+    // notes or file to a late rejection (items 1 + 9).
+    const session = findSessionById(sessionId);
+    if (session) {
+      const win = getSessionWindowFor(session);
+      if (win.state === "upcoming") {
+        showInlineError(hwErr, `Homework for this session opens ${formatSessionStartPT(win.opensAt)}. Your notes and file are still in this form — come back then.`);
+        return;
+      }
+      if (win.state === "closed") {
+        showInlineError(hwErr, `Homework for this session closed ${formatShortDatePT(win.closesAt)}.`);
+        return;
+      }
+      if (!session.survey_done) {
+        showInlineError(hwErr, "Complete the Session Survey for this session first to unlock homework.");
+        return;
+      }
+    }
     if (!document.getElementById("hwDisclaimerCheck").checked) {
-      showToast("Please accept the submission terms.", true);
+      showInlineError(hwErr, "Please accept the submission terms.");
       return;
     }
 
-    const sessionId = document.getElementById("hwSessionId").value;
     const notesText = document.getElementById("hwSubmissionText").value.trim();
     const file = fileInput.files?.[0] || null;
     if (notesText.length < 10 && !file) {
-      showToast("Enter 10+ characters of notes or attach a file.", true);
+      showInlineError(hwErr, "Enter 10+ characters of notes or attach a file.");
       return;
     }
 
@@ -1093,7 +1205,7 @@ function setupTabsAndModals() {
       storagePath = `${u.user.id}/${sessionId}-${Date.now()}-${safeName}`;
       const { error: upErr } = await supabase.storage.from("cohort-homework").upload(storagePath, file);
       if (upErr) {
-        showToast(upErr.message, true);
+        showInlineError(hwErr, upErr.message);
         return;
       }
     }
@@ -1106,7 +1218,7 @@ function setupTabsAndModals() {
       p_timezone: getUserTimezone()
     });
     if (error) {
-      showToast(error.message, true);
+      showInlineError(hwErr, error.message);
     } else {
       document.getElementById("homeworkModal").classList.add("hidden");
       showToast(`Homework submitted! +${data.points_awarded} pts`);
@@ -1124,8 +1236,17 @@ function validateSurveyForm() {
 
 async function setupKnowledgeChatWidget() {
   const panel = document.getElementById("kbChatPanel");
-  document.getElementById("toggleKbChatBtn").addEventListener("click", () => panel.classList.toggle("hidden"));
-  document.getElementById("closeKbChatBtn").addEventListener("click", () => panel.classList.add("hidden"));
+  const backdrop = document.getElementById("kbChatBackdrop");
+  const setChatOpen = (open) => {
+    panel.classList.toggle("hidden", !open);
+    // On small screens the panel floats over the sign-in form: show a
+    // backdrop so one tap outside it closes the panel and the form is
+    // usable again (item 13).
+    if (backdrop) backdrop.classList.toggle("hidden", !open || window.innerWidth >= 640);
+  };
+  document.getElementById("toggleKbChatBtn").addEventListener("click", () => setChatOpen(panel.classList.contains("hidden")));
+  document.getElementById("closeKbChatBtn").addEventListener("click", () => setChatOpen(false));
+  backdrop?.addEventListener("click", () => setChatOpen(false));
 
   try {
     const res = await fetch("./knowledge.txt", { cache: "no-store" });
@@ -1151,7 +1272,7 @@ async function setupKnowledgeChatWidget() {
     const feed = document.getElementById("kbChatMessages");
     const match = knowledgeEntries.find(entry => entry.keywords.some(kw => q.toLowerCase().includes(kw)));
     feed.innerHTML += `<div class="ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl px-3 py-2">${escapeHtml(q)}</div>`;
-    feed.innerHTML += `<div class="mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2">${escapeHtml(match ? match.answer : "Check your cohort guide or contact Program Coordinator Julie Sanchez at jsanchez@foundersfirstcdc.org.")}</div>`;
+    feed.innerHTML += `<div class="mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2">${escapeHtml(match ? match.answer : "Check your cohort guide or contact Program Coordinator Julie Hoang at jhoang@f1stcp.com.")}</div>`;
     feed.scrollTop = feed.scrollHeight;
   });
 }
@@ -1188,7 +1309,38 @@ async function setupKnowledgeChatWidget() {
     signInForm.classList.add("hidden");
   });
 
-  // Sign In Form: PIN mode vs Forgot PIN Email Code recovery
+  // Supabase returns the same "Token has expired or is invalid" message
+  // for a wrong code and an expired code, so the client cannot tell them
+  // apart — say so plainly and point at requesting a new code (item 5).
+  function friendlyCodeError(err) {
+    const msg = err?.message || "";
+    if (/expired or is invalid/i.test(msg)) {
+      return "That code doesn't match or has expired. Double-check the code from your email, or request a new code below.";
+    }
+    return msg || "Something went wrong. Please try again.";
+  }
+
+  // Wire a "Resend code" button: sends a fresh code, then a 60-second
+  // cooldown with a countdown label (item 6).
+  function attachResend(btn, sendFn, errorEl) {
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      clearInlineError(errorEl);
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      try {
+        await sendFn();
+        showToast("New code sent — check your inbox.");
+        startResendCooldown(btn, 60);
+      } catch (err) {
+        showInlineError(errorEl, friendlyCodeError(err));
+        btn.disabled = false;
+        btn.textContent = "Resend code";
+      }
+    });
+  }
+
+  // Sign In Form: PIN mode vs Email Code sign-in
   let signInRecoveryMode = false;
   let recoveryCodeSent = false;
 
@@ -1197,13 +1349,16 @@ async function setupKnowledgeChatWidget() {
   const signInOtpCodeEntry = document.getElementById("signInOtpCodeEntry");
   const signInSubmitBtn = document.getElementById("signInSubmitBtn");
 
-  document.getElementById("toggleForgotPinBtn")?.addEventListener("click", () => {
+  document.getElementById("toggleEmailCodeBtn")?.addEventListener("click", () => {
     signInRecoveryMode = true;
     recoveryCodeSent = false;
     signInPinWrap.classList.add("hidden");
     signInOtpRecoveryWrap.classList.remove("hidden");
     signInOtpCodeEntry.classList.add("hidden");
-    signInSubmitBtn.textContent = "Send 6-Digit Sign-In Code";
+    document.getElementById("unverifiedBox")?.classList.add("hidden");
+    clearInlineError(document.getElementById("signInFormError"));
+    clearInlineError(document.getElementById("signInOtpError"));
+    signInSubmitBtn.textContent = "Send 8-Digit Sign-In Code";
   });
 
   document.getElementById("backToPinSignInBtn")?.addEventListener("click", () => {
@@ -1211,12 +1366,20 @@ async function setupKnowledgeChatWidget() {
     recoveryCodeSent = false;
     signInOtpRecoveryWrap.classList.add("hidden");
     signInPinWrap.classList.remove("hidden");
+    document.getElementById("unverifiedBox")?.classList.add("hidden");
+    clearInlineError(document.getElementById("signInFormError"));
+    clearInlineError(document.getElementById("signInOtpError"));
     signInSubmitBtn.textContent = "Sign In";
   });
 
   signInForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = document.getElementById("signInEmail").value.trim().toLowerCase();
+    const formErr = document.getElementById("signInFormError");
+    const otpErr = document.getElementById("signInOtpError");
+    clearInlineError(formErr);
+    clearInlineError(otpErr);
+    document.getElementById("unverifiedBox")?.classList.add("hidden");
     signInSubmitBtn.disabled = true;
 
     try {
@@ -1231,7 +1394,14 @@ async function setupKnowledgeChatWidget() {
           password: pin
         });
         if (error) {
-          throw new Error("Incorrect email or PIN. Need an account? Click 'Create Account' above, or click 'Forgot PIN?'.");
+          // An account that hasn't verified its email yet fails PIN
+          // sign-in with "Email not confirmed" — say so, and offer a
+          // resend, instead of the misleading "Incorrect email or PIN."
+          if (/not confirmed/i.test(error.message || "")) {
+            document.getElementById("unverifiedBox")?.classList.remove("hidden");
+            throw new Error("Please verify your email first — this account isn't active yet.");
+          }
+          throw new Error("Incorrect email or PIN. Need an account? Click 'Create Account' above, or click 'Sign in with email code'.");
         }
         showToast("Welcome back!");
       } else if (!recoveryCodeSent) {
@@ -1245,11 +1415,11 @@ async function setupKnowledgeChatWidget() {
         signInOtpCodeEntry.classList.remove("hidden");
         signInSubmitBtn.textContent = "Verify Code & Sign In";
         document.getElementById("signInOtpInput")?.focus();
-        showToast(`6-digit code sent to ${email}!`);
+        showToast(`8-digit code sent to ${email}!`);
       } else {
         const token = document.getElementById("signInOtpInput").value.trim();
-        if (!/^\d{6,8}$/.test(token)) {
-          throw new Error("Please enter the 6-digit code from your email.");
+        if (!/^\d{8}$/.test(token)) {
+          throw new Error("Please enter the 8-digit code from your email.");
         }
         signInSubmitBtn.textContent = "Verifying...";
         const { error } = await supabase.auth.verifyOtp({
@@ -1258,17 +1428,51 @@ async function setupKnowledgeChatWidget() {
           type: "email"
         });
         if (error) throw error;
-        showToast("Signed in! You can set a new PIN anytime in Notifications.");
+        showToast("Signed in! You can set a new PIN anytime in Profile.");
       }
     } catch (err) {
-      showToast(err.message || "Sign-in failed.", true);
-      signInSubmitBtn.textContent = !signInRecoveryMode ? "Sign In" : (recoveryCodeSent ? "Verify Code & Sign In" : "Send 6-Digit Sign-In Code");
+      const message = friendlyCodeError(err);
+      // Code-entry problems go next to the code field; everything else
+      // goes under the form (items 5 + 18).
+      if (recoveryCodeSent && signInRecoveryMode) showInlineError(otpErr, message);
+      else showInlineError(formErr, message);
+      signInSubmitBtn.textContent = !signInRecoveryMode ? "Sign In" : (recoveryCodeSent ? "Verify Code & Sign In" : "Send 8-Digit Sign-In Code");
     } finally {
       signInSubmitBtn.disabled = false;
     }
   });
 
-  // Create Account Form: Step 1 (Email + Alias + PIN + Age) -> Step 2 (6-Digit Email Verification)
+  // Resend the sign-in code from the code-entry screen (item 6).
+  attachResend(document.getElementById("resendSignInCodeBtn"), async () => {
+    const email = document.getElementById("signInEmail").value.trim().toLowerCase();
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+    if (error) throw error;
+  }, document.getElementById("signInOtpError"));
+
+  // Resend the signup verification code for an unverified account, then
+  // take the member to the Create Account verification step, where the
+  // code is entered and their PIN is saved (item 2).
+  document.getElementById("resendVerifyCodeBtn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const email = document.getElementById("signInEmail").value.trim().toLowerCase();
+    btn.disabled = true;
+    try {
+      const { error } = await supabase.auth.resend({ type: "signup", email });
+      if (error) throw error;
+      signUpCodeSent = true;
+      document.getElementById("signUpVerifyCodeBox").classList.remove("hidden");
+      document.getElementById("signUpSubmitBtn").textContent = "Verify Code & Finish Creating Account";
+      document.getElementById("tabSignUpBtn").click();
+      document.getElementById("signUpOtpCode")?.focus();
+      showToast(`Verification code resent to ${email}!`);
+      startResendCooldown(btn, 60);
+    } catch (err) {
+      showInlineError(document.getElementById("signInFormError"), friendlyCodeError(err));
+      btn.disabled = false;
+    }
+  });
+
+  // Create Account Form: Step 1 (Email + Alias + PIN + Age) -> Step 2 (8-Digit Email Verification)
   let signUpCodeSent = false;
   const signUpSubmitBtn = document.getElementById("signUpSubmitBtn");
 
@@ -1278,13 +1482,17 @@ async function setupKnowledgeChatWidget() {
     const alias = document.getElementById("signUpAlias").value.trim();
     const chosenPin = document.getElementById("signUpPin").value.trim();
     const ageOk = document.getElementById("signUpAgeCheck").checked;
+    const formErr = document.getElementById("signUpFormError");
+    const otpErr = document.getElementById("signUpOtpError");
+    clearInlineError(formErr);
+    clearInlineError(otpErr);
 
     if (!ageOk) {
-      showToast("Please confirm age and cohort eligibility.", true);
+      showInlineError(formErr, "Please confirm age and cohort eligibility.");
       return;
     }
     if (!/^\d{6}$/.test(chosenPin)) {
-      showToast("Please choose a 6-digit numeric PIN (numbers 0-9 only).", true);
+      showInlineError(formErr, "Please choose a 6-digit numeric PIN (numbers 0-9 only).");
       return;
     }
 
@@ -1297,7 +1505,7 @@ async function setupKnowledgeChatWidget() {
           p_email: email
         });
         if (!checkErr && alreadyExists === true) {
-          throw new Error("An account with this email already exists. Switch to 'Sign In' (or click 'Forgot PIN? Use Email Code').");
+          throw new Error("An account with this email already exists. Switch to 'Sign In' (or click 'Sign in with email code').");
         }
 
         signUpSubmitBtn.textContent = "Sending Verification Code...";
@@ -1316,11 +1524,12 @@ async function setupKnowledgeChatWidget() {
         document.getElementById("signUpVerifyCodeBox").classList.remove("hidden");
         signUpSubmitBtn.textContent = "Verify Code & Finish Creating Account";
         document.getElementById("signUpOtpCode")?.focus();
-        showToast(`6-digit verification code sent to ${email}!`);
+        showToast(`8-digit verification code sent to ${email}!`);
       } else {
         const token = document.getElementById("signUpOtpCode").value.trim();
-        if (!/^\d{6,8}$/.test(token)) {
-          throw new Error("Please enter the 6-digit code sent to your email.");
+        if (!/^\d{8}$/.test(token)) {
+          showInlineError(otpErr, "Please enter the 8-digit code sent to your email.");
+          return;
         }
         signUpSubmitBtn.textContent = "Activating Account & PIN...";
         const { error: verifyErr } = await supabase.auth.verifyOtp({
@@ -1328,7 +1537,11 @@ async function setupKnowledgeChatWidget() {
           token,
           type: "email"
         });
-        if (verifyErr) throw verifyErr;
+        if (verifyErr) {
+          showInlineError(otpErr, friendlyCodeError(verifyErr));
+          signUpSubmitBtn.textContent = "Verify Code & Finish Creating Account";
+          return;
+        }
 
         // Immediately save their chosen 6-digit PIN onto their verified account
         const { error: pinErr } = await supabase.auth.updateUser({
@@ -1340,16 +1553,25 @@ async function setupKnowledgeChatWidget() {
         showToast("Account created and 6-digit PIN saved! Welcome to Passport Community.");
       }
     } catch (err) {
-      showToast(err.message || "Could not complete account creation.", true);
+      // Step-1 problems (email check, sending the code) go under the
+      // form; verification-code problems are already shown inline above.
+      showInlineError(formErr, friendlyCodeError(err));
       signUpSubmitBtn.textContent = signUpCodeSent
         ? "Verify Code & Finish Creating Account"
-        : "Send Verification Code & Create Account";
+        : "Send Verification Code";
     } finally {
       signUpSubmitBtn.disabled = false;
     }
   });
 
-  // Self-service 6-Digit PIN update card inside Notifications (#settingsPanel)
+  // Resend the signup verification code from the verification step (item 6).
+  attachResend(document.getElementById("resendSignUpCodeBtn"), async () => {
+    const email = document.getElementById("signUpEmail").value.trim().toLowerCase();
+    const { error } = await supabase.auth.resend({ type: "signup", email });
+    if (error) throw error;
+  }, document.getElementById("signUpOtpError"));
+
+  // Self-service 6-Digit PIN update card inside Profile (#settingsPanel)
   function ensureMemberPinCard() {
     const settingsPanel = document.getElementById("settingsPanel");
     if (!settingsPanel || document.getElementById("memberPinSettingsCard")) return;
@@ -1362,7 +1584,7 @@ async function setupKnowledgeChatWidget() {
         <p class="text-xs text-slate-500 mt-0.5">Change or reset your 6-digit numeric PIN for fast sign-in.</p>
       </div>
       <form id="updatePinForm" class="flex flex-wrap items-center gap-2">
-        <input id="newMemberPinInput" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="New 6-digit PIN" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest" />
+        <input id="newMemberPinInput" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password" placeholder="New 6-digit PIN" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest" />
         <button type="submit" class="text-xs font-extrabold px-4 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Update PIN</button>
       </form>
     `;
@@ -1383,7 +1605,6 @@ async function setupKnowledgeChatWidget() {
     };
   }
 
-  document.getElementById("navNotificationsBtn")?.addEventListener("click", ensureMemberPinCard);
   setTimeout(ensureMemberPinCard, 800);
 })();
 
@@ -1545,15 +1766,17 @@ function renderBadgesShowcase(data) {
       title: "Weekly Top Executor",
       tag: "Workshop Spotlight",
       desc: "Recognized at a workshop for leading weekly execution points.",
-      unlocked: false
+      unlocked: false,
+      comingSoon: true
     },
     {
       id: "most-improved",
       icon: "🚀",
       title: "Most Improved (Weeks 5–8)",
       tag: "Comeback Award",
-      desc: "Biggest second-half surge in attendance, SuccessWork, and quizzes.",
-      unlocked: false
+      desc: "Biggest second-half surge in attendance and SuccessWork.",
+      unlocked: false,
+      comingSoon: true
     },
     {
       id: "breakout-champion",
@@ -1561,7 +1784,8 @@ function renderBadgesShowcase(data) {
       title: "Top Breakout Group",
       tag: "Team Award",
       desc: "Member of the highest-executing peer breakout group.",
-      unlocked: false
+      unlocked: false,
+      comingSoon: true
     },
     {
       id: "golden-passport",
@@ -1569,7 +1793,8 @@ function renderBadgesShowcase(data) {
       title: "Golden Passport",
       tag: "Grand Finale",
       desc: "Masterclass finale winner—awarded at the end of the cohort.",
-      unlocked: false
+      unlocked: false,
+      comingSoon: true
     }
   ];
 
@@ -1599,14 +1824,14 @@ function renderBadgesShowcase(data) {
       <div class="mt-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold ${
         b.unlocked ? "text-amber-700 dark:text-amber-400" : "text-slate-400"
       }">
-        ${b.unlocked ? "Earned & displayed on your Passport" : "Artwork & automated award rules coming soon"}
+        ${b.unlocked ? "Earned & displayed on your Passport" : b.comingSoon ? "Award rules coming soon" : "Not yet unlocked"}
       </div>
     </div>
   `).join("");
 }
 
 
-// Client-side image compression (<60KB WebP) + Headshot & Company Logo uploader in Notifications
+// Client-side image compression (<60KB WebP) + Headshot & Company Logo uploader in Profile
 (function initMemberBrandingUploader() {
   async function compressImageToBlob(file, maxDim = 256) {
     return new Promise((resolve, reject) => {

@@ -1,0 +1,113 @@
+-- ============================================================================
+-- Passport Community — 02: Verified-only leaderboard, welcome points,
+-- and phone-number cleanup
+-- ============================================================================
+-- WHAT THIS DOES
+--   1. Hides unverified accounts from the public leaderboard view
+--      (public_leaderboard_enriched) so a signup that stops at email
+--      verification never appears in Live Cohort Standings.
+--   2. Gates the +50 welcome points on email verification.
+--   3. Clears the program's SMS number where it was stored as a
+--      member's own phone number.
+--
+-- WHERE TO RUN IT
+--   Supabase Dashboard → SQL Editor → New query, paste this file and run.
+--   Run it against the same project the site uses
+--   (fswpydvpmymyfwehzjqp). Run the "Step 0" inspection queries first.
+--
+-- WHAT IT ASSUMES (TODO — confirm before running Steps 1–3)
+--   The repo does not contain the SQL, so these names are NOT verified:
+--     TODO-1: the profile table name (the table behind
+--             admin_list_profiles / public_leaderboard_enriched) and
+--             its user-link column (probably "user_id" or "id") and
+--             phone column (probably "phone_number").
+--     TODO-2: the current definition of public_leaderboard_enriched
+--             (see Step 0) — it must be recreated with the same
+--             columns, plus the verified filter.
+--     TODO-3: where the +50 welcome points are awarded today (a trigger
+--             on auth.users insert, a trigger on profile insert, or the
+--             signup flow). Find it with the Step 0 queries before
+--             changing anything.
+--   Replace the TODO placeholders with the real names, then run.
+-- ============================================================================
+
+-- --------------------------------------------------------------------------
+-- Step 0 — Inspection: confirm the real names. Run these first and use the
+-- output to fill in the TODOs below. No data is changed by this step.
+-- --------------------------------------------------------------------------
+-- Current leaderboard view definition (copy it — Step 1 recreates it):
+--   select pg_get_viewdef('public.public_leaderboard_enriched', true);
+--
+-- Profile table and its columns (find the table first):
+--   select table_schema, table_name
+--   from information_schema.tables
+--   where table_name ilike '%profile%';
+--   select column_name, data_type
+--   from information_schema.columns
+--   where table_name = '<profiles_table>';
+--
+-- Where are welcome points awarded? Look for triggers/functions that
+-- reference 50 / welcome / score on signup:
+--   select event_object_table, trigger_name, action_statement
+--   from information_schema.triggers
+--   where action_statement ilike '%welcome%' or action_statement ilike '%score%';
+--   select proname, pg_get_functiondef(oid) from pg_proc
+--   where pg_get_functiondef(oid) ilike '%welcome%';
+
+-- --------------------------------------------------------------------------
+-- Step 1 — Leaderboard: verified accounts only.
+--   Recreate public_leaderboard_enriched with the EXACT definition from
+--   Step 0, plus a join to auth.users that keeps only rows whose email
+--   is confirmed. The join key is the profile's user-link column.
+--   TODO: paste the real view definition here and add the filter.
+-- --------------------------------------------------------------------------
+-- Example shape (DO NOT run as-is — adapt to the real definition):
+--
+--   create or replace view public.public_leaderboard_enriched as
+--   <PASTE THE CURRENT SELECT HERE, unchanged>
+--   -- ... and add to its FROM / WHERE:
+--   --   join auth.users u on u.id = <profiles_table>.<user_link_column>
+--   --   where u.email_confirmed_at is not null;
+--
+--   After recreating the view, verify:
+--     * an unverified test account no longer appears in the view;
+--     * a verified account still appears with its score and rank;
+--     * the site's public leaderboard (which reads this view) is unchanged
+--       for verified members.
+--   NOTE: the client cannot do this filtering itself — the view rows it
+--   receives carry no verified flag — so this step is required.
+
+-- --------------------------------------------------------------------------
+-- Step 2 — Welcome points: credit only after verification.
+--   Today the +50 welcome points appear to be credited at signup, before
+--   verification (an unverified test account showed 50 pts on the public
+--   leaderboard). Move the award to the email-confirmation moment.
+--   Recommended approach (adapt to what Step 0 found):
+--     a. If a trigger awards the points on profile/auth insert: change
+--        it to run only when the user's email becomes confirmed — e.g.
+--        a trigger on auth.users that fires when email_confirmed_at
+--        changes from null to a timestamp — and make it idempotent
+--        (only award once per user, e.g. a "welcome_points_awarded"
+--        flag or a check against the points ledger).
+--     b. If the points are awarded by application code at signup: move
+--        that call to run after verifyOtp succeeds instead.
+--   Do NOT change the amount (+50) or the other point values.
+--   Verify: create a test account, do not verify — no points and no
+--   leaderboard row; verify — 50 pts appear exactly once.
+
+-- --------------------------------------------------------------------------
+-- Step 3 — Phone cleanup: the program's SMS number (504) 408-6299 was
+--   stored as a member's own phone number. Clear it wherever it appears
+--   as a member phone number. (The client now refuses to pre-fill the
+--   phone field with this number, but the stored rows still need this.)
+--   TODO: replace <profiles_table> and <phone_column>.
+-- --------------------------------------------------------------------------
+--   update public.<profiles_table>
+--   set <phone_column> = null
+--   where regexp_replace(<phone_column>, '\D', '', 'g') = '5044086299';
+--
+--   Verify with:
+--   select count(*) from public.<profiles_table>
+--   where regexp_replace(<phone_column>, '\D', '', 'g') = '5044086299';
+--   -- expect 0 rows after the update.
+-- ============================================================================

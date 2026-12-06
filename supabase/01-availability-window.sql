@@ -1,0 +1,122 @@
+-- ============================================================================
+-- Passport Community — 01: Server-side session availability window
+-- ============================================================================
+-- WHAT THIS DOES
+--   Enforces the survey + homework availability window inside the
+--   database, so the client-side gating in app.js / session-window.js
+--   cannot be bypassed by calling the RPCs directly:
+--     * a session's survey (submit_attendance_checkin) and homework
+--       (submit_homework_entry) open at that session's starts_at and
+--       stay open until the last session of the same masterclass starts;
+--     * the last session itself stays open for 7 days after it starts
+--       (otherwise its window would be zero-length).
+--   Live check-in (live_workshop_checkin) is intentionally NOT changed:
+--   it stays live-only (15 min before start to 15 min after end).
+--
+-- WHERE TO RUN IT
+--   Supabase Dashboard → SQL Editor → New query, paste this file and run.
+--   Run it against the same project the site uses
+--   (fswpydvpmymyfwehzjqp). Run the "Step 0" inspection queries first.
+--
+-- WHAT IT ASSUMES (TODO — confirm before running Step 1/2)
+--   The repo does not contain the SQL, so these names are NOT verified:
+--     TODO-1: the sessions table name (probably "sessions" or
+--             "workshop_sessions") and its columns: id, starts_at,
+--             and a track column (probably "track_label").
+--     TODO-2: the exact argument / return shape of
+--             submit_attendance_checkin and submit_homework_entry.
+--   Replace the TODO placeholders below with the real names, then run.
+--   Nothing in Step 1/2 is safe to run until the TODOs are resolved.
+-- ============================================================================
+
+-- --------------------------------------------------------------------------
+-- Step 0 — Inspection: confirm the real names. Run these first and use the
+-- output to fill in the TODOs below. No data is changed by this step.
+-- --------------------------------------------------------------------------
+-- Tables that look like sessions:
+--   select table_schema, table_name
+--   from information_schema.tables
+--   where table_name ilike '%session%';
+--
+-- Columns of the sessions table (replace <sessions_table>):
+--   select column_name, data_type
+--   from information_schema.columns
+--   where table_name = '<sessions_table>';
+--
+-- Current definitions of the two RPCs (read-only):
+--   select pg_get_functiondef(oid) from pg_proc
+--   where proname in ('submit_attendance_checkin', 'submit_homework_entry');
+
+-- --------------------------------------------------------------------------
+-- Step 1 — Reusable window function.
+--   Returns the opens_at / closes_at for one session, derived from the
+--   session start times in the same track. Mirrors the client-side
+--   getSessionWindow() in session-window.js — keep the two in sync.
+--   TODO: replace <sessions_table>, <track_column> and <starts_column>.
+-- --------------------------------------------------------------------------
+-- create or replace function public.session_submission_window(p_session_id uuid)
+-- returns table (opens_at timestamptz, closes_at timestamptz, is_last_session boolean)
+-- language sql stable as $$
+--   with target as (
+--     select s.<starts_column> as start_at, s.<track_column> as track
+--     from public.<sessions_table> s
+--     where s.id = p_session_id
+--   ),
+--   last_start as (
+--     select max(s.<starts_column>) as last_start_at
+--     from public.<sessions_table> s, target t
+--     where s.<track_column> = t.track
+--   )
+--   select
+--     t.start_at as opens_at,
+--     case
+--       when t.start_at = l.last_start_at
+--         then l.last_start_at + interval '7 days'  -- last session: explicit close
+--       else l.last_start_at                          -- otherwise: last session's start
+--     end as closes_at,
+--     (t.start_at = l.last_start_at) as is_last_session
+--   from target t, last_start l;
+-- $$;
+
+-- --------------------------------------------------------------------------
+-- Step 2 — Guard clauses for the two RPCs.
+--   Insert at the TOP of submit_attendance_checkin and of
+--   submit_homework_entry, right after the existing auth/parameter checks
+--   and BEFORE any points are awarded or rows are written. The exact
+--   insertion point depends on the current function bodies (see Step 0).
+--   TODO: replace <sessions_table> / column names as in Step 1.
+-- --------------------------------------------------------------------------
+--   -- Survey + homework window guard (add to BOTH functions):
+--   -- declare
+--   --   v_opens_at timestamptz;
+--   --   v_closes_at timestamptz;
+--   -- begin
+--   --   select w.opens_at, w.closes_at into v_opens_at, v_closes_at
+--   --   from public.session_submission_window(p_session_id) w;
+--   --   if now() < v_opens_at then
+--   --     raise exception 'This session opens %', v_opens_at
+--   --       using errcode = 'check_violation';
+--   --   end if;
+--   --   if now() >= v_closes_at then
+--   --     raise exception 'Submissions for this session closed on %', v_closes_at
+--   --       using errcode = 'check_violation';
+--   --   end if;
+--   --   -- ... rest of the existing function body ...
+--   -- end;
+--
+--   NOTE: the client already shows these same messages inline before the
+--   RPC is called, so a member normally never sees the server error.
+--   The server guard exists so the window cannot be bypassed by calling
+--   the RPC directly.
+--
+-- --------------------------------------------------------------------------
+-- Step 3 — Verify (after running Steps 1–2).
+--   * With the clock logic as-is, submit_attendance_checkin for a future
+--     session must raise 'This session opens ...'.
+--   * A submission for a session whose window has closed must raise
+--     'Submissions for this session closed on ...'.
+--   * The existing flows are unchanged: survey still requires the
+--     attendance/NPS/comment fields, and homework still requires the
+--     session's survey to be completed first (that check stays in
+--     submit_homework_entry — do not remove it).
+-- ============================================================================
