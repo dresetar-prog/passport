@@ -430,6 +430,19 @@ function setupAdminControls(data) {
     return;
   }
 
+  // The floating Program Q&A button sits over the admin panel's right-hand
+  // controls on narrow screens, so hide it while the Admin view is on.
+  // It stays available on every other view.
+  const chatWidget = document.getElementById("kbChatWidget");
+  if (chatWidget) {
+    const hideChat = Boolean(adminShowAll);
+    chatWidget.classList.toggle("hidden", hideChat);
+    if (hideChat) {
+      document.getElementById("kbChatPanel")?.classList.add("hidden");
+      document.getElementById("kbChatBackdrop")?.classList.add("hidden");
+    }
+  }
+
   const adminBtn = document.getElementById("adminShowAllBtn");
   if (adminBtn) {
     adminBtn.onclick = async () => {
