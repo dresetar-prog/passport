@@ -100,7 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("magicAuthForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!document.getElementById("ageGateCheckbox").checked) {
-      showToast("You must confirm you are at least 18 years of age.", true);
+      showToast("You must confirm you are at least 18 years old.", true);
       return;
     }
 
@@ -169,15 +169,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-async function handleLiveCheckIn(sessionId) {
+async function handleLiveCheckIn(sessionId, silent = false) {
   const { error } = await supabase.rpc("live_workshop_checkin", {
     p_session_id: sessionId,
     p_timezone: getUserTimezone()
   });
   if (error) {
-    showToast(error.message, true);
+    if (!silent) showToast(error.message, true);
   } else {
-    showToast("Checked in! Your live attendance badge is now active on the leaderboard.");
+    if (!silent) showToast("Checked in! Your live attendance badge is now active on the leaderboard.");
     await loadAuthenticatedDashboard();
   }
 }
@@ -220,15 +220,36 @@ async function loadAuthenticatedDashboard() {
   const isClosed = Boolean(data.is_track_locked && !data.is_admin);
   zoomBtn.classList.remove("hidden");
 
+  // Add or update Subscribe to Cohort Calendar (.ics) button beside Zoom button
+  let calBtn = document.getElementById("heroCalSubscribeBtn");
+  if (!calBtn) {
+    calBtn = document.createElement("a");
+    calBtn.id = "heroCalSubscribeBtn";
+    calBtn.target = "_blank";
+    calBtn.rel = "noopener noreferrer";
+    calBtn.className = "inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal text-xs font-bold px-4 py-3.5 rounded-xl transition";
+    calBtn.textContent = "Sync Calendar (.ics)";
+    zoomBtn.parentElement.appendChild(calBtn);
+  }
+  calBtn.href = `${SUPABASE_URL}/functions/v1/cohort-calendar-ics?track=${encodeURIComponent(data.active_track)}`;
+
   if (isClosed || !data.next_session?.zoom_join_url) {
     zoomBtn.removeAttribute("href");
     zoomBtn.setAttribute("aria-disabled", "true");
+    zoomBtn.onclick = null;
     zoomBtn.className = "inline-flex items-center justify-center gap-2 bg-slate-200 dark:bg-slate-800 text-slate-500 font-bold text-sm px-6 py-3.5 rounded-xl cursor-not-allowed";
-    zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>Zoom Closed • Standings Locked</span>`;
-    document.getElementById("statNextClass").textContent = `${data.active_track} Concluded • Locked`;
+    zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>Zoom Link Pending</span>`;
+    document.getElementById("statNextClass").textContent = data.next_session?.starts_at
+      ? new Date(data.next_session.starts_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      : `${data.active_track} Concluded`;
   } else {
     zoomBtn.href = data.next_session.zoom_join_url;
     zoomBtn.removeAttribute("aria-disabled");
+    zoomBtn.onclick = () => {
+      if (data.live_session && !data.live_session.checked_in) {
+        handleLiveCheckIn(data.live_session.id, true);
+      }
+    };
     zoomBtn.className = "inline-flex items-center justify-center gap-2.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 text-white font-extrabold text-sm px-6 py-3.5 rounded-xl shadow-sm transition";
     zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Join Zoom Session</span>`;
     document.getElementById("statNextClass").textContent = new Date(data.next_session.starts_at).toLocaleString("en-US", {
@@ -270,10 +291,10 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
       </div>
       <p class="text-xs text-slate-700 dark:text-slate-300">
         ${liveSession.checkout_open && !liveSession.survey_done
-          ? "<strong>Action Required:</strong> Check-out is now open! Complete the Check-Out Survey below to log your attendance points and unlock today's homework (" + escapeHtml(dueText) + ")."
+          ? "<strong>Action Required:</strong> Check-out is open. Complete the Check-Out Survey to log attendance points and unlock homework (" + escapeHtml(dueText) + ")."
           : liveSession.checked_in
-            ? "You are <strong>Checked In</strong> on the live leaderboard. Check-out survey and homework open 15 minutes before the workshop ends."
-            : "Workshop check-in is open now through 15 minutes after class. Check in to show your live status on the leaderboard."}
+            ? "You are <strong>Checked In</strong> on standings. Check-out survey and homework unlock 15 minutes before the session ends."
+            : "Check-in is open now through 15 minutes after the session ends."}
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -283,7 +304,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
       }
       ${liveSession.checkout_open && !liveSession.survey_done
         ? `<button type="button" id="bannerCheckOutBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm ring-2 ring-amber-400 animate-pulse">Complete Check-Out Survey</button>`
-        : ""
+        : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 text-slate-400 cursor-not-allowed">Check-Out Opens 15m Prior</button>`
       }
     </div>
   `;
@@ -322,6 +343,20 @@ function renderSessions(sessions) {
     const hwVisible = Boolean(s.homework_visible) && !locked;
     const dueLabel = getLocalHomeworkDueLabel(s);
 
+    // Check-In Button: always rendered; grey & disabled until 15 min before start
+    const checkInControl = s.checked_in
+      ? `<span class="inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In</span>`
+      : checkinOpen
+        ? `<button data-sid="${escapeHtml(s.id)}" class="live-checkin-btn text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In</button>`
+        : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Check In</button>`;
+
+    // Check-Out Survey Button: always rendered; grey & disabled until 15 min before end
+    const checkOutControl = s.survey_done
+      ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Checked Out</span>`
+      : checkoutOpen
+        ? `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition">Check Out (Survey)</button>`
+        : `<button type="button" disabled class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Check Out (Survey)</button>`;
+
     return `
       <div class="rounded-2xl border p-5 flex flex-col justify-between bg-white dark:bg-slate-900 ${
         checkoutOpen && !s.survey_done ? "border-amber-400 ring-1 ring-amber-300" : "border-slate-200 dark:border-slate-800"
@@ -343,11 +378,11 @@ function renderSessions(sessions) {
               s.survey_done && s.homework_done
                 ? "Completed"
                 : locked
-                  ? "Cohort Closed"
+                  ? "Concluded"
                   : checkoutOpen && !s.survey_done
                     ? "Check-Out Open"
                     : checkinOpen
-                      ? "Live Check-In Open"
+                      ? "Check-In Open"
                       : "Upcoming"
             }</span>
           </div>
@@ -364,25 +399,18 @@ function renderSessions(sessions) {
                </div>`
             : ""
           }
+
+          ${s.ai_recap_notes
+            ? `<div class="mt-2 p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-slate-700 dark:text-slate-300">
+                 <strong>Session Recap:</strong> ${escapeHtml(s.ai_recap_notes)}
+               </div>`
+            : ""
+          }
         </div>
 
         <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
-          ${checkinOpen
-            ? (s.checked_in
-                ? `<span class="inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In</span>`
-                : `<button data-sid="${escapeHtml(s.id)}" class="live-checkin-btn text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">Check In</button>`)
-            : ""
-          }
-
-          ${s.survey_done
-            ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Checked Out</span>`
-            : `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl ${
-                checkoutOpen
-                  ? "bg-amber-600 hover:bg-amber-700 text-white shadow-sm"
-                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
-              }" ${checkoutOpen ? "" : "disabled"}>${checkoutOpen ? "Check Out (Survey)" : "Check-Out Opens 15m Prior"}</button>`
-          }
-
+          ${checkInControl}
+          ${checkOutControl}
           ${hwVisible
             ? (s.homework_done
                 ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Homework Submitted</span>`
@@ -519,7 +547,7 @@ function setupTabsAndModals() {
   document.getElementById("homeworkSubmitForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!document.getElementById("hwDisclaimerCheck").checked) {
-      showToast("Please accept the submission ownership and confidentiality terms.", true);
+      showToast("Please accept the submission terms.", true);
       return;
     }
 
@@ -600,6 +628,3 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
-
-
-
