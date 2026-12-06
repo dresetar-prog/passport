@@ -925,7 +925,7 @@ function renderSessions(sessions) {
       : surveyOpen
         ? `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition">Session Survey</button>`
         : win.state === "upcoming"
-          ? `<button type="button" disabled title="Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Opens ${formatShortDatePT(win.opensAt)}</button>`
+          ? `<button type="button" disabled title="Session Survey — Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Session Survey — Opens ${formatShortDatePT(win.opensAt)}</button>`
           : win.state === "closed"
             ? `<button type="button" disabled title="Closed ${formatShortDatePT(win.closesAt)}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Survey Closed</button>`
             : `<button type="button" disabled title="Complete the prior session's survey to unlock this survey" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Survey Locked</button>`;
@@ -999,7 +999,7 @@ function renderSessions(sessions) {
             : swUnlocked
               ? `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal dark:hover:border-amber-500 transition">SuccessWork</button>`
               : win.state === "upcoming"
-                ? `<button type="button" disabled title="Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Opens ${formatShortDatePT(win.opensAt)}</button>`
+                ? `<button type="button" disabled title="SuccessWork — Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">SuccessWork — Opens ${formatShortDatePT(win.opensAt)}</button>`
                 : win.state === "closed"
                   ? `<button type="button" disabled title="Closed ${formatShortDatePT(win.closesAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">SuccessWork Closed</button>`
                   : `<button type="button" disabled title="Complete the Session Survey for this session first to unlock SuccessWork" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Locked — Survey First</button>`
