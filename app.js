@@ -12,6 +12,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 let dashboardState = null;
+let adminShowAll = false;
 let knowledgeEntries = [];
 
 function getUserTimezone() {
@@ -244,9 +245,127 @@ async function loadAuthenticatedDashboard() {
     });
   }
 
+  setupAdminControls(data);
   renderLiveWorkshopBanner(data.live_session, data.sessions || []);
-  renderSessions(data.sessions || []);
+  renderSessions(adminShowAll && data.is_admin ? (data.all_sessions || []) : (data.sessions || []));
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
+}
+
+function setupAdminControls(data) {
+  const zoomBtn = document.getElementById("heroZoomBtn");
+  let adminBtn = document.getElementById("adminShowAllBtn");
+  let adminPanel = document.getElementById("adminManagerPanel");
+
+  if (!data.is_admin) {
+    if (adminBtn) adminBtn.remove();
+    if (adminPanel) adminPanel.remove();
+    return;
+  }
+
+  if (!adminBtn) {
+    adminBtn = document.createElement("button");
+    adminBtn.id = "adminShowAllBtn";
+    adminBtn.type = "button";
+    zoomBtn.parentElement.appendChild(adminBtn);
+  }
+
+  adminBtn.className = adminShowAll
+    ? "inline-flex items-center justify-center gap-2 bg-amber-600 text-white text-xs font-extrabold px-4 py-3.5 rounded-xl shadow-sm transition"
+    : "inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal text-xs font-bold px-4 py-3.5 rounded-xl transition";
+  adminBtn.textContent = adminShowAll ? "Admin: Showing All (114)" : "Admin: Show All";
+
+  adminBtn.onclick = async () => {
+    adminShowAll = !adminShowAll;
+    setupAdminControls(data);
+    renderSessions(adminShowAll ? (data.all_sessions || []) : (data.sessions || []));
+    if (adminShowAll) await loadAdminRoster();
+  };
+
+  if (!adminPanel) {
+    adminPanel = document.createElement("section");
+    adminPanel.id = "adminManagerPanel";
+    const dashView = document.getElementById("dashboardView");
+    dashView.insertBefore(adminPanel, dashView.children[1]);
+  }
+
+  if (!adminShowAll) {
+    adminPanel.className = "hidden";
+    return;
+  }
+
+  adminPanel.className = "rounded-2xl border-2 border-amber-400 bg-amber-50/70 dark:bg-slate-900 p-5 space-y-4";
+  adminPanel.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200 dark:border-slate-800 pb-3">
+      <div>
+        <h3 class="text-sm font-extrabold text-brand-charcoal dark:text-white">Admin Inspector &amp; Team Roles</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-400">All 15 Masterclasses and all Check-In, Survey, and Homework buttons are unlocked below for QA.</p>
+      </div>
+      <form id="promoteAdminForm" class="flex items-center gap-2">
+        <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Make Admin</button>
+      </form>
+    </div>
+    <div id="adminRosterList" class="text-xs text-slate-500">Loading registered members...</div>
+  `;
+
+  document.getElementById("promoteAdminForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const email = document.getElementById("promoteEmailInput").value.trim();
+    const { error } = await supabase.rpc("admin_set_user_role", {
+      p_target_email: email,
+      p_new_role: "admin"
+    });
+    if (error) {
+      showToast(error.message, true);
+    } else {
+      showToast(`${email} is now an Admin!`);
+      document.getElementById("promoteEmailInput").value = "";
+      await loadAdminRoster();
+    }
+  };
+}
+
+async function loadAdminRoster() {
+  const list = document.getElementById("adminRosterList");
+  if (!list) return;
+  const { data, error } = await supabase.rpc("admin_list_profiles");
+  if (error || !data) {
+    list.textContent = error?.message || "Unable to load users.";
+    return;
+  }
+
+  list.innerHTML = `
+    <div class="divide-y divide-amber-200/70 dark:divide-slate-800">
+      ${data.map(u => `
+        <div class="py-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
+            <span class="text-slate-500 ml-1.5">(${escapeHtml(u.email)})</span>
+            <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
+          </div>
+          <button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:border-brand-charcoal">
+            ${u.role === "admin" ? "Set Member" : "Make Admin"}
+          </button>
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  document.querySelectorAll(".toggle-role-btn").forEach(btn => {
+    btn.onclick = async () => {
+      const email = btn.getAttribute("data-email");
+      const nextRole = btn.getAttribute("data-next-role");
+      const { error: roleErr } = await supabase.rpc("admin_set_user_role", {
+        p_target_email: email,
+        p_new_role: nextRole
+      });
+      if (roleErr) showToast(roleErr.message, true);
+      else {
+        showToast(`Updated ${email} to ${nextRole}.`);
+        await loadAdminRoster();
+      }
+    };
+  });
 }
 
 function renderLiveWorkshopBanner(liveSession, sessions) {
@@ -615,3 +734,4 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
+
