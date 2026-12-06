@@ -1189,7 +1189,7 @@ async function setupKnowledgeChatWidget() {
         showToast(`6-digit code sent to ${email}!`);
       } else {
         const token = document.getElementById("signInOtpInput").value.trim();
-        if (!/^\d{6}$/.test(token)) {
+        if (!/^\d{6,8}$/.test(token)) {
           throw new Error("Please enter the 6-digit code from your email.");
         }
         signInSubmitBtn.textContent = "Verifying...";
@@ -1260,7 +1260,7 @@ async function setupKnowledgeChatWidget() {
         showToast(`6-digit verification code sent to ${email}!`);
       } else {
         const token = document.getElementById("signUpOtpCode").value.trim();
-        if (!/^\d{6}$/.test(token)) {
+        if (!/^\d{6,8}$/.test(token)) {
           throw new Error("Please enter the 6-digit code sent to your email.");
         }
         signUpSubmitBtn.textContent = "Activating Account & PIN...";
@@ -1377,6 +1377,7 @@ async function setupKnowledgeChatWidget() {
     container.innerHTML = `<p class="text-xs text-rose-600 p-3">Unable to load standings: ${err.message}</p>`;
   }
 })();
+
 
 
 
