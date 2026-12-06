@@ -1165,3 +1165,38 @@ async function setupKnowledgeChatWidget() {
 
 
 
+
+// Self-service 6-Digit Quick-PIN setup/update card inside Notifications (#settingsPanel)
+function ensureMemberPinCard() {
+  const settingsPanel = document.getElementById("settingsPanel");
+  if (!settingsPanel || document.getElementById("memberPinSettingsCard")) return;
+  const pinCard = document.createElement("div");
+  pinCard.id = "memberPinSettingsCard";
+  pinCard.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3";
+  pinCard.innerHTML = `
+    <div>
+      <h3 class="text-sm font-extrabold">6-Digit Quick-PIN Login</h3>
+      <p class="text-xs text-slate-500 mt-0.5">Set or update your 6-digit numeric PIN so you can sign in anytime without waiting for an email code.</p>
+    </div>
+    <form id="updatePinForm" class="flex flex-wrap items-center gap-2">
+      <input id="newMemberPinInput" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="New 6-digit PIN" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest" />
+      <button type="submit" class="text-xs font-extrabold px-4 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Save 6-Digit PIN</button>
+    </form>
+  `;
+  settingsPanel.appendChild(pinCard);
+  document.getElementById("updatePinForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const newPin = document.getElementById("newMemberPinInput").value.trim();
+    if (!/^\d{6}$/.test(newPin)) {
+      showToast("Please enter exactly 6 numeric digits.", true);
+      return;
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPin });
+    if (error) showToast(error.message, true);
+    else {
+      document.getElementById("newMemberPinInput").value = "";
+      showToast("Your 6-digit Quick-PIN has been updated!");
+    }
+  };
+}
+document.getElementById("navNotificationsBtn")?.addEventListener("click", ensureMemberPinCard);
