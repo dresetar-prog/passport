@@ -241,9 +241,47 @@ async function loadAuthenticatedDashboard() {
   }
 
   setupAdminControls(data);
+  renderMemberMessages(data.messages || []);
   renderLiveWorkshopBanner(data.live_session, data.sessions || []);
-  renderSessions(adminShowAll && data.is_admin ? (data.all_sessions || []) : (data.sessions || []));
+  const sessionsToRender = adminShowAll && data.is_admin ? getFilteredAdminSessions(data) : (data.sessions || []);
+  renderSessions(sessionsToRender);
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
+}
+
+function renderMemberMessages(messages) {
+  const settingsPanel = document.getElementById("settingsPanel");
+  if (!settingsPanel) return;
+
+  let inbox = document.getElementById("memberMessagesInbox");
+  if (!inbox) {
+    inbox = document.createElement("div");
+    inbox.id = "memberMessagesInbox";
+    settingsPanel.insertBefore(inbox, settingsPanel.firstChild);
+  }
+
+  if (!messages.length) {
+    inbox.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5";
+    inbox.innerHTML = `<h3 class="text-sm font-extrabold">Program Messages</h3><p class="text-xs text-slate-500 mt-1">No direct messages from program coordinators yet.</p>`;
+    return;
+  }
+
+  inbox.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3";
+  inbox.innerHTML = `
+    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+      <h3 class="text-sm font-extrabold">Program Messages (${messages.length})</h3>
+    </div>
+    <div class="divide-y divide-slate-100 dark:divide-slate-800">
+      ${messages.map(m => `
+        <div class="py-3 space-y-1 ${m.is_read ? "" : "bg-amber-50/60 dark:bg-amber-950/20 px-3 rounded-xl"}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold">${escapeHtml(m.subject)}</span>
+            <span class="text-[11px] text-slate-400">${new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} • From ${escapeHtml(m.sender_alias)}</span>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">${escapeHtml(m.body)}</p>
+        </div>
+      `).join("")}
+    </div>
+  `;
 }
 
 function getFilteredAdminSessions(data) {
@@ -477,27 +515,54 @@ async function loadAdminRoster() {
   }
 
   list.innerHTML = `
+    <div class="text-[11px] font-bold text-slate-500 mb-2">Registered Users (${data.length})</div>
     <div class="divide-y divide-amber-200/70 dark:divide-slate-800">
       ${data.map(u => {
         const isCurrentUser = u.public_alias === dashboardState?.alias;
         return `
-          <div class="py-2 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
-              <span class="text-slate-500 ml-1.5">(${escapeHtml(u.email)})</span>
-              <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
+          <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="space-y-0.5">
+              <div>
+                <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
+                <span class="text-slate-500 ml-1.5">(${escapeHtml(u.email)})</span>
+                <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
+                <span class="ml-1.5 text-[11px] font-extrabold text-amber-700">${Number(u.score)} pts</span>
+              </div>
+              <div class="text-[11px] text-slate-500">
+                Tracks: ${escapeHtml((u.assigned_tracks || []).join(", "))} • SMS: ${u.sms_opt_in ? `Opted In (${escapeHtml(u.phone_number)})` : "Off"}
+              </div>
             </div>
-            ${isCurrentUser
-              ? `<span class="text-[11px] font-semibold text-slate-400">Your Account (Protected)</span>`
-              : `<button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:border-brand-charcoal">
-                  ${u.role === "admin" ? "Revoke Admin" : "Grant Admin"}
-                </button>`
-            }
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" class="award-bonus-btn text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">+ Bonus Pts</button>
+              <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" data-sms="${u.sms_opt_in ? "1" : "0"}" class="send-dm-btn text-[11px] font-bold px-2.5 py-1 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Message</button>
+              ${isCurrentUser
+                ? `<span class="text-[11px] font-semibold text-slate-400 px-1.5">Protected</span>`
+                : `<button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:border-brand-charcoal">
+                    ${u.role === "admin" ? "Revoke Admin" : "Grant Admin"}
+                  </button>`
+              }
+            </div>
           </div>
         `;
       }).join("")}
     </div>
   `;
+
+  document.querySelectorAll(".award-bonus-btn").forEach(btn => {
+    btn.onclick = () => openBonusPointsModal(
+      btn.getAttribute("data-uid"),
+      btn.getAttribute("data-alias")
+    );
+  });
+
+  document.querySelectorAll(".send-dm-btn").forEach(btn => {
+    btn.onclick = () => openDirectMessageModal(
+      btn.getAttribute("data-uid"),
+      btn.getAttribute("data-alias"),
+      btn.getAttribute("data-email"),
+      btn.getAttribute("data-sms") === "1"
+    );
+  });
 
   document.querySelectorAll(".toggle-role-btn").forEach(btn => {
     btn.onclick = async () => {
@@ -515,6 +580,142 @@ async function loadAdminRoster() {
       }
     };
   });
+}
+
+function openBonusPointsModal(userId, alias) {
+  let modal = document.getElementById("adminBonusModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "adminBonusModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4";
+    document.body.appendChild(modal);
+  }
+  modal.classList.remove("hidden");
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h3 class="text-base font-extrabold">Award Bonus Points to ${escapeHtml(alias)}</h3>
+        <button type="button" id="closeBonusModalBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
+      </div>
+      <form id="adminBonusForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold mb-1">Bonus Points Amount</label>
+          <input id="bonusPointsInput" type="number" required value="50" min="-1000" max="1000" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Reason (Internal Audit Note)</label>
+          <input id="bonusReasonInput" type="text" required placeholder="e.g., Peer pitch spotlight / Milestone completion" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelBonusBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
+          <button type="submit" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">Award Points</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.getElementById("closeBonusModalBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("cancelBonusBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("adminBonusForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const pts = Number(document.getElementById("bonusPointsInput").value);
+    const reason = document.getElementById("bonusReasonInput").value.trim();
+    const { error } = await supabase.rpc("admin_award_bonus_points", {
+      p_target_user_id: userId,
+      p_points: pts,
+      p_reason: reason,
+      p_track_label: dashboardState?.active_track || "Masterclass 5"
+    });
+    if (error) showToast(error.message, true);
+    else {
+      modal.classList.add("hidden");
+      showToast(`Awarded ${pts > 0 ? "+" : ""}${pts} pts to ${alias}!`);
+      await loadAuthenticatedDashboard();
+      if (adminShowAll) await loadAdminRoster();
+    }
+  };
+}
+
+function openDirectMessageModal(userId, alias, email, hasSms) {
+  let modal = document.getElementById("adminDmModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "adminDmModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4";
+    document.body.appendChild(modal);
+  }
+  modal.classList.remove("hidden");
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-extrabold">Message ${escapeHtml(alias)}</h3>
+          <p class="text-[11px] text-slate-500">${escapeHtml(email)}</p>
+        </div>
+        <button type="button" id="closeDmModalBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
+      </div>
+      <form id="adminDmForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold mb-1">Subject</label>
+          <input id="dmSubjectInput" type="text" required placeholder="Cohort check-in / Action-plan feedback" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Message</label>
+          <textarea id="dmBodyInput" rows="4" required placeholder="Write your message..." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"></textarea>
+        </div>
+        <div class="space-y-1.5 pt-1 text-xs">
+          <label class="flex items-center gap-2 font-semibold">
+            <input type="checkbox" checked disabled class="rounded" />
+            <span>Post to Member's In-App Notifications</span>
+          </label>
+          <label class="flex items-center gap-2 font-semibold">
+            <input id="dmSendEmailCheck" type="checkbox" checked class="rounded" />
+            <span>Also send via Email (${escapeHtml(email)})</span>
+          </label>
+          <label class="flex items-center gap-2 font-semibold ${hasSms ? "" : "text-slate-400"}">
+            <input id="dmSendSmsCheck" type="checkbox" ${hasSms ? "" : "disabled"} class="rounded" />
+            <span>Also send via SMS ${hasSms ? "(Opted In)" : "(Member not opted into SMS)"}</span>
+          </label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelDmBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
+          <button type="submit" id="sendDmSubmitBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Send Message</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.getElementById("closeDmModalBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("cancelDmBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("adminDmForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("sendDmSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = "Sending...";
+    const { data: sessionData } = await supabase.auth.getSession();
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/admin-send-message`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${sessionData.session?.access_token}`
+      },
+      body: JSON.stringify({
+        recipient_user_id: userId,
+        subject: document.getElementById("dmSubjectInput").value.trim(),
+        body: document.getElementById("dmBodyInput").value.trim(),
+        send_email: document.getElementById("dmSendEmailCheck").checked,
+        send_sms: document.getElementById("dmSendSmsCheck").checked
+      })
+    });
+    btn.disabled = false;
+    btn.textContent = "Send Message";
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) showToast(result.error || "Failed to send message.", true);
+    else {
+      modal.classList.add("hidden");
+      showToast(`Message sent to ${alias}!`);
+      await loadAuthenticatedDashboard();
+    }
+  };
 }
 function renderLiveWorkshopBanner(liveSession, sessions) {
   let banner = document.getElementById("liveWorkshopCallout");
@@ -895,6 +1096,7 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
+
 
 
 
