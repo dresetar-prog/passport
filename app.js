@@ -153,7 +153,7 @@ document.addEventListener("DOMContentLoaded", () => {
       showToast(error.message, true);
     } else {
       showToast("SMS preferences saved!");
-      document.querySelector('[data-tab="sessionsPanel"]')?.click();
+      switchMainView("sessions", dashboardState);
     }
   });
 
@@ -244,62 +244,77 @@ async function loadAuthenticatedDashboard() {
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
 }
 
-function setupAdminControls(data) {
-  const navControls = document.getElementById("navUserControls");
-  const logoutBtn = document.getElementById("logoutBtn");
-
-  // 1. Top-bar Notifications button (available to all signed-in members)
-  let notifBtn = document.getElementById("topNavNotificationsBtn");
-  if (!notifBtn) {
-    notifBtn = document.createElement("button");
-    notifBtn.id = "topNavNotificationsBtn";
-    notifBtn.type = "button";
-    notifBtn.className = "text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition";
-    notifBtn.textContent = "Notifications";
-    navControls.insertBefore(notifBtn, logoutBtn);
-  }
-  notifBtn.onclick = () => {
-    const settingsPanel = document.getElementById("settingsPanel");
-    const isCurrentlyOpen = !settingsPanel.classList.contains("hidden");
-    if (isCurrentlyOpen) {
-      document.querySelector('[data-tab="sessionsPanel"]')?.click();
-    } else {
-      document.querySelectorAll(".dash-panel").forEach(p => p.classList.add("hidden"));
-      settingsPanel.classList.remove("hidden");
-      document.querySelectorAll(".dash-tab-btn").forEach(b => {
-        b.className = "dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-brand-charcoal dark:hover:text-white transition";
-      });
-    }
+function switchMainView(viewName, data) {
+  const panels = {
+    sessions: "sessionsPanel",
+    leaderboard: "leaderboardPanel",
+    notifications: "settingsPanel"
   };
 
-  // 2. Top-bar Admin: Show All button (only rendered for Admins)
-  let adminBtn = document.getElementById("adminShowAllBtn");
-  let adminPanel = document.getElementById("adminManagerPanel");
+  Object.values(panels).forEach(id => {
+    document.getElementById(id)?.classList.add("hidden");
+  });
 
+  const targetId = panels[viewName] || "sessionsPanel";
+  document.getElementById(targetId)?.classList.remove("hidden");
+
+  document.querySelectorAll(".top-nav-link").forEach(btn => {
+    const active = btn.getAttribute("data-nav") === viewName;
+    btn.className = active
+      ? "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition"
+      : "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition";
+  });
+
+  if (viewName === "sessions" && data) {
+    renderSessions(adminShowAll && data.is_admin ? (data.all_sessions || []) : (data.sessions || []));
+  }
+}
+
+function setupAdminControls(data) {
+  const headerInner = document.querySelector("header > div");
+  const navControls = document.getElementById("navUserControls");
+
+  // Create centered segmented navigation bar (Sessions | Leaderboard | Notifications | Admin)
+  let centerNav = document.getElementById("primaryTopNav");
+  if (!centerNav && headerInner && navControls) {
+    centerNav = document.createElement("nav");
+    centerNav.id = "primaryTopNav";
+    centerNav.className = "flex flex-wrap items-center gap-1 bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700";
+    headerInner.insertBefore(centerNav, navControls);
+  }
+
+  if (centerNav) {
+    centerNav.innerHTML = `
+      <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Masterclass</button>
+      <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
+      <button type="button" data-nav="notifications" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Notifications</button>
+      ${data.is_admin ? `<button type="button" id="adminShowAllBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
+        adminShowAll
+          ? "bg-amber-600 text-white shadow-sm"
+          : "text-amber-700 dark:text-amber-400 hover:bg-amber-100/70"
+      }">${adminShowAll ? "Admin: All (114)" : "Admin View"}</button>` : ""}
+    `;
+
+    centerNav.querySelectorAll(".top-nav-link").forEach(btn => {
+      btn.onclick = () => switchMainView(btn.getAttribute("data-nav"), data);
+    });
+  }
+
+  let adminPanel = document.getElementById("adminManagerPanel");
   if (!data.is_admin) {
-    if (adminBtn) adminBtn.remove();
     if (adminPanel) adminPanel.remove();
     return;
   }
 
-  if (!adminBtn) {
-    adminBtn = document.createElement("button");
-    adminBtn.id = "adminShowAllBtn";
-    adminBtn.type = "button";
-    navControls.insertBefore(adminBtn, logoutBtn);
+  const adminBtn = document.getElementById("adminShowAllBtn");
+  if (adminBtn) {
+    adminBtn.onclick = async () => {
+      adminShowAll = !adminShowAll;
+      setupAdminControls(data);
+      switchMainView("sessions", data);
+      if (adminShowAll) await loadAdminRoster();
+    };
   }
-
-  adminBtn.className = adminShowAll
-    ? "text-xs font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 text-white shadow-sm transition"
-    : "text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition";
-  adminBtn.textContent = adminShowAll ? "Admin: Showing All (114)" : "Admin: Show All";
-
-  adminBtn.onclick = async () => {
-    adminShowAll = !adminShowAll;
-    setupAdminControls(data);
-    renderSessions(adminShowAll ? (data.all_sessions || []) : (data.sessions || []));
-    if (adminShowAll) await loadAdminRoster();
-  };
 
   if (!adminPanel) {
     adminPanel = document.createElement("section");
@@ -318,11 +333,11 @@ function setupAdminControls(data) {
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200 dark:border-slate-800 pb-3">
       <div>
         <h3 class="text-sm font-extrabold text-brand-charcoal dark:text-white">Admin Inspector &amp; Team Roles</h3>
-        <p class="text-xs text-slate-600 dark:text-slate-400">All 15 Masterclasses and all Check-In, Survey, and Homework buttons are unlocked below for QA.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Showing all 114 sessions across Masterclasses 1–15 below. Toggle <strong>Admin: All (114)</strong> in the top bar anytime to return to standard Member view.</p>
       </div>
       <form id="promoteAdminForm" class="flex items-center gap-2">
         <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
-        <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Make Admin</button>
+        <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
       </form>
     </div>
     <div id="adminRosterList" class="text-xs text-slate-500">Loading registered members...</div>
@@ -331,6 +346,7 @@ function setupAdminControls(data) {
   document.getElementById("promoteAdminForm").onsubmit = async (e) => {
     e.preventDefault();
     const email = document.getElementById("promoteEmailInput").value.trim();
+    if (!confirm(`Grant full Admin rights to ${email}?`)) return;
     const { error } = await supabase.rpc("admin_set_user_role", {
       p_target_email: email,
       p_new_role: "admin"
@@ -356,18 +372,24 @@ async function loadAdminRoster() {
 
   list.innerHTML = `
     <div class="divide-y divide-amber-200/70 dark:divide-slate-800">
-      ${data.map(u => `
-        <div class="py-2 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
-            <span class="text-slate-500 ml-1.5">(${escapeHtml(u.email)})</span>
-            <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
+      ${data.map(u => {
+        const isCurrentUser = u.public_alias === dashboardState?.alias;
+        return `
+          <div class="py-2 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
+              <span class="text-slate-500 ml-1.5">(${escapeHtml(u.email)})</span>
+              <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
+            </div>
+            ${isCurrentUser
+              ? `<span class="text-[11px] font-semibold text-slate-400">Your Account (Protected)</span>`
+              : `<button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:border-brand-charcoal">
+                  ${u.role === "admin" ? "Revoke Admin" : "Grant Admin"}
+                </button>`
+            }
           </div>
-          <button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:border-brand-charcoal">
-            ${u.role === "admin" ? "Set Member" : "Make Admin"}
-          </button>
-        </div>
-      `).join("")}
+        `;
+      }).join("")}
     </div>
   `;
 
@@ -375,6 +397,7 @@ async function loadAdminRoster() {
     btn.onclick = async () => {
       const email = btn.getAttribute("data-email");
       const nextRole = btn.getAttribute("data-next-role");
+      if (!confirm(`Change ${email} role to ${nextRole.toUpperCase()}?`)) return;
       const { error: roleErr } = await supabase.rpc("admin_set_user_role", {
         p_target_email: email,
         p_new_role: nextRole
@@ -753,5 +776,6 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
+
 
 
