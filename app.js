@@ -1348,7 +1348,7 @@ async function setupKnowledgeChatWidget() {
 
     const { data, error } = await client
       .from("public_leaderboard")
-      .select("public_alias, points, rank")
+      .select("*")
       .order("points", { ascending: false })
       .limit(15);
 
@@ -1365,7 +1365,7 @@ async function setupKnowledgeChatWidget() {
         <div class="flex items-center justify-between px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div class="flex items-center gap-3">
             <span class="text-xs font-extrabold text-slate-400">#${row.rank ?? idx + 1}</span>
-            <span class="text-sm font-extrabold text-slate-900 dark:text-white">${String(row.public_alias || "Member").replace(/[<>&"']/g, "")}</span>
+            <span class="text-sm font-extrabold text-slate-900 dark:text-white">${String(row.alias || row.public_alias || row.display_name || row.company_name || "Member").replace(/[<>&"']/g, "")}</span>
           </div>
           <span class="text-xs font-extrabold text-slate-700 dark:text-slate-300">${row.points ?? 0} pts</span>
         </div>`
@@ -1376,3 +1376,4 @@ async function setupKnowledgeChatWidget() {
     container.innerHTML = `<p class="text-xs text-rose-600 p-3">Unable to load standings: ${err.message}</p>`;
   }
 })();
+
