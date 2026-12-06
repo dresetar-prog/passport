@@ -1104,127 +1104,185 @@ async function setupKnowledgeChatWidget() {
 
 
 // ============================================================================
-// Dual-Mode Auth (6-Digit Email OTP Code + Email & 6-Digit Quick-PIN)
+// Standard Sign In & Create Account Controller (6-Digit PIN + Email Verification)
 // ============================================================================
-(function initDualModeAuth() {
-  const oldForm = document.getElementById("magicLinkForm");
-  const authModeOtpBtn = document.getElementById("authModeOtpBtn");
-  const authModePinBtn = document.getElementById("authModePinBtn");
-  const otpVerifyBox = document.getElementById("otpVerifyBox");
-  const pinModeFields = document.getElementById("pinModeFields");
-  const sendMagicLinkBtn = document.getElementById("sendMagicLinkBtn");
+(function initStandardAuthUI() {
+  const tabSignInBtn = document.getElementById("tabSignInBtn");
+  const tabSignUpBtn = document.getElementById("tabSignUpBtn");
+  const signInForm = document.getElementById("signInForm");
+  const signUpForm = document.getElementById("signUpForm");
 
-  if (!oldForm || !authModeOtpBtn || !authModePinBtn) return;
+  if (!tabSignInBtn || !tabSignUpBtn || !signInForm || !signUpForm) return;
 
-  // Replace form node to detach any legacy magic-link submit listener cleanly
-  const form = oldForm.cloneNode(true);
-  oldForm.parentNode.replaceChild(form, oldForm);
-
-  let authLoginMode = "otp"; // "otp" | "pin"
-  let otpCodeSent = false;
-
-  function updateAuthModeUI() {
-    if (authLoginMode === "otp") {
-      authModeOtpBtn.className = "flex-1 py-2 rounded-lg text-xs font-extrabold bg-brand-charcoal text-white shadow-sm transition";
-      authModePinBtn.className = "flex-1 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition";
-      pinModeFields?.classList.add("hidden");
-      if (otpCodeSent) {
-        otpVerifyBox?.classList.remove("hidden");
-        sendMagicLinkBtn.textContent = "Verify 6-Digit Code & Sign In";
-      } else {
-        otpVerifyBox?.classList.add("hidden");
-        sendMagicLinkBtn.textContent = "Send 6-Digit Sign-In Code";
-      }
-    } else {
-      authModePinBtn.className = "flex-1 py-2 rounded-lg text-xs font-extrabold bg-brand-charcoal text-white shadow-sm transition";
-      authModeOtpBtn.className = "flex-1 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition";
-      otpVerifyBox?.classList.add("hidden");
-      pinModeFields?.classList.remove("hidden");
-      sendMagicLinkBtn.textContent = "Sign In with 6-Digit PIN";
-    }
-  }
-
-  authModeOtpBtn.addEventListener("click", () => {
-    authLoginMode = "otp";
-    updateAuthModeUI();
+  // Tab switching: Sign In vs Create Account
+  tabSignInBtn.addEventListener("click", () => {
+    tabSignInBtn.className = "flex-1 py-2.5 rounded-lg text-xs font-extrabold bg-brand-charcoal text-white shadow-sm transition";
+    tabSignUpBtn.className = "flex-1 py-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition";
+    signInForm.classList.remove("hidden");
+    signUpForm.classList.add("hidden");
   });
 
-  authModePinBtn.addEventListener("click", () => {
-    authLoginMode = "pin";
-    updateAuthModeUI();
+  tabSignUpBtn.addEventListener("click", () => {
+    tabSignUpBtn.className = "flex-1 py-2.5 rounded-lg text-xs font-extrabold bg-brand-charcoal text-white shadow-sm transition";
+    tabSignInBtn.className = "flex-1 py-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition";
+    signUpForm.classList.remove("hidden");
+    signInForm.classList.add("hidden");
   });
 
-  form.addEventListener("submit", async (e) => {
+  // Sign In Form: PIN mode vs Forgot PIN Email Code recovery
+  let signInRecoveryMode = false;
+  let recoveryCodeSent = false;
+
+  const signInPinWrap = document.getElementById("signInPinWrap");
+  const signInOtpRecoveryWrap = document.getElementById("signInOtpRecoveryWrap");
+  const signInOtpCodeEntry = document.getElementById("signInOtpCodeEntry");
+  const signInSubmitBtn = document.getElementById("signInSubmitBtn");
+
+  document.getElementById("toggleForgotPinBtn")?.addEventListener("click", () => {
+    signInRecoveryMode = true;
+    recoveryCodeSent = false;
+    signInPinWrap.classList.add("hidden");
+    signInOtpRecoveryWrap.classList.remove("hidden");
+    signInOtpCodeEntry.classList.add("hidden");
+    signInSubmitBtn.textContent = "Send 6-Digit Sign-In Code";
+  });
+
+  document.getElementById("backToPinSignInBtn")?.addEventListener("click", () => {
+    signInRecoveryMode = false;
+    recoveryCodeSent = false;
+    signInOtpRecoveryWrap.classList.add("hidden");
+    signInPinWrap.classList.remove("hidden");
+    signInSubmitBtn.textContent = "Sign In";
+  });
+
+  signInForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const email = document.getElementById("loginEmail").value.trim().toLowerCase();
-    const alias = document.getElementById("loginAlias")?.value.trim();
-    const ageOk = document.getElementById("ageVerifiedCheck")?.checked;
-
-    if (!ageOk) {
-      showToast("Please confirm age and cohort eligibility.", true);
-      return;
-    }
-
-    sendMagicLinkBtn.disabled = true;
+    const email = document.getElementById("signInEmail").value.trim().toLowerCase();
+    signInSubmitBtn.disabled = true;
 
     try {
-      if (authLoginMode === "otp") {
-        if (!otpCodeSent) {
-          sendMagicLinkBtn.textContent = "Sending Code...";
-          const { error } = await supabase.auth.signInWithOtp({
-            email,
-            options: {
-              shouldCreateUser: true,
-              data: {
-                public_alias: alias || undefined,
-                is_adult_verified: true
-              }
-            }
-          });
-          if (error) throw error;
-          otpCodeSent = true;
-          updateAuthModeUI();
-          document.getElementById("loginOtpCode")?.focus();
-          showToast(`6-digit sign-in code sent to ${email}!`);
-        } else {
-          const token = document.getElementById("loginOtpCode").value.trim();
-          if (!/^\d{6}$/.test(token)) {
-            throw new Error("Please enter the 6-digit numeric code from your email.");
-          }
-          sendMagicLinkBtn.textContent = "Verifying Code...";
-          const { error } = await supabase.auth.verifyOtp({
-            email,
-            token,
-            type: "email"
-          });
-          if (error) throw error;
-          otpCodeSent = false;
-          showToast("Signed in!");
-        }
-      } else {
-        const pin = document.getElementById("loginPinInput").value.trim();
+      if (!signInRecoveryMode) {
+        const pin = document.getElementById("signInPin").value.trim();
         if (!/^\d{6}$/.test(pin)) {
-          throw new Error("PIN must be exactly 6 digits (0-9).");
+          throw new Error("Please enter your 6-digit numeric PIN.");
         }
-        sendMagicLinkBtn.textContent = "Signing In...";
+        signInSubmitBtn.textContent = "Signing In...";
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password: pin
         });
         if (error) {
-          throw new Error("Invalid email or PIN. Sign in with the 6-Digit Email Code first to set a PIN.");
+          throw new Error("Incorrect email or PIN. Need an account? Click 'Create Account' above, or click 'Forgot PIN?'.");
         }
-        showToast("Signed in with PIN!");
+        showToast("Welcome back!");
+      } else if (!recoveryCodeSent) {
+        signInSubmitBtn.textContent = "Sending Code...";
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: { shouldCreateUser: false }
+        });
+        if (error) throw error;
+        recoveryCodeSent = true;
+        signInOtpCodeEntry.classList.remove("hidden");
+        signInSubmitBtn.textContent = "Verify Code & Sign In";
+        document.getElementById("signInOtpInput")?.focus();
+        showToast(`6-digit code sent to ${email}!`);
+      } else {
+        const token = document.getElementById("signInOtpInput").value.trim();
+        if (!/^\d{6}$/.test(token)) {
+          throw new Error("Please enter the 6-digit code from your email.");
+        }
+        signInSubmitBtn.textContent = "Verifying...";
+        const { error } = await supabase.auth.verifyOtp({
+          email,
+          token,
+          type: "email"
+        });
+        if (error) throw error;
+        showToast("Signed in! You can set a new PIN anytime in Notifications.");
       }
     } catch (err) {
       showToast(err.message || "Sign-in failed.", true);
-      updateAuthModeUI();
+      if (!signInRecoveryMode) signInSubmitBtn.textContent = "Sign In";
     } finally {
-      sendMagicLinkBtn.disabled = false;
+      signInSubmitBtn.disabled = false;
     }
   });
 
-  // Self-service 6-Digit Quick-PIN setup/update card inside Notifications (#settingsPanel)
+  // Create Account Form: Step 1 (Email + Alias + PIN + Age) -> Step 2 (6-Digit Email Verification)
+  let signUpCodeSent = false;
+  const signUpSubmitBtn = document.getElementById("signUpSubmitBtn");
+
+  signUpForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = document.getElementById("signUpEmail").value.trim().toLowerCase();
+    const alias = document.getElementById("signUpAlias").value.trim();
+    const chosenPin = document.getElementById("signUpPin").value.trim();
+    const ageOk = document.getElementById("signUpAgeCheck").checked;
+
+    if (!ageOk) {
+      showToast("Please confirm age and cohort eligibility.", true);
+      return;
+    }
+    if (!/^\d{6}$/.test(chosenPin)) {
+      showToast("Please choose a 6-digit numeric PIN (numbers 0-9 only).", true);
+      return;
+    }
+
+    signUpSubmitBtn.disabled = true;
+
+    try {
+      if (!signUpCodeSent) {
+        signUpSubmitBtn.textContent = "Sending Verification Code...";
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: {
+            shouldCreateUser: true,
+            data: {
+              public_alias: alias || undefined,
+              is_adult_verified: true
+            }
+          }
+        });
+        if (error) throw error;
+        signUpCodeSent = true;
+        document.getElementById("signUpVerifyCodeBox").classList.remove("hidden");
+        signUpSubmitBtn.textContent = "Verify Code & Finish Creating Account";
+        document.getElementById("signUpOtpCode")?.focus();
+        showToast(`6-digit verification code sent to ${email}!`);
+      } else {
+        const token = document.getElementById("signUpOtpCode").value.trim();
+        if (!/^\d{6}$/.test(token)) {
+          throw new Error("Please enter the 6-digit code sent to your email.");
+        }
+        signUpSubmitBtn.textContent = "Activating Account & PIN...";
+        const { error: verifyErr } = await supabase.auth.verifyOtp({
+          email,
+          token,
+          type: "email"
+        });
+        if (verifyErr) throw verifyErr;
+
+        // Immediately save their chosen 6-digit PIN onto their verified account
+        const { error: pinErr } = await supabase.auth.updateUser({
+          password: chosenPin
+        });
+        if (pinErr) throw pinErr;
+
+        signUpCodeSent = false;
+        showToast("Account created and 6-digit PIN saved! Welcome to Passport Community.");
+      }
+    } catch (err) {
+      showToast(err.message || "Could not complete account creation.", true);
+      signUpSubmitBtn.textContent = signUpCodeSent
+        ? "Verify Code & Finish Creating Account"
+        : "Send Verification Code & Create Account";
+    } finally {
+      signUpSubmitBtn.disabled = false;
+    }
+  });
+
+  // Self-service 6-Digit PIN update card inside Notifications (#settingsPanel)
   function ensureMemberPinCard() {
     const settingsPanel = document.getElementById("settingsPanel");
     if (!settingsPanel || document.getElementById("memberPinSettingsCard")) return;
@@ -1233,12 +1291,12 @@ async function setupKnowledgeChatWidget() {
     pinCard.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3";
     pinCard.innerHTML = `
       <div>
-        <h3 class="text-sm font-extrabold">6-Digit Quick-PIN Login</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Set or update your 6-digit numeric PIN so you can sign in anytime without waiting for an email code.</p>
+        <h3 class="text-sm font-extrabold">6-Digit PIN Settings</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Change or reset your 6-digit numeric PIN for fast sign-in.</p>
       </div>
       <form id="updatePinForm" class="flex flex-wrap items-center gap-2">
         <input id="newMemberPinInput" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="New 6-digit PIN" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest" />
-        <button type="submit" class="text-xs font-extrabold px-4 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Save 6-Digit PIN</button>
+        <button type="submit" class="text-xs font-extrabold px-4 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Update PIN</button>
       </form>
     `;
     settingsPanel.appendChild(pinCard);
@@ -1253,7 +1311,7 @@ async function setupKnowledgeChatWidget() {
       if (error) showToast(error.message, true);
       else {
         document.getElementById("newMemberPinInput").value = "";
-        showToast("Your 6-digit Quick-PIN has been updated!");
+        showToast("Your 6-digit PIN has been updated!");
       }
     };
   }

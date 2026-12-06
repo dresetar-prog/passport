@@ -79,42 +79,78 @@
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Enter your email for a one-click login link. Only your alias appears on standings.</p>
         </div>
 
-        <div class="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 mb-4">
-  <button type="button" id="authModeOtpBtn" class="flex-1 py-2 rounded-lg text-xs font-extrabold bg-brand-charcoal text-white shadow-sm transition">6-Digit Email Code</button>
-  <button type="button" id="authModePinBtn" class="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition">Email + 6-Digit PIN</button>
+        <div class="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 mb-5">
+  <button type="button" id="tabSignInBtn" class="flex-1 py-2.5 rounded-lg text-xs font-extrabold bg-brand-charcoal text-white shadow-sm transition">Sign In</button>
+  <button type="button" id="tabSignUpBtn" class="flex-1 py-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition">Create Account</button>
 </div>
 
-<form id="magicLinkForm" class="space-y-4">
+<!-- TAB 1: RETURNING USER SIGN IN -->
+<form id="signInForm" class="space-y-4">
   <div>
-    <label for="loginEmail" class="block text-xs font-bold mb-1">Work or Personal Email *</label>
-    <input id="loginEmail" type="email" required placeholder="founder@company.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+    <label for="signInEmail" class="block text-xs font-bold mb-1">Work or Personal Email *</label>
+    <input id="signInEmail" type="email" required placeholder="founder@company.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
   </div>
 
-  <div id="aliasFieldWrap">
-    <label for="loginAlias" class="block text-xs font-bold mb-1">Public Leaderboard Alias (New Members)</label>
-    <input id="loginAlias" type="text" maxlength="24" placeholder="e.g., LoneStarBuilder (auto-generated if blank)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+  <div id="signInPinWrap">
+    <div class="flex items-center justify-between mb-1">
+      <label for="signInPin" class="block text-xs font-bold">6-Digit PIN *</label>
+      <button type="button" id="toggleForgotPinBtn" class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline">Forgot PIN? Use Email Code</button>
+    </div>
+    <input id="signInPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
   </div>
 
-  <div id="otpVerifyBox" class="hidden space-y-2 p-3.5 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
-    <label for="loginOtpCode" class="block text-xs font-extrabold text-amber-900 dark:text-amber-300">Enter 6-Digit Code Sent to Your Email *</label>
-    <input id="loginOtpCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono tracking-[0.35em] text-center" />
-    <p class="text-[11px] text-slate-500">Check your inbox for the 6-digit code, or click below to resend.</p>
-  </div>
-
-  <div id="pinModeFields" class="hidden space-y-3">
-    <div>
-      <label for="loginPinInput" class="block text-xs font-bold mb-1">6-Digit Numeric PIN *</label>
-      <input id="loginPinInput" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
+  <!-- Optional Email Code Recovery inside Sign In -->
+  <div id="signInOtpRecoveryWrap" class="hidden space-y-3 p-3.5 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
+    <div class="flex items-center justify-between">
+      <span class="text-xs font-extrabold text-amber-900 dark:text-amber-300">One-Time Email Code Sign In</span>
+      <button type="button" id="backToPinSignInBtn" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:underline">Use PIN instead</button>
+    </div>
+    <div id="signInOtpCodeEntry" class="hidden space-y-1.5">
+      <label for="signInOtpInput" class="block text-xs font-bold">Enter 6-Digit Code Sent to Your Email *</label>
+      <input id="signInOtpInput" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono tracking-[0.35em] text-center" />
     </div>
   </div>
 
-  <label id="ageCheckWrap" class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-    <input id="ageVerifiedCheck" type="checkbox" required checked class="mt-0.5 rounded" />
-    <span><strong>Age &amp; Eligibility:</strong> I am at least 18 years old and enrolled in a Founders First CDC cohort.</span>
-  </label>
+  <button id="signInSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-charcoal hover:bg-slate-800 text-white font-extrabold text-sm transition">
+    Sign In
+  </button>
+</form>
 
-  <button id="sendMagicLinkBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-charcoal hover:bg-slate-800 text-white font-extrabold text-sm transition">
-    Send 6-Digit Sign-In Code
+<!-- TAB 2: NEW MEMBER CREATE ACCOUNT -->
+<form id="signUpForm" class="hidden space-y-4">
+  <div>
+    <label for="signUpEmail" class="block text-xs font-bold mb-1">Work or Personal Email *</label>
+    <input id="signUpEmail" type="email" required placeholder="founder@company.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+  </div>
+
+  <div id="signUpStep1Details" class="space-y-4">
+    <div>
+      <label for="signUpAlias" class="block text-xs font-bold mb-1">Public Leaderboard Alias *</label>
+      <input id="signUpAlias" type="text" maxlength="24" placeholder="e.g., LoneStarBuilder" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+      <p class="text-[11px] text-slate-500 mt-1">Only your alias appears publicly on standings—never your real name or email.</p>
+    </div>
+
+    <div>
+      <label for="signUpPin" class="block text-xs font-bold mb-1">Create a 6-Digit PIN *</label>
+      <input id="signUpPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Choose 6 numbers (e.g., 482910)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
+      <p class="text-[11px] text-slate-500 mt-1">You'll use this 6-digit PIN for fast sign-in anytime.</p>
+    </div>
+
+    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+      <input id="signUpAgeCheck" type="checkbox" required class="mt-0.5 rounded" />
+      <span><strong>Age &amp; Eligibility:</strong> I am at least 18 years old and enrolled in a Founders First CDC cohort.</span>
+    </label>
+  </div>
+
+  <!-- Step 2: Verify Email Code to Finish Account Creation -->
+  <div id="signUpVerifyCodeBox" class="hidden space-y-2 p-3.5 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
+    <label for="signUpOtpCode" class="block text-xs font-extrabold text-amber-900 dark:text-amber-300">Step 2: Enter 6-Digit Verification Code Sent to Your Email *</label>
+    <input id="signUpOtpCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono tracking-[0.35em] text-center" />
+    <p class="text-[11px] text-slate-500">Once verified, your account and 6-digit PIN will be active immediately.</p>
+  </div>
+
+  <button id="signUpSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-charcoal hover:bg-slate-800 text-white font-extrabold text-sm transition">
+    Send Verification Code &amp; Create Account
   </button>
 </form>
       </div>
@@ -318,6 +354,7 @@
   <script type="module" src="./app.js"></script>
 </body>
 </html>
+
 
 
 
