@@ -399,7 +399,7 @@ function setupAdminControls(data) {
   if (!centerNav && headerInner && navControls) {
     centerNav = document.createElement("nav");
     centerNav.id = "primaryTopNav";
-    centerNav.className = "flex flex-wrap items-center gap-1 bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700";
+    centerNav.className = "flex flex-wrap items-center justify-center sm:justify-start gap-1 w-full sm:w-auto order-3 sm:order-none bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700";
     headerInner.insertBefore(centerNav, navControls);
   }
 
@@ -459,12 +459,12 @@ function setupAdminControls(data) {
         <h3 class="text-sm font-extrabold text-brand-charcoal dark:text-white">Admin Inspector, Session Editor &amp; Team Roles</h3>
         <p class="text-xs text-slate-600 dark:text-slate-400">Browse or edit any past or future Masterclass session below, or manage Admin access.</p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <select id="adminCohortSelect" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <select id="adminCohortSelect" class="max-w-full text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
           ${tracks.map(t => `<option value="${escapeHtml(t)}" ${t === adminTrackFilter ? "selected" : ""}>${t === "ALL" ? `All Cohorts (${(data.all_sessions || []).length})` : escapeHtml(t)}</option>`).join("")}
         </select>
-        <form id="promoteAdminForm" class="flex items-center gap-2">
-          <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        <form id="promoteAdminForm" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="min-w-0 flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button><button type="button" id="reloadAdminRosterBtn" onclick="loadAdminRoster()" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
         </form>
       </div>
@@ -506,19 +506,19 @@ function openEditSessionModal(s) {
   if (!modal) {
     modal = document.createElement("div");
     modal.id = "adminEditSessionModal";
-    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4";
     document.body.appendChild(modal);
   }
 
   modal.classList.remove("hidden");
   modal.innerHTML = `
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div>
+        <div class="min-w-0">
           <span class="text-[11px] font-extrabold text-amber-700">${escapeHtml(s.track_label)} • ID: ${escapeHtml(s.id)}</span>
           <h3 class="text-base font-extrabold">Edit Workshop Session</h3>
         </div>
-        <button type="button" id="closeEditSessionBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
+        <button type="button" id="closeEditSessionBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
       </div>
       <form id="adminEditSessionForm" class="space-y-3">
         <div>
@@ -594,10 +594,10 @@ async function loadAdminRoster() {
         const isCurrentUser = u.public_alias === dashboardState?.alias;
         return `
           <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div class="space-y-0.5">
+            <div class="min-w-0 flex-1 space-y-0.5">
               <div>
                 <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
-                <span class="text-slate-500 ml-1.5">(${escapeHtml(u.email)})</span>
+                <span class="text-slate-500 ml-1.5 break-all">(${escapeHtml(u.email)})</span>
                 <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
                 <span class="ml-1.5 text-[11px] font-extrabold text-amber-700">${Number(u.score)} pts</span>
               </div>
@@ -660,15 +660,15 @@ function openBonusPointsModal(userId, alias) {
   if (!modal) {
     modal = document.createElement("div");
     modal.id = "adminBonusModal";
-    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4";
     document.body.appendChild(modal);
   }
   modal.classList.remove("hidden");
   modal.innerHTML = `
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-        <h3 class="text-base font-extrabold">Award Bonus Points to ${escapeHtml(alias)}</h3>
-        <button type="button" id="closeBonusModalBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
+        <h3 class="min-w-0 text-base font-extrabold">Award Bonus Points to ${escapeHtml(alias)}</h3>
+        <button type="button" id="closeBonusModalBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
       </div>
       <form id="adminBonusForm" class="space-y-3">
         <div>
@@ -713,18 +713,18 @@ function openDirectMessageModal(userId, alias, email, hasSms) {
   if (!modal) {
     modal = document.createElement("div");
     modal.id = "adminDmModal";
-    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4";
     document.body.appendChild(modal);
   }
   modal.classList.remove("hidden");
   modal.innerHTML = `
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div>
+        <div class="min-w-0">
           <h3 class="text-base font-extrabold">Message ${escapeHtml(alias)}</h3>
           <p class="text-[11px] text-slate-500">${escapeHtml(email)}</p>
         </div>
-        <button type="button" id="closeDmModalBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
+        <button type="button" id="closeDmModalBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
       </div>
       <form id="adminDmForm" class="space-y-3">
         <div>
@@ -2046,18 +2046,18 @@ function renderBadgesShowcase(data) {
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "adminSwReviewModal";
-      modal.className = "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4";
+      modal.className = "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4";
       document.body.appendChild(modal);
     }
     modal.classList.remove("hidden");
     modal.innerHTML = `
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
         <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <div>
+          <div class="min-w-0">
             <h3 class="text-base font-extrabold">Cohort SuccessWork Submissions</h3>
             <p class="text-xs text-slate-500">Review member action-plan notes and download attached PDFs or images.</p>
           </div>
-          <button type="button" id="closeAdminHwModalBtn" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
+          <button type="button" id="closeAdminSwModalBtn" class="shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
         </div>
         <div id="adminSwListBody" class="p-6 overflow-y-auto space-y-3 text-xs">Loading submissions...</div>
       </div>
