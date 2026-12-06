@@ -140,7 +140,9 @@ SELECT (SELECT count(*) FROM public.homework_submissions) AS homework_rows,
        (SELECT count(*) FROM public.attendance_logs) AS attendance_rows;
 -- 0.3 Bonus totals per account (expect FFCDC_Admin 99, TestUser1 13,
 --     TestUser2 0, TestCompany123 0; leaderboard scores are these + 50
---     base = 149 / 63 / 50 / 50). Bonus rows are NOT deleted by this file.
+--     base = 149 / 63 / 50 / 50). Bonus rows ARE deleted in Step 14b
+--     (owner decision Dec 6, 2026) — this pre-flight SELECT shows the
+--     before-state.
 SELECT p.public_alias, COALESCE(sum(b.points_awarded), 0) AS bonus_total
 FROM public.profiles p
 LEFT JOIN public.bonus_points_logs b ON b.user_id = p.id
@@ -803,10 +805,15 @@ CREATE POLICY "Users upload own SuccessWork files"
 --     4. Only after verifying all 4 files open from the new bucket,
 --        delete the old copies via the Dashboard / Storage API (which
 --        removes both the row and the bytes — a raw SQL DELETE would
---        orphan the bytes), then drop the old bucket and its policies:
+--        orphan the bytes), then drop the old bucket and its policies.
+--        The two DROP POLICY statements run in the SQL Editor. The
+--        bucket itself can NOT be deleted by SQL (DELETE FROM
+--        storage.buckets fails with 42501 — storage.protect_delete());
+--        delete it via Dashboard > Storage > Edit bucket > Delete bucket
+--        (Storage API), after the policies are dropped:
 --          DROP POLICY IF EXISTS "Allow cohort-homework read" ON storage.objects;
 --          DROP POLICY IF EXISTS "Users upload own homework files" ON storage.objects;
---          DELETE FROM storage.buckets WHERE id = 'cohort-homework';
+--          (Then delete the bucket in the Dashboard — NOT by SQL.)
 --        (Run those by hand after the move is verified — NOT in this file.)
 
 -- --------------------------------------------------------------------------
