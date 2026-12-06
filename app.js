@@ -513,8 +513,8 @@ async function loadAdminRoster() {
   try {
     const { data: members, error } = await supabase
       .from("profiles")
-      .select("id, email, public_alias, role, total_points, sms_opt_in, phone_number, created_at")
-      .order("total_points", { ascending: false });
+      .select("*")
+      .order("created_at", { ascending: true });
 
     if (error) throw error;
 
@@ -540,7 +540,7 @@ async function loadAdminRoster() {
               ${isAdmin ? `<span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Admin</span>` : ""}
               ${smsBadge}
             </div>
-            <div class="text-xs text-slate-500 truncate">${safeEmail}${safeCompany ? " • " + safeCompany : ""} • <strong>${m.total_points ?? 0} pts</strong></div>
+            <div class="text-xs text-slate-500 truncate">${safeEmail}${safeCompany ? " • " + safeCompany : ""}</div>
           </div>
           <div class="flex items-center gap-2">
             <button type="button" data-dm-id="${m.id}" data-dm-alias="${safeAlias}" data-dm-email="${safeEmail}" data-dm-sms="${m.sms_opt_in ? "1" : "0"}" class="admin-dm-btn text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Message</button>
@@ -1416,4 +1416,5 @@ async function setupKnowledgeChatWidget() {
   observer.observe(document.body, { childList: true, subtree: true });
   setTimeout(triggerIfNeeded, 300);
 })();
+
 
