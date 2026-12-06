@@ -292,7 +292,7 @@ function renderMemberMessages(messages) {
       if (!msgId) return;
       btn.disabled = true;
       btn.textContent = "Deleting...";
-      const { error } = await supabase.from("direct_messages").delete().eq("id", msgId);
+      const { data: { user: curUser } } = await supabase.auth.getUser(); const { error } = await supabase.rpc("delete_my_direct_message", { p_message_id: msgId, p_user_id: curUser?.id || window.currentUserProfile?.id || null });
       if (error) {
         showToast(error.message || "Could not delete message.", true);
         btn.disabled = false;
@@ -1448,6 +1448,7 @@ async function setupKnowledgeChatWidget() {
   observer.observe(document.body, { childList: true, subtree: true });
   setTimeout(triggerIfNeeded, 300);
 })();
+
 
 
 
