@@ -220,19 +220,6 @@ async function loadAuthenticatedDashboard() {
   const isClosed = Boolean(data.is_track_locked && !data.is_admin);
   zoomBtn.classList.remove("hidden");
 
-  // Add or update Subscribe to Cohort Calendar (.ics) button beside Zoom button
-  let calBtn = document.getElementById("heroCalSubscribeBtn");
-  if (!calBtn) {
-    calBtn = document.createElement("a");
-    calBtn.id = "heroCalSubscribeBtn";
-    calBtn.target = "_blank";
-    calBtn.rel = "noopener noreferrer";
-    calBtn.className = "inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal text-xs font-bold px-4 py-3.5 rounded-xl transition";
-    calBtn.textContent = "Sync Calendar (.ics)";
-    zoomBtn.parentElement.appendChild(calBtn);
-  }
-  calBtn.href = `${SUPABASE_URL}/functions/v1/cohort-calendar-ics?track=${encodeURIComponent(data.active_track)}`;
-
   if (isClosed || !data.next_session?.zoom_join_url) {
     zoomBtn.removeAttribute("href");
     zoomBtn.setAttribute("aria-disabled", "true");
@@ -285,16 +272,16 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
     <div class="space-y-1">
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold bg-emerald-600 text-white px-2.5 py-0.5 rounded-full">
-          <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>LIVE WORKSHOP WINDOW
+          <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>LIVE WORKSHOP
         </span>
         <span class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(liveSession.title)}</span>
       </div>
       <p class="text-xs text-slate-700 dark:text-slate-300">
-        ${liveSession.checkout_open && !liveSession.survey_done
-          ? "<strong>Action Required:</strong> Check-out is open. Complete the Check-Out Survey to log attendance points and unlock homework (" + escapeHtml(dueText) + ")."
+        ${liveSession.survey_open && !liveSession.survey_done
+          ? "<strong>Session Survey Open:</strong> Submit your Session Survey to earn attendance points and unlock today's homework (" + escapeHtml(dueText) + ")."
           : liveSession.checked_in
-            ? "You are <strong>Checked In</strong> on standings. Check-out survey and homework unlock 15 minutes before the session ends."
-            : "Check-in is open now through 15 minutes after the session ends."}
+            ? "You are <strong>Checked In</strong> on standings. The Session Survey and homework unlock 15 minutes before the workshop ends."
+            : "Live check-in is open now through 15 minutes after the session ends."}
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -302,20 +289,20 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
         ? `<span class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>`
         : `<button type="button" id="bannerCheckInBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In to Workshop</button>`
       }
-      ${liveSession.checkout_open && !liveSession.survey_done
-        ? `<button type="button" id="bannerCheckOutBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm ring-2 ring-amber-400 animate-pulse">Complete Check-Out Survey</button>`
-        : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 text-slate-400 cursor-not-allowed">Check-Out Opens 15m Prior</button>`
+      ${liveSession.survey_open && !liveSession.survey_done
+        ? `<button type="button" id="bannerSurveyBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm">Take Session Survey</button>`
+        : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 text-slate-400 cursor-not-allowed">Session Survey</button>`
       }
     </div>
   `;
 
   document.getElementById("bannerCheckInBtn")?.addEventListener("click", () => handleLiveCheckIn(liveSession.id));
-  document.getElementById("bannerCheckOutBtn")?.addEventListener("click", () => openSurveyModal(fullSession));
+  document.getElementById("bannerSurveyBtn")?.addEventListener("click", () => openSurveyModal(fullSession));
 }
 
 function openSurveyModal(s) {
   document.getElementById("surveySessionId").value = s.id;
-  document.getElementById("surveyModalTitle").textContent = `Workshop Check-Out: ${s.title}`;
+  document.getElementById("surveyModalTitle").textContent = `Session Survey: ${s.title}`;
   document.getElementById("attendanceConfirmCheck").checked = false;
   document.getElementById("selectedNpsScore").value = "";
   document.querySelectorAll(".nps-score-btn").forEach(x => x.classList.remove("bg-amber-600", "text-white"));
@@ -339,27 +326,27 @@ function renderSessions(sessions) {
   container.innerHTML = sessions.map((s) => {
     const locked = Boolean(s.is_locked);
     const checkinOpen = Boolean(s.checkin_open) && !locked;
-    const checkoutOpen = Boolean(s.checkout_open) && !locked;
-    const hwVisible = Boolean(s.homework_visible) && !locked;
+    const surveyOpen = Boolean(s.survey_open) && !locked;
+    const hwUnlocked = Boolean(s.survey_done) && !locked;
     const dueLabel = getLocalHomeworkDueLabel(s);
 
-    // Check-In Button: always rendered; grey & disabled until 15 min before start
+    // Check-In: grey & disabled unless within 15m before start to 15m after end
     const checkInControl = s.checked_in
       ? `<span class="inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In</span>`
       : checkinOpen
         ? `<button data-sid="${escapeHtml(s.id)}" class="live-checkin-btn text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In</button>`
         : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Check In</button>`;
 
-    // Check-Out Survey Button: always rendered; grey & disabled until 15 min before end
-    const checkOutControl = s.survey_done
-      ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Checked Out</span>`
-      : checkoutOpen
-        ? `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition">Check Out (Survey)</button>`
-        : `<button type="button" disabled class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Check Out (Survey)</button>`;
+    // Session Survey: grey & disabled before session; stays open for current & past sessions in active Masterclass
+    const surveyControl = s.survey_done
+      ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Survey Submitted</span>`
+      : surveyOpen
+        ? `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition">Session Survey</button>`
+        : `<button type="button" disabled class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Session Survey</button>`;
 
     return `
       <div class="rounded-2xl border p-5 flex flex-col justify-between bg-white dark:bg-slate-900 ${
-        checkoutOpen && !s.survey_done ? "border-amber-400 ring-1 ring-amber-300" : "border-slate-200 dark:border-slate-800"
+        surveyOpen && !s.survey_done ? "border-amber-400 ring-1 ring-amber-300" : "border-slate-200 dark:border-slate-800"
       }">
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
@@ -369,7 +356,7 @@ function renderSessions(sessions) {
                 ? "bg-emerald-100 text-emerald-800"
                 : locked
                   ? "bg-slate-200 text-slate-600"
-                  : checkoutOpen && !s.survey_done
+                  : surveyOpen && !s.survey_done
                     ? "bg-amber-500 text-white"
                     : checkinOpen
                       ? "bg-emerald-100 text-emerald-800"
@@ -379,23 +366,23 @@ function renderSessions(sessions) {
                 ? "Completed"
                 : locked
                   ? "Concluded"
-                  : checkoutOpen && !s.survey_done
-                    ? "Check-Out Open"
+                  : surveyOpen && !s.survey_done
+                    ? "Survey Open"
                     : checkinOpen
-                      ? "Check-In Open"
+                      ? "Live Now"
                       : "Upcoming"
             }</span>
           </div>
 
           <h3 class="text-base font-extrabold">${escapeHtml(s.title)}</h3>
 
-          ${hwVisible
+          ${hwUnlocked
             ? `<div class="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1">
                  <div class="flex items-center justify-between gap-2">
                    <span class="text-[11px] font-extrabold text-amber-700 dark:text-amber-400">Action-Plan Homework</span>
                    <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${escapeHtml(dueLabel)}</span>
                  </div>
-                 <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(s.homework_prompt)}</p>
+                 <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(s.homework_prompt || "Submit your session action plan or upload supporting work.")}</p>
                </div>`
             : ""
           }
@@ -410,8 +397,8 @@ function renderSessions(sessions) {
 
         <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
           ${checkInControl}
-          ${checkOutControl}
-          ${hwVisible
+          ${surveyControl}
+          ${hwUnlocked
             ? (s.homework_done
                 ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Homework Submitted</span>`
                 : `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 rounded-xl border border-slate-300 hover:border-brand-charcoal">Submit Homework</button>`)
@@ -514,7 +501,7 @@ function setupTabsAndModals() {
       showToast(error.message, true);
     } else {
       document.getElementById("surveyModal").classList.add("hidden");
-      showToast(`Checked out! +${data.points_awarded} pts`);
+      showToast(`Session Survey submitted! +${data.points_awarded} pts • Homework unlocked`);
       await loadAuthenticatedDashboard();
     }
   });
