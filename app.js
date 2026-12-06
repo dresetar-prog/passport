@@ -153,11 +153,7 @@ document.addEventListener("DOMContentLoaded", () => {
       showToast(error.message, true);
     } else {
       showToast("SMS preferences saved!");
-      if (optedIn) {
-        const smsTabBtn = document.querySelector('[data-tab="settingsPanel"]');
-        if (smsTabBtn) smsTabBtn.classList.add("hidden");
-        document.querySelector('[data-tab="sessionsPanel"]')?.click();
-      }
+      document.querySelector('[data-tab="sessionsPanel"]')?.click();
     }
   });
 
@@ -212,10 +208,7 @@ async function loadAuthenticatedDashboard() {
   document.getElementById("prefSmsOptIn").checked = Boolean(data.sms_opt_in);
   document.getElementById("prefPhone").value = data.phone_number || "";
   document.getElementById("prefCarrier").value = data.carrier || "";
-  if (data.sms_opt_in) {
-    const smsTabBtn = document.querySelector('[data-tab="settingsPanel"]');
-    if (smsTabBtn) smsTabBtn.classList.add("hidden");
-  }
+
 
   const zoomBtn = document.getElementById("heroZoomBtn");
   const isClosed = Boolean(data.is_track_locked && !data.is_admin);
@@ -252,7 +245,34 @@ async function loadAuthenticatedDashboard() {
 }
 
 function setupAdminControls(data) {
-  const zoomBtn = document.getElementById("heroZoomBtn");
+  const navControls = document.getElementById("navUserControls");
+  const logoutBtn = document.getElementById("logoutBtn");
+
+  // 1. Top-bar Notifications button (available to all signed-in members)
+  let notifBtn = document.getElementById("topNavNotificationsBtn");
+  if (!notifBtn) {
+    notifBtn = document.createElement("button");
+    notifBtn.id = "topNavNotificationsBtn";
+    notifBtn.type = "button";
+    notifBtn.className = "text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition";
+    notifBtn.textContent = "Notifications";
+    navControls.insertBefore(notifBtn, logoutBtn);
+  }
+  notifBtn.onclick = () => {
+    const settingsPanel = document.getElementById("settingsPanel");
+    const isCurrentlyOpen = !settingsPanel.classList.contains("hidden");
+    if (isCurrentlyOpen) {
+      document.querySelector('[data-tab="sessionsPanel"]')?.click();
+    } else {
+      document.querySelectorAll(".dash-panel").forEach(p => p.classList.add("hidden"));
+      settingsPanel.classList.remove("hidden");
+      document.querySelectorAll(".dash-tab-btn").forEach(b => {
+        b.className = "dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-brand-charcoal dark:hover:text-white transition";
+      });
+    }
+  };
+
+  // 2. Top-bar Admin: Show All button (only rendered for Admins)
   let adminBtn = document.getElementById("adminShowAllBtn");
   let adminPanel = document.getElementById("adminManagerPanel");
 
@@ -266,12 +286,12 @@ function setupAdminControls(data) {
     adminBtn = document.createElement("button");
     adminBtn.id = "adminShowAllBtn";
     adminBtn.type = "button";
-    zoomBtn.parentElement.appendChild(adminBtn);
+    navControls.insertBefore(adminBtn, logoutBtn);
   }
 
   adminBtn.className = adminShowAll
-    ? "inline-flex items-center justify-center gap-2 bg-amber-600 text-white text-xs font-extrabold px-4 py-3.5 rounded-xl shadow-sm transition"
-    : "inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal text-xs font-bold px-4 py-3.5 rounded-xl transition";
+    ? "text-xs font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 text-white shadow-sm transition"
+    : "text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition";
   adminBtn.textContent = adminShowAll ? "Admin: Showing All (114)" : "Admin: Show All";
 
   adminBtn.onclick = async () => {
@@ -367,7 +387,6 @@ async function loadAdminRoster() {
     };
   });
 }
-
 function renderLiveWorkshopBanner(liveSession, sessions) {
   let banner = document.getElementById("liveWorkshopCallout");
   if (!banner) {
@@ -734,4 +753,5 @@ async function setupKnowledgeChatWidget() {
     feed.scrollTop = feed.scrollHeight;
   });
 }
+
 
