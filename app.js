@@ -1777,6 +1777,7 @@ function renderBadgesShowcase(data) {
     (a, b) => (a.session_number || 0) - (b.session_number || 0)
   );
   const checkedIn = sessionsSorted.some((s) => s.survey_done || s.checked_in);
+  const hasSuccessWork = sessionsSorted.some((s) => s.successwork_done);
   // Longest run of consecutive attended sessions (survey_done flags in
   // session-number order). The old per-member survey-count field is gone
   // (Dec 6, 2026: the +25 bonus and the count were removed); the 3-Week
@@ -1814,9 +1815,9 @@ function renderBadgesShowcase(data) {
       id: "successwork-pro",
       icon: "⚡",
       title: "SuccessWork Executor",
-      tag: "100 pts / wk",
-      desc: "Submit on-time SuccessWork to capture the top weekly point tier.",
-      unlocked: pts >= 100
+      tag: "100–150 pts / wk",
+      desc: "Submit SuccessWork to earn execution points (and capture +50 bonus pts when on time).",
+      unlocked: hasSuccessWork
     },
     {
       id: "momentum-3week",
