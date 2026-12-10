@@ -2108,3 +2108,25 @@ function ensureBrandingCard() {
     }
   });
 }
+
+// Auto-wire Profile tab accordions whenever settingsPanel becomes visible or receives new cards
+(function wireProfileAccordionsAuto() {
+  const attach = () => {
+    const panel = document.getElementById("settingsPanel");
+    if (!panel) return;
+    if (typeof organizeProfileTabAccordions === "function") {
+      organizeProfileTabAccordions();
+    }
+    const visObs = new MutationObserver(() => {
+      if (!panel.classList.contains("hidden") && typeof organizeProfileTabAccordions === "function") {
+        organizeProfileTabAccordions();
+      }
+    });
+    visObs.observe(panel, { attributes: true, attributeFilter: ["class"], childList: true });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", attach);
+  } else {
+    attach();
+  }
+})();
