@@ -627,7 +627,16 @@ function switchMainView(viewName, data) {
   const isAdminView = viewName === "admin" && Boolean(data?.is_admin);
   adminShowAll = isAdminView;
 
-  const targetId = panels[viewName] || "sessionsPanel";
+  let __persistedView = null;
+  try { __persistedView = sessionStorage.getItem("ff_active_view_name"); } catch (_) {}
+  const effectiveViewName = (!viewName || viewName === "sessions") && window.__ffExplicitSessionsClick !== true && __persistedView
+    ? __persistedView
+    : (viewName || "sessions");
+  if (effectiveViewName) {
+    try { sessionStorage.setItem("ff_active_view_name", effectiveViewName); } catch (_) {}
+  }
+  window.__ffExplicitSessionsClick = false;
+  const targetId = panels[effectiveViewName] || "sessionsPanel";
   document.getElementById(targetId)?.classList.remove("hidden");
 
   const chatWidget = document.getElementById("kbChatWidget");
@@ -2271,13 +2280,24 @@ function syncProgramMessagesCollapse() {
   const headerBtn = msgAcc.querySelector(".profile-accordion-header");
   const bodyEl = msgAcc.querySelector("[data-accordion-wrapped='1']");
   if (!headerBtn || !bodyEl) return;
-  const isExpanded = headerBtn.getAttribute("aria-expanded") === "true";
-  bodyEl.classList.toggle("hidden", !isExpanded);
-  Array.from(bodyEl.querySelectorAll("div")).forEach(d => {
-    if (d.classList.contains("rounded-2xl") || d.classList.contains("border")) {
-      d.classList.remove("border", "border-slate-200", "dark:border-slate-800", "bg-white", "dark:bg-slate-900", "p-5", "sm:p-6");
+
+  const enforce = () => {
+    const isExpanded = headerBtn.getAttribute("aria-expanded") === "true";
+    if (!isExpanded && !bodyEl.classList.contains("hidden")) {
+      bodyEl.classList.add("hidden");
     }
-  });
+    Array.from(bodyEl.querySelectorAll("div")).forEach(d => {
+      if (d.classList.contains("rounded-2xl") || d.classList.contains("border")) {
+        d.classList.remove("border", "border-slate-200", "dark:border-slate-800", "bg-white", "dark:bg-slate-900", "p-5", "sm:p-6");
+      }
+    });
+  };
+
+  enforce();
+  if (!bodyEl.dataset.collapseGuard) {
+    bodyEl.dataset.collapseGuard = "1";
+    new MutationObserver(enforce).observe(bodyEl, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
+  }
 }
 
 // Sync SMS On/Off pill with #prefSmsOptIn state (async load, checkbox toggle, and form submit)
