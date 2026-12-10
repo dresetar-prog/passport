@@ -241,7 +241,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("logoutBtn").addEventListener("click", async () => {
     try { sessionStorage.removeItem(PUBLIC_LB_CACHE_KEY); } catch (_e) {}
-    await supabase.auth.signOut();
+    await supabase.auth.signOut(); try { sessionStorage.removeItem("ff_active_view_name"); } catch (_) {}
     window.location.reload();
   });
 
@@ -627,15 +627,8 @@ function switchMainView(viewName, data) {
   const isAdminView = viewName === "admin" && Boolean(data?.is_admin);
   adminShowAll = isAdminView;
 
-  let __persistedView = null;
-  try { __persistedView = sessionStorage.getItem("ff_active_view_name"); } catch (_) {}
-  const effectiveViewName = (!viewName || viewName === "sessions") && window.__ffExplicitSessionsClick !== true && __persistedView
-    ? __persistedView
-    : (viewName || "sessions");
-  if (effectiveViewName) {
-    try { sessionStorage.setItem("ff_active_view_name", effectiveViewName); } catch (_) {}
-  }
-  window.__ffExplicitSessionsClick = false;
+  const effectiveViewName = viewName || "sessions";
+  try { sessionStorage.setItem("ff_active_view_name", effectiveViewName); } catch (_) {}
   const targetId = panels[effectiveViewName] || "sessionsPanel";
   document.getElementById(targetId)?.classList.remove("hidden");
 
@@ -2399,12 +2392,21 @@ function syncSmsStatusBadge() {
 })();
 
 async function loadAuthenticatedDashboard(...args) {
+  let savedView = null;
+  try { savedView = sessionStorage.getItem("ff_active_view_name"); } catch (_) {}
   const res = await __origLoadAuthenticatedDashboard(...args);
   try {
-    const savedTab = sessionStorage.getItem("ff_active_dash_tab");
-    if (savedTab && savedTab !== "sessionsPanel") {
-      const btn = document.querySelector(`.dash-tab-btn[data-tab="${savedTab}"]`);
-      if (btn) btn.click();
+    if (savedView && savedView !== "sessions") {
+      const navBtn = Array.from(document.querySelectorAll("header button, nav button")).find(b => {
+        const t = (b.textContent || "").trim().toLowerCase();
+        const v = (b.dataset.view || "").toLowerCase();
+        return v === savedView ||
+          (savedView === "leaderboard" && t === "leaderboard") ||
+          (savedView === "badges" && t === "badges") ||
+          (savedView === "profile" && t === "profile") ||
+          (savedView === "admin" && t === "admin");
+      });
+      if (navBtn) navBtn.click();
     }
   } catch (_) {}
   return res;
