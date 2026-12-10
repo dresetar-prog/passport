@@ -407,26 +407,73 @@ function switchMainView(viewName, data) {
     sessions: "sessionsPanel",
     leaderboard: "leaderboardPanel",
     badges: "badgesPanel",
-    notifications: "settingsPanel"
+    notifications: "settingsPanel",
+    admin: "adminManagerPanel"
   };
 
   Object.values(panels).forEach(id => {
     document.getElementById(id)?.classList.add("hidden");
   });
 
+  const isAdminView = viewName === "admin" && Boolean(data?.is_admin);
+  adminShowAll = isAdminView;
+
   const targetId = panels[viewName] || "sessionsPanel";
   document.getElementById(targetId)?.classList.remove("hidden");
 
+  const chatWidget = document.getElementById("kbChatWidget");
+  if (chatWidget) {
+    chatWidget.classList.toggle("hidden", isAdminView);
+    if (isAdminView) {
+      document.getElementById("kbChatPanel")?.classList.add("hidden");
+      document.getElementById("kbChatBackdrop")?.classList.add("hidden");
+    }
+  }
+
   document.querySelectorAll(".top-nav-link").forEach(btn => {
-    const active = btn.getAttribute("data-nav") === viewName;
-    btn.className = active
-      ? "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition"
-      : "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition";
+    const navKey = btn.getAttribute("data-nav");
+    const active = navKey === viewName;
+    if (navKey === "admin") {
+      btn.className = active
+        ? "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-amber-600 text-white shadow-sm transition"
+        : "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-amber-700 dark:text-amber-400 hover:bg-amber-100/70 transition";
+    } else {
+      btn.className = active
+        ? "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition"
+        : "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition";
+    }
   });
 
   if (viewName === "sessions" && data) {
-    renderSessions(adminShowAll && data.is_admin ? getFilteredAdminSessions(data) : (data.sessions || []));
+    renderSessions(data.sessions || []);
+  } else if (isAdminView && data) {
+    renderAdminSessionsList(data);
+    getAdminModule().then(m => m.loadAdminRoster(getAdminCtx()));
   }
+}
+
+function renderAdminSessionsList(data) {
+  const host = document.getElementById("adminSessionsContainer");
+  if (!host) return;
+  const list = getFilteredAdminSessions(data);
+  host.innerHTML = list.map(s => `
+    <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-[11px] font-bold text-amber-700 dark:text-amber-400">${escapeHtml(s.track_label)} • ${formatSessionStartPT(s.starts_at)}</div>
+        <div class="text-xs font-extrabold truncate">${escapeHtml(s.title)}</div>
+      </div>
+      <button type="button" data-sid="${escapeHtml(s.id)}" class="admin-tab-edit-sess shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Edit</button>
+    </div>
+  `).join("");
+  host.querySelectorAll(".admin-tab-edit-sess").forEach(btn => {
+    btn.onclick = async () => {
+      const s = list.find(x => x.id === btn.getAttribute("data-sid"));
+      if (s) {
+        const adminMod = await getAdminModule();
+        adminMod.openEditSessionModal(s, getAdminCtx());
+      }
+    };
+  });
 }
 
 function getAdminCtx() {
@@ -459,17 +506,12 @@ function setupAdminControls(data) {
   }
 
   if (centerNav) {
-    const totalCount = (data.all_sessions || []).length;
     centerNav.innerHTML = `
       <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
       <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Badges</button>
       <button type="button" data-nav="notifications" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Profile</button>
-      ${data.is_admin ? `<button type="button" id="adminShowAllBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition ${
-        adminShowAll
-          ? "bg-amber-600 text-white shadow-sm"
-          : "text-amber-700 dark:text-amber-400 hover:bg-amber-100/70"
-      }">${adminShowAll ? `Admin: All (${totalCount})` : "Admin View"}</button>` : ""}
+      ${data.is_admin ? `<button type="button" data-nav="admin" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-amber-700 dark:text-amber-400 hover:bg-amber-100/70 transition">Admin</button>` : ""}
     `;
 
     centerNav.querySelectorAll(".top-nav-link").forEach(btn => {
@@ -483,54 +525,22 @@ function setupAdminControls(data) {
     return;
   }
 
-  const chatWidget = document.getElementById("kbChatWidget");
-  if (chatWidget) {
-    const hideChat = Boolean(adminShowAll);
-    chatWidget.classList.toggle("hidden", hideChat);
-    if (hideChat) {
-      document.getElementById("kbChatPanel")?.classList.add("hidden");
-      document.getElementById("kbChatBackdrop")?.classList.add("hidden");
-    }
-  }
-
-  const adminBtn = document.getElementById("adminShowAllBtn");
-  if (adminBtn) {
-    adminBtn.onclick = async () => {
-      adminShowAll = !adminShowAll;
-      setupAdminControls(data);
-      switchMainView("sessions", data);
-      if (adminShowAll) {
-        const adminMod = await getAdminModule();
-        await adminMod.loadAdminRoster(getAdminCtx());
-      }
-    };
-  }
-
   if (!adminPanel) {
     adminPanel = document.createElement("section");
     adminPanel.id = "adminManagerPanel";
-    const dashView = document.getElementById("dashboardView");
-    dashView.insertBefore(adminPanel, dashView.children[1]);
-  }
-
-  if (!adminShowAll) {
-    adminPanel.className = "hidden";
-    return;
+    document.getElementById("dashboardView").appendChild(adminPanel);
   }
 
   const tracks = ["ALL", ...Array.from(new Set((data.all_sessions || []).map(s => s.track_label)))];
 
-  adminPanel.className = "rounded-2xl border-2 border-amber-400 bg-amber-50/70 dark:bg-slate-900 p-5 space-y-4";
+  adminPanel.className = `${adminShowAll ? "" : "hidden "}dash-panel rounded-2xl border border-amber-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-6`;
   adminPanel.innerHTML = `
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-amber-200 dark:border-slate-800 pb-3">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
       <div>
-        <h3 class="text-sm font-extrabold text-brand-charcoal dark:text-white">Admin Inspector, Session Editor &amp; Team Roles</h3>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Browse or edit any past or future Masterclass session below, or manage Admin access.</p>
+        <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Admin Console</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Edit sessions and manage admin roles.</p>
       </div>
       <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <select id="adminCohortSelect" class="max-w-full text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
-          ${tracks.map(t => `<option value="${escapeHtml(t)}" ${t === adminTrackFilter ? "selected" : ""}>${t === "ALL" ? `All Cohorts (${(data.all_sessions || []).length})` : escapeHtml(t)}</option>`).join("")}
-        </select>
         <form id="promoteAdminForm" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="min-w-[180px] flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
@@ -539,8 +549,23 @@ function setupAdminControls(data) {
         </form>
       </div>
     </div>
-    <div id="adminRosterList" class="text-xs text-slate-600 dark:text-slate-400">Loading registered members...</div>
+
+    <div class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Masterclass Sessions</h4>
+        <select id="adminCohortSelect" class="max-w-full text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+          ${tracks.map(t => `<option value="${escapeHtml(t)}" ${t === adminTrackFilter ? "selected" : ""}>${t === "ALL" ? `All Cohorts (${(data.all_sessions || []).length})` : escapeHtml(t)}</option>`).join("")}
+        </select>
+      </div>
+      <div id="adminSessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+    </div>
+
+    <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+      <div id="adminRosterList" class="text-xs text-slate-600 dark:text-slate-400">Loading registered members...</div>
+    </div>
   `;
+
+  renderAdminSessionsList(data);
 
   document.getElementById("reloadAdminRosterBtn").onclick = async () => {
     const adminMod = await getAdminModule();
@@ -554,7 +579,7 @@ function setupAdminControls(data) {
 
   document.getElementById("adminCohortSelect").onchange = (e) => {
     adminTrackFilter = e.target.value;
-    renderSessions(getFilteredAdminSessions(data));
+    renderAdminSessionsList(data);
   };
 
   document.getElementById("promoteAdminForm").onsubmit = async (e) => {
