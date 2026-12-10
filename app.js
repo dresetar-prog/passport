@@ -1826,7 +1826,7 @@ function setupKnowledgeChatWidget() {
         }
 
         const { error: pinErr } = await supabase.auth.updateUser({
-          password: chosenPin
+          password: formatPinForAuth(chosenPin)
         });
         if (pinErr) throw pinErr;
 
