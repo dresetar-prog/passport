@@ -937,3 +937,169 @@ export async function loadAdminOutcomesReport(ctx) {
 
   renderOutcomes();
 }
+
+function csvEscapeCell(val) {
+  if (val === null || val === undefined) return '""';
+  const str = typeof val === "object" ? JSON.stringify(val) : String(val);
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+export function openActivityExportModal(ctx) {
+  const { supabase, showToast, wireModalDismiss } = ctx;
+  let modal = document.getElementById("adminExportCsvModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "adminExportCsvModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4";
+    document.body.appendChild(modal);
+  }
+
+  const today = new Date();
+  const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const pad = n => String(n).padStart(2, "0");
+  const fmtDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+  modal.classList.remove("hidden");
+  wireModalDismiss(modal);
+
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="min-w-0">
+          <h3 class="text-base font-extrabold">Export Full Activity Ledger (CSV)</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Exports all sign-ups, logins, check-ins, full verbatim survey responses, SuccessWork uploads, point adjustments, and cohort updates.</p>
+        </div>
+        <button type="button" id="closeExportCsvBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
+      </div>
+
+      <form id="adminExportCsvForm" class="space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="exportStartDate" class="block text-xs font-bold mb-1">Start Date (Local) *</label>
+            <input id="exportStartDate" type="date" required value="${fmtDate(thirtyDaysAgo)}" class="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          </div>
+          <div>
+            <label for="exportEndDate" class="block text-xs font-bold mb-1">End Date (Local) *</label>
+            <input id="exportEndDate" type="date" required value="${fmtDate(today)}" class="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5 text-[11px]">
+          <button type="button" data-range-days="7" class="csv-preset-btn font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Last 7 Days</button>
+          <button type="button" data-range-days="30" class="csv-preset-btn font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Last 30 Days</button>
+          <button type="button" data-range-days="3650" class="csv-preset-btn font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">All Time</button>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelExportCsvBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700">Cancel</button>
+          <button type="submit" id="runExportCsvBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-95">Download CSV</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  document.getElementById("closeExportCsvBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("cancelExportCsvBtn").onclick = () => modal.classList.add("hidden");
+
+  modal.querySelectorAll(".csv-preset-btn").forEach(btn => {
+    btn.onclick = () => {
+      const days = Number(btn.getAttribute("data-range-days"));
+      const now = new Date();
+      const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+      document.getElementById("exportStartDate").value = fmtDate(start);
+      document.getElementById("exportEndDate").value = fmtDate(now);
+    };
+  });
+
+  document.getElementById("adminExportCsvForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("runExportCsvBtn");
+    btn.disabled = true;
+    btn.textContent = "Generating CSV...";
+
+    try {
+      const startVal = document.getElementById("exportStartDate").value;
+      const endVal = document.getElementById("exportEndDate").value;
+      const startIso = new Date(`${startVal}T00:00:00`).toISOString();
+      const endIso = new Date(`${endVal}T23:59:59.999`).toISOString();
+
+      const { data, error } = await supabase.rpc("admin_export_activity_csv", {
+        p_start_at: startIso,
+        p_end_at: endIso
+      });
+      if (error) throw error;
+
+      const rows = data || [];
+      if (!rows.length) {
+        showToast("No activity records found in that date range.", true);
+        return;
+      }
+
+      const headers = [
+        "occurred_at_utc",
+        "occurred_at_pacific",
+        "event_type",
+        "user_id",
+        "public_alias",
+        "company_name",
+        "email",
+        "track_label",
+        "session_id",
+        "session_title",
+        "points_delta",
+        "verbatim_response",
+        "metadata_json"
+      ];
+
+      const ptFmt = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Los_Angeles",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true
+      });
+
+      const csvLines = [headers.join(",")];
+      for (const r of rows) {
+        const ptTime = r.occurred_at ? ptFmt.format(new Date(r.occurred_at)) : "";
+        csvLines.push([
+          csvEscapeCell(r.occurred_at),
+          csvEscapeCell(ptTime),
+          csvEscapeCell(r.event_type),
+          csvEscapeCell(r.user_id),
+          csvEscapeCell(r.public_alias),
+          csvEscapeCell(r.company_name),
+          csvEscapeCell(r.email),
+          csvEscapeCell(r.track_label),
+          csvEscapeCell(r.session_id),
+          csvEscapeCell(r.session_title),
+          csvEscapeCell(r.points_delta),
+          csvEscapeCell(r.verbatim_response),
+          csvEscapeCell(r.metadata)
+        ].join(","));
+      }
+
+      // UTF-8 BOM ensures Excel opens accented characters & verbatim paragraphs cleanly
+      const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `passport-activity-${startVal}-to-${endVal}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      modal.classList.add("hidden");
+      showToast(`Exported ${rows.length} activity records to CSV!`);
+    } catch (err) {
+      showToast(err.message || "Could not export activity CSV.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Download CSV";
+    }
+  };
+}

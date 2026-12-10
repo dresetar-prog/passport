@@ -629,6 +629,7 @@ function setupAdminControls(data) {
           <button type="button" id="reloadAdminRosterBtn" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
           <button type="button" id="adminBulkEnrollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
           <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Review SuccessWork</button>
+          <button type="button" id="adminExportCsvBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Activity CSV</button>
         </form>
       </div>
     </div>
@@ -762,6 +763,11 @@ function setupAdminControls(data) {
     await adminMod.openAdminSuccessWorkModal(getAdminCtx());
   };
 
+  document.getElementById("adminExportCsvBtn").onclick = async () => {
+    const adminMod = await getAdminModule();
+    adminMod.openActivityExportModal(getAdminCtx());
+  };
+
   document.getElementById("promoteAdminForm").onsubmit = async (e) => {
     e.preventDefault();
     const email = document.getElementById("promoteEmailInput").value.trim();
@@ -791,7 +797,7 @@ function wireModalDismiss(modal) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal", "adminManageCohortsModal", "adminBulkEnrollModal", "surveyMethodologyModal"].forEach((id) => {
+  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal", "adminManageCohortsModal", "adminBulkEnrollModal", "surveyMethodologyModal", "adminExportCsvModal"].forEach((id) => {
     document.getElementById(id)?.classList.add("hidden");
   });
 });
