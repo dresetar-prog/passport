@@ -422,8 +422,8 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
 
       modal.classList.add("hidden");
       showToast(`Updated cohort access & leaderboard visibility for ${alias}!`);
+      Object.keys(sessionStorage).filter(k => k.startsWith("passport_public_lb")).forEach(k => sessionStorage.removeItem(k));
       await loadAdminRoster(ctx);
-      await loadAuthenticatedDashboard();
     } catch (err) {
       showToast(err.message || "Could not update cohort enrollments.", true);
     } finally {
@@ -482,7 +482,7 @@ export function openBonusPointsModal(userId, alias, ctx) {
     else {
       modal.classList.add("hidden");
       showToast(`Awarded ${pts > 0 ? "+" : ""}${pts} pts to ${alias}!`);
-      await loadAuthenticatedDashboard();
+      Object.keys(sessionStorage).filter(k => k.startsWith("passport_public_lb")).forEach(k => sessionStorage.removeItem(k));
       if (adminShowAll) await loadAdminRoster(ctx);
     }
   };
