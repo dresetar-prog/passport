@@ -169,51 +169,55 @@ function renderPublicLeaderboardRows(container, rows) {
 }
 
 async function loadPublicLeaderboard() {
+  const listEl = document.getElementById("publicLeaderboardList");
+  if (!listEl) return;
+
+  const renderRows = (rows) => {
+    if (!rows || rows.length === 0) {
+      listEl.innerHTML = `<div class="py-4 text-xs text-slate-600 dark:text-slate-400">Standings will appear once cohort sessions begin.</div>`;
+      return;
+    }
+    listEl.innerHTML = rows.map((r, idx) => {
+      const rank = idx + 1;
+      const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
+      return `
+        <div class="py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-7 text-xs font-extrabold text-amber-700 dark:text-amber-400 shrink-0">${medal}</span>
+            <span class="text-xs sm:text-sm font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(r.public_alias || "Member")}</span>
+          </div>
+          <span class="text-xs font-extrabold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">${Number(r.total_points || 0).toLocaleString()} pts</span>
+        </div>
+      `;
+    }).join("");
+  };
+
   try {
     const cacheKey = "passport_public_lb_v2";
-    const cached = sessionStorage.getItem(cacheKey);
-    if (!cached) {
-      const restRes = await fetch("sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp/rest/v1/public_leaderboard_enriched?select=*&order=total_points.desc,public_alias.asc&limit=50", {
-        headers: { apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp", Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp" }
-      });
-      if (restRes.ok) {
-        const rows = await restRes.json();
-        sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), rows }));
+    const cachedRaw = sessionStorage.getItem(cacheKey);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (parsed && Array.isArray(parsed.rows) && (Date.now() - parsed.ts) < 60000) {
+        renderRows(parsed.rows);
+        return;
       }
+    }
+
+    const restRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/public_leaderboard_enriched?select=public_alias,total_points&order=total_points.desc,public_alias.asc&limit=50", {
+      headers: { apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp", Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp" }
+    });
+    if (restRes.ok) {
+      const rows = await restRes.json();
+      sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), rows }));
+      renderRows(rows);
+      return;
     }
   } catch (_) {}
-  const container = document.getElementById("publicLeaderboardList");
-  if (!container) return;
 
-  try {
-    const cachedRaw = sessionStorage.getItem(PUBLIC_LB_CACHE_KEY);
-    if (cachedRaw) {
-      const cached = JSON.parse(cachedRaw);
-      if (Date.now() - cached.ts < PUBLIC_LB_CACHE_TTL_MS && Array.isArray(cached.rows)) {
-        renderPublicLeaderboardRows(container, cached.rows);
-      }
-    }
-  } catch (_e) {}
-
-  const { data, error } = await supabase
-    .from("public_leaderboard_enriched")
-    .select("alias, track_label, score, rank, is_checked_in_live, avatar_url, logo_url, company_name")
-    .eq("track_label", "Masterclass 5")
-    .order("rank", { ascending: true })
-    .limit(100);
-
-  if (error) {
-    if (!container.children.length) {
-      container.innerHTML = `<p class="text-xs text-slate-600 dark:text-slate-400 py-4">No cohort standings posted yet.</p>`;
-    }
-    return;
-  }
-
-  try {
-    sessionStorage.setItem(PUBLIC_LB_CACHE_KEY, JSON.stringify({ ts: Date.now(), rows: data || [] }));
-  } catch (_e) {}
-
-  renderPublicLeaderboardRows(container, data || []);
+  // Fallback to Supabase client only if direct REST call is unavailable
+  const sb = await ensureSupabase();
+  const { data } = await sb.from("public_leaderboard_enriched").select("public_alias,total_points").order("total_points", { ascending: false }).limit(50);
+  renderRows(data || []);
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
