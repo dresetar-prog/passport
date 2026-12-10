@@ -926,14 +926,35 @@ export async function loadAdminOutcomesReport(ctx) {
   const rows = data || [];
 
   const renderOutcomes = () => {
-    const filtered = rows.filter(r => {
-      if (selectedTrack !== "ALL" && r.track_label !== selectedTrack) return false;
+    // Cohort-wide rows (used for true NPS across ALL submitted surveys in the selected Masterclass)
+    const cohortRows = rows.filter(r => selectedTrack === "ALL" || r.track_label === selectedTrack);
+
+    // Filtered rows for the itemized list below
+    const filtered = cohortRows.filter(r => {
       if (onlyPositive && r.cash_receipts_trend !== "higher" && Number(r.new_ft_hires_count || 0) <= 0) return false;
       return true;
     });
 
-    const higherCount = filtered.filter(r => r.cash_receipts_trend === "higher").length;
-    const totalHires = filtered.reduce((acc, r) => acc + Math.max(0, Number(r.new_ft_hires_count || 0)), 0);
+    const higherCount = cohortRows.filter(r => r.cash_receipts_trend === "higher").length;
+    const totalHires = cohortRows.reduce((acc, r) => acc + Math.max(0, Number(r.new_ft_hires_count || 0)), 0);
+
+    // Standard NPS = ((Promoters [9-10] - Detractors [0-6]) / Total Respondents) * 100
+    const npsRows = cohortRows.filter(r => r.nps_score !== null && r.nps_score !== undefined && !Number.isNaN(Number(r.nps_score)));
+    const totalNpsResponses = npsRows.length;
+    const promoters = npsRows.filter(r => Number(r.nps_score) >= 9).length;
+    const detractors = npsRows.filter(r => Number(r.nps_score) <= 6).length;
+    const npsValue = totalNpsResponses > 0
+      ? Math.round(((promoters - detractors) / totalNpsResponses) * 100)
+      : null;
+
+    const npsDisplay = npsValue === null ? "—" : (npsValue > 0 ? `+${npsValue}` : `${npsValue}`);
+    const npsBadgeClass = npsValue === null
+      ? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+      : npsValue >= 50
+        ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
+        : npsValue >= 0
+          ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+          : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300";
 
     container.innerHTML = `
       <div class="space-y-3">
@@ -941,6 +962,10 @@ export async function loadAdminOutcomesReport(ctx) {
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Higher Cash Receipts: ${higherCount}</span>
             <span class="px-2.5 py-1 rounded-full font-extrabold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">New FT W-2 Hires: ${totalHires}</span>
+            <span title="Net Promoter Score across ${totalNpsResponses} submitted survey${totalNpsResponses === 1 ? "" : "s"} (${promoters} Promoters, ${detractors} Detractors)"
+              class="px-2.5 py-1 rounded-full font-extrabold ${npsBadgeClass}">
+              NPS: ${npsDisplay} <span class="font-semibold opacity-80">(${totalNpsResponses} survey${totalNpsResponses === 1 ? "" : "s"})</span>
+            </span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="outcomesTrackFilter" aria-label="Filter outcomes by Masterclass" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
