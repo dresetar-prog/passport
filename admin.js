@@ -412,6 +412,32 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
         <button type="button" id="cancelCohortsModalBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
         <button type="button" id="saveCohortsModalBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-95">Save Cohort Settings</button>
       </div>
+
+      <div class="pt-4 mt-2 border-t border-rose-200 dark:border-rose-900/60 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wide text-rose-700 dark:text-rose-400">Delete Test Account</h4>
+            <p class="text-[11px] text-slate-600 dark:text-slate-400">Permanently removes this non-admin account and all associated logs.</p>
+          </div>
+          <button type="button" id="revealDeleteUserBtn" class="shrink-0 text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+            Delete User...
+          </button>
+        </div>
+
+        <div id="confirmDeleteUserBox" class="hidden p-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-2">
+          <p class="text-[11px] font-semibold text-rose-900 dark:text-rose-200">
+            Type <strong>DELETE</strong> below to permanently delete <strong>${escapeHtml(alias)}</strong> (${escapeHtml(email)}):
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="confirmDeleteUserInput" type="text" autocomplete="off" placeholder="Type DELETE"
+              class="flex-1 text-xs font-mono px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900" />
+            <button type="button" id="executeDeleteUserBtn" disabled
+              class="text-xs font-extrabold px-4 py-1.5 rounded-lg bg-rose-600 text-white disabled:opacity-40 hover:bg-rose-700 transition">
+              Permanently Delete
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   `;
 
@@ -478,6 +504,49 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
       saveBtn.textContent = "Save Cohort Settings";
     }
   };
+
+  const revealDelBtn = document.getElementById("revealDeleteUserBtn");
+  const confirmDelBox = document.getElementById("confirmDeleteUserBox");
+  const confirmDelInput = document.getElementById("confirmDeleteUserInput");
+  const execDelBtn = document.getElementById("executeDeleteUserBtn");
+
+  revealDelBtn?.addEventListener("click", () => {
+    confirmDelBox?.classList.toggle("hidden");
+    if (!confirmDelBox?.classList.contains("hidden")) {
+      confirmDelInput?.focus();
+    }
+  });
+
+  confirmDelInput?.addEventListener("input", () => {
+    if (execDelBtn) {
+      execDelBtn.disabled = confirmDelInput.value.trim() !== "DELETE";
+    }
+  });
+
+  execDelBtn?.addEventListener("click", async () => {
+    if (confirmDelInput?.value.trim() !== "DELETE") return;
+    execDelBtn.disabled = true;
+    execDelBtn.textContent = "Deleting...";
+
+    try {
+      const { error } = await supabase.rpc("admin_delete_user", {
+        p_target_user_id: userId
+      });
+      if (error) throw error;
+
+      Object.keys(sessionStorage)
+        .filter(k => k.startsWith("passport_public_lb"))
+        .forEach(k => sessionStorage.removeItem(k));
+
+      modal.classList.add("hidden");
+      showToast(`Deleted account ${alias} (${email}).`);
+      await loadAdminRoster(ctx);
+    } catch (err) {
+      showToast(err.message || "Could not delete user account.", true);
+      execDelBtn.disabled = false;
+      execDelBtn.textContent = "Permanently Delete";
+    }
+  });
 }
 
 export function openBonusPointsModal(userId, alias, ctx) {
