@@ -454,7 +454,37 @@ function switchMainView(viewName, data) {
 
 function renderAdminSessionsList(data) {
   const host = document.getElementById("adminSessionsContainer");
+  const pillsHost = document.getElementById("adminCohortPills");
   if (!host) return;
+
+  const allSessions = data?.all_sessions || [];
+  const tracks = Array.from(new Set(allSessions.map(s => s.track_label))).filter(Boolean);
+
+  if (!adminTrackFilter || adminTrackFilter === "ALL") {
+    adminTrackFilter = tracks.includes(data?.active_track) ? data.active_track : (tracks[0] || "ALL");
+  }
+
+  if (pillsHost) {
+    const pillItems = [...tracks, "ALL"];
+    pillsHost.innerHTML = pillItems.map(t => {
+      const count = t === "ALL" ? allSessions.length : allSessions.filter(s => s.track_label === t).length;
+      const active = adminTrackFilter === t;
+      const label = t === "ALL" ? `All (${count})` : `${escapeHtml(t)} (${count})`;
+      return `<button type="button" data-track="${escapeHtml(t)}" class="admin-cohort-pill px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+        active
+          ? "bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm"
+          : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+      }">${label}</button>`;
+    }).join("");
+
+    pillsHost.querySelectorAll(".admin-cohort-pill").forEach(btn => {
+      btn.onclick = () => {
+        adminTrackFilter = btn.getAttribute("data-track");
+        renderAdminSessionsList(data);
+      };
+    });
+  }
+
   const list = getFilteredAdminSessions(data);
   host.innerHTML = list.map(s => `
     <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 flex items-center justify-between gap-3">
@@ -465,6 +495,7 @@ function renderAdminSessionsList(data) {
       <button type="button" data-sid="${escapeHtml(s.id)}" class="admin-tab-edit-sess shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Edit</button>
     </div>
   `).join("");
+
   host.querySelectorAll(".admin-tab-edit-sess").forEach(btn => {
     btn.onclick = async () => {
       const s = list.find(x => x.id === btn.getAttribute("data-sid"));
@@ -507,11 +538,11 @@ function setupAdminControls(data) {
 
   if (centerNav) {
     centerNav.innerHTML = `
-      <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Masterclass</button>
+      <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold ${!adminShowAll ? "bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white"} transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
       <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Badges</button>
       <button type="button" data-nav="notifications" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Profile</button>
-      ${data.is_admin ? `<button type="button" data-nav="admin" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-amber-700 dark:text-amber-400 hover:bg-amber-100/70 transition">Admin</button>` : ""}
+      ${data.is_admin ? `<button type="button" data-nav="admin" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold ${adminShowAll ? "bg-amber-600 text-white shadow-sm" : "text-amber-700 dark:text-amber-400 hover:bg-amber-100/70"} transition">Admin</button>` : ""}
     `;
 
     centerNav.querySelectorAll(".top-nav-link").forEach(btn => {
@@ -531,8 +562,6 @@ function setupAdminControls(data) {
     document.getElementById("dashboardView").appendChild(adminPanel);
   }
 
-  const tracks = ["ALL", ...Array.from(new Set((data.all_sessions || []).map(s => s.track_label)))];
-
   adminPanel.className = `${adminShowAll ? "" : "hidden "}dash-panel rounded-2xl border border-amber-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-6`;
   adminPanel.innerHTML = `
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -551,11 +580,9 @@ function setupAdminControls(data) {
     </div>
 
     <div class="space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Masterclass Sessions</h4>
-        <select id="adminCohortSelect" class="max-w-full text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
-          ${tracks.map(t => `<option value="${escapeHtml(t)}" ${t === adminTrackFilter ? "selected" : ""}>${t === "ALL" ? `All Cohorts (${(data.all_sessions || []).length})` : escapeHtml(t)}</option>`).join("")}
-        </select>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Select Masterclass Cohort</h4>
+        <div id="adminCohortPills" class="flex flex-wrap items-center gap-1.5"></div>
       </div>
       <div id="adminSessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
     </div>
@@ -575,11 +602,6 @@ function setupAdminControls(data) {
   document.getElementById("adminReviewSwBtn").onclick = async () => {
     const adminMod = await getAdminModule();
     await adminMod.openAdminSuccessWorkModal(getAdminCtx());
-  };
-
-  document.getElementById("adminCohortSelect").onchange = (e) => {
-    adminTrackFilter = e.target.value;
-    renderAdminSessionsList(data);
   };
 
   document.getElementById("promoteAdminForm").onsubmit = async (e) => {
