@@ -172,52 +172,61 @@ async function loadPublicLeaderboard() {
   const listEl = document.getElementById("publicLeaderboardList");
   if (!listEl) return;
 
+  const getName = (r) => r.public_alias || r.alias || r.company_name || r.display_name || r.name || "Member";
+  const getPts  = (r) => Number(r.total_points ?? r.points ?? r.period_points ?? r.score ?? 0);
+
   const renderRows = (rows) => {
     if (!rows || rows.length === 0) {
       listEl.innerHTML = `<div class="py-4 text-xs text-slate-600 dark:text-slate-400">Standings will appear once cohort sessions begin.</div>`;
       return;
     }
-    const sorted = [...rows].sort((a, b) => Number(b.total_points ?? b.points ?? 0) - Number(a.total_points ?? a.points ?? 0) || String(a.public_alias || "").localeCompare(String(b.public_alias || ""))); listEl.innerHTML = sorted.map((r, idx) => {
+    const sorted = [...rows].sort((a, b) => getPts(b) - getPts(a) || String(getName(a)).localeCompare(String(getName(b))));
+    listEl.innerHTML = sorted.map((r, idx) => {
       const rank = idx + 1;
       const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
       return `
         <div class="py-3 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <span class="w-7 text-xs font-extrabold text-amber-700 dark:text-amber-400 shrink-0">${medal}</span>
-            <span class="text-xs sm:text-sm font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(r.public_alias || "Member")}</span>
+            <span class="text-xs sm:text-sm font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(getName(r))}</span>
           </div>
-          <span class="text-xs font-extrabold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">${Number(r.total_points ?? r.points ?? 0).toLocaleString()} pts</span>
+          <span class="text-xs font-extrabold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">${getPts(r).toLocaleString()} pts</span>
         </div>
       `;
     }).join("");
   };
 
   try {
-    const cacheKey = "passport_public_lb_v2";
-    const cachedRaw = sessionStorage.getItem(cacheKey);
-    if (cachedRaw) {
-      const parsed = JSON.parse(cachedRaw);
-      if (parsed && Array.isArray(parsed.rows) && (Date.now() - parsed.ts) < 60000) {
-        renderRows(parsed.rows);
-        return;
-      }
-    }
-
     const restRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/public_leaderboard?select=*&limit=50", {
       headers: { apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp", Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp" }
     });
     if (restRes.ok) {
       const rows = await restRes.json();
-      sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), rows }));
-      renderRows(rows);
-      return;
+      if (Array.isArray(rows) && rows.length > 0 && (rows[0].public_alias || rows[0].alias || rows[0].company_name)) {
+        renderRows(rows);
+        return;
+      }
+    }
+    // Fallback to get_track_leaderboard RPC if public_leaderboard masks names
+    const rpcRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/rpc/get_track_leaderboard", {
+      method: "POST",
+      headers: {
+        apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp",
+        Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ p_track_label: "Masterclass 5" })
+    });
+    if (rpcRes.ok) {
+      const rpcRows = await rpcRes.json();
+      if (Array.isArray(rpcRows) && rpcRows.length > 0) {
+        renderRows(rpcRows);
+        return;
+      }
     }
   } catch (_) {}
 
-  // Fallback to Supabase client only if direct REST call is unavailable
-  const sb = await ensureSupabase();
-  const { data } = await sb.from("public_leaderboard").select("*").limit(50);
-  renderRows(data || []);
+  renderRows([]);
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -282,34 +291,38 @@ async function handleLiveCheckIn(sessionId, silent = false) {
 }
 
 function organizeProfileTabAccordions() {
-  const panel = document.getElementById("settingsPanel");
+  // Find whichever panel currently contains #smsPrefsForm (works regardless of panel ID)
+  const smsForm = document.getElementById("smsPrefsForm");
+  const panel = smsForm ? smsForm.closest("section.dash-panel, section[id$='Panel']") : document.getElementById("settingsPanel");
   if (!panel) return;
 
-  // Attach a MutationObserver once so async-injected cards (Program Messages, PIN, Media) are always wrapped
   if (!panel.dataset.observerAttached) {
     panel.dataset.observerAttached = "1";
     const obs = new MutationObserver(() => {
       if (!panel.dataset.organizing) organizeProfileTabAccordions();
     });
-    obs.observe(panel, { childList: true });
+    obs.observe(panel, { childList: true, subtree: true });
   }
 
   let wrapper = panel.querySelector(":scope > .profile-accordions-wrap");
-  const rawChildren = Array.from(panel.children).filter(
-    el => !el.classList.contains("profile-accordions-wrap") && !el.dataset.accordionWrapped
-  );
+  // Collect all card-level divs inside panel (whether direct children or inside a grid/flex container)
+  const candidateCards = Array.from(panel.querySelectorAll("div")).filter(el => {
+    if (el.classList.contains("profile-accordions-wrap") || el.dataset.accordionWrapped || el.closest("[data-accordion-wrapped='1']")) return false;
+    const h = el.querySelector(":scope > h3, :scope > div > h3");
+    if (!h) return false;
+    const t = (h.textContent || "").toLowerCase();
+    return t.includes("program messages") || t.includes("sms notification") || t.includes("pin settings") || t.includes("profile photo");
+  });
 
-  if (rawChildren.length === 0) return;
+  if (candidateCards.length === 0) return;
   panel.dataset.organizing = "1";
 
   try {
     if (!wrapper) {
       wrapper = document.createElement("div");
       wrapper.className = "profile-accordions-wrap space-y-3";
-      panel.appendChild(wrapper);
+      panel.prepend(wrapper);
     }
-
-    const smsForm = document.getElementById("smsPrefsForm");
 
     const getCardMeta = (cardEl) => {
       const txt = (cardEl.textContent || "").toLowerCase();
@@ -349,28 +362,17 @@ function organizeProfileTabAccordions() {
           defaultOpen: false
         };
       }
-      if (txt.includes("pin settings") || txt.includes("6-digit")) {
-        return {
-          order: 4,
-          title: "Sign-In PIN & Security",
-          subtitle: "Change or reset your 6-digit numeric PIN for fast sign-in.",
-          badge: "6-Digit PIN",
-          badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-          defaultOpen: false
-        };
-      }
-      const headingText = cardEl.querySelector("h2, h3, h4")?.textContent?.trim() || "Account Setting";
       return {
-        order: 9,
-        title: headingText,
-        subtitle: "Manage your Passport Community account preferences.",
-        badge: "",
-        badgeClass: "",
+        order: 4,
+        title: "Sign-In PIN & Security",
+        subtitle: "Change or reset your 6-digit numeric PIN for fast sign-in.",
+        badge: "6-Digit PIN",
+        badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
         defaultOpen: false
       };
     };
 
-    rawChildren.forEach(el => {
+    candidateCards.forEach(el => {
       el.dataset.accordionWrapped = "1";
       const meta = getCardMeta(el);
 
@@ -378,7 +380,6 @@ function organizeProfileTabAccordions() {
       accordion.dataset.sortOrder = String(meta.order);
       accordion.className = "bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition";
 
-      // Normalize inner card width & spacing to match Masterclass & Admin collapsible cards
       el.className = "p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4";
       const innerHeading = el.querySelector("h3");
       if (innerHeading) innerHeading.classList.add("hidden");
@@ -416,7 +417,6 @@ function organizeProfileTabAccordions() {
       wrapper.appendChild(accordion);
     });
 
-    // Keep accordions consistently ordered: Messages -> Branding -> SMS -> PIN
     const sortedAccordions = Array.from(wrapper.children).sort(
       (a, b) => Number(a.dataset.sortOrder || 9) - Number(b.dataset.sortOrder || 9)
     );
