@@ -450,7 +450,7 @@ function organizeProfileTabAccordions() {
     );
     sortedAccordions.forEach(node => wrapper.appendChild(node));
   } finally {
-    delete panel.dataset.organizing; if (typeof enhanceProfileSavedStates === 'function') enhanceProfileSavedStates();
+    delete panel.dataset.organizing; if (typeof enhanceProfileSavedStates === 'function') enhanceProfileSavedStates(); if (typeof syncProgramMessagesCollapse === 'function') syncProgramMessagesCollapse();
   }
 }
 
@@ -2150,7 +2150,7 @@ function ensureBrandingCard() {
         organizeProfileTabAccordions();
       }
     });
-    visObs.observe(panel, { attributes: true, attributeFilter: ["class"], childList: true });
+    visObs.observe(panel, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
   };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", attach);
@@ -2263,4 +2263,19 @@ function enhanceProfileSavedStates() {
       pinBody.prepend(pinSummary);
     }
   }
+}
+
+function syncProgramMessagesCollapse() {
+  const msgAcc = document.querySelector("[data-accordion-key='messages']");
+  if (!msgAcc) return;
+  const headerBtn = msgAcc.querySelector(".profile-accordion-header");
+  const bodyEl = msgAcc.querySelector("[data-accordion-wrapped='1']");
+  if (!headerBtn || !bodyEl) return;
+  const isExpanded = headerBtn.getAttribute("aria-expanded") === "true";
+  bodyEl.classList.toggle("hidden", !isExpanded);
+  Array.from(bodyEl.querySelectorAll("div")).forEach(d => {
+    if (d.classList.contains("rounded-2xl") || d.classList.contains("border")) {
+      d.classList.remove("border", "border-slate-200", "dark:border-slate-800", "bg-white", "dark:bg-slate-900", "p-5", "sm:p-6");
+    }
+  });
 }
