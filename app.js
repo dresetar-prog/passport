@@ -2411,3 +2411,24 @@ async function loadAuthenticatedDashboard(...args) {
   } catch (_) {}
   return res;
 }
+
+(function wireBadgesAccordion() {
+  const init = () => {
+    const btn = document.getElementById("toggleBadgesAccordionBtn");
+    const wrap = document.getElementById("badgesGridWrap");
+    const chev = document.getElementById("badgesAccordionChev");
+    if (!btn || !wrap || btn.dataset.wired) return;
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", () => {
+      const willOpen = wrap.classList.contains("hidden");
+      wrap.classList.toggle("hidden", !willOpen);
+      btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      if (chev) chev.textContent = willOpen ? "Hide ▲" : "Open ▼";
+    });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
