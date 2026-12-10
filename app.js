@@ -281,6 +281,131 @@ async function handleLiveCheckIn(sessionId, silent = false) {
   }
 }
 
+function organizeProfileTabAccordions() {
+  const panel = document.getElementById("settingsPanel");
+  if (!panel || panel.dataset.accordionized === "1") return;
+
+  // Locate the 4 profile cards inside #settingsPanel
+  const smsForm = document.getElementById("smsPrefsForm");
+  const smsCard = smsForm?.closest("div.bg-white, div.rounded-2xl, section > div");
+  const allCards = Array.from(panel.children).filter(el => el.tagName === "DIV" || el.tagName === "SECTION");
+
+  if (allCards.length === 0) return;
+  panel.dataset.accordionized = "1";
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "max-w-2xl space-y-2.5";
+
+  const getCardMeta = (cardEl) => {
+    const txt = (cardEl.textContent || "").toLowerCase();
+    if (cardEl.contains(smsForm) || txt.includes("sms notification")) {
+      const isOn = document.getElementById("prefSmsOptIn")?.checked;
+      return {
+        key: "sms",
+        title: "SMS Session Reminders",
+        subtitle: "Manage text alerts for weekly classes and SuccessWork deadlines.",
+        badge: isOn ? "SMS On" : "SMS Off",
+        badgeClass: isOn
+          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
+        defaultOpen: false
+      };
+    }
+    if (txt.includes("program messages")) {
+      const hasNone = txt.includes("no direct messages");
+      return {
+        key: "messages",
+        title: "Program Messages",
+        subtitle: "Read direct notes and announcements from your program coordinators.",
+        badge: hasNone ? "No Messages" : "New Messages",
+        badgeClass: hasNone
+          ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+          : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+        defaultOpen: !hasNone
+      };
+    }
+    if (txt.includes("profile photo") || txt.includes("company logo")) {
+      return {
+        key: "branding",
+        title: "Leaderboard Profile & Branding",
+        subtitle: "Set your public company name, founder headshot, and company logo.",
+        badge: "Public Standings",
+        badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
+        defaultOpen: false
+      };
+    }
+    if (txt.includes("pin settings") || txt.includes("6-digit")) {
+      return {
+        key: "pin",
+        title: "Sign-In PIN & Security",
+        subtitle: "Change or reset your 6-digit numeric PIN for fast sign-in.",
+        badge: "6-Digit PIN",
+        badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+        defaultOpen: false
+      };
+    }
+    const headingText = cardEl.querySelector("h2, h3, h4")?.textContent?.trim() || "Account Setting";
+    return {
+      key: headingText.toLowerCase().replace(/\W+/g, "-"),
+      title: headingText,
+      subtitle: "Manage your Passport Community account preferences.",
+      badge: "",
+      badgeClass: "",
+      defaultOpen: false
+    };
+  };
+
+  // Order cards cleanly: Program Messages -> Leaderboard Branding -> SMS Reminders -> PIN Security
+  const orderPriority = { messages: 1, branding: 2, sms: 3, pin: 4 };
+  const enriched = allCards.map(el => ({ el, meta: getCardMeta(el) }));
+  enriched.sort((a, b) => (orderPriority[a.meta.key] || 9) - (orderPriority[b.meta.key] || 9));
+
+  enriched.forEach(({ el, meta }) => {
+    const accordion = document.createElement("div");
+    accordion.className = "bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden transition";
+
+    // Remove redundant outer card chrome & duplicate heading inside the collapsible body
+    el.className = "p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4";
+    const innerHeading = el.querySelector("h3");
+    if (innerHeading) innerHeading.classList.add("hidden");
+    if (!meta.defaultOpen) el.classList.add("hidden");
+
+    const badgeHtml = meta.badge
+      ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 ${meta.badgeClass}">${escapeHtml(meta.badge)}</span>`
+      : "";
+
+    const headerBtn = document.createElement("button");
+    headerBtn.type = "button";
+    headerBtn.setAttribute("aria-expanded", meta.defaultOpen ? "true" : "false");
+    headerBtn.className = "w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition";
+    headerBtn.innerHTML = `
+      <div class="min-w-0 space-y-0.5">
+        <div class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(meta.title)}</div>
+        <div class="text-xs text-slate-600 dark:text-slate-400">${escapeHtml(meta.subtitle)}</div>
+      </div>
+      <div class="flex items-center gap-2.5 shrink-0">
+        ${badgeHtml}
+        <span class="profile-chev text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">${meta.defaultOpen ? "Hide ▲" : "Open ▼"}</span>
+      </div>
+    `;
+
+    const chev = headerBtn.querySelector(".profile-chev");
+    headerBtn.addEventListener("click", () => {
+      const willOpen = el.classList.contains("hidden");
+      el.classList.toggle("hidden", !willOpen);
+      headerBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      if (chev) chev.textContent = willOpen ? "Hide ▲" : "Open ▼";
+    });
+
+    accordion.appendChild(headerBtn);
+    accordion.appendChild(el);
+    wrapper.appendChild(accordion);
+  });
+
+  panel.innerHTML = "";
+  panel.appendChild(wrapper);
+}
+
 async function loadAuthenticatedDashboard() {
   if (!window.__signInLoggedThisTab) {
     window.__signInLoggedThisTab = true;
@@ -370,6 +495,8 @@ async function loadAuthenticatedDashboard() {
   renderSessions(sessionsToRender);
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
   renderBadgesShowcase(data);
+
+  organizeProfileTabAccordions();
 }
 
 function renderMemberMessages(messages) {
