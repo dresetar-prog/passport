@@ -169,6 +169,19 @@ function renderPublicLeaderboardRows(container, rows) {
 }
 
 async function loadPublicLeaderboard() {
+  try {
+    const cacheKey = "passport_public_lb_v2";
+    const cached = sessionStorage.getItem(cacheKey);
+    if (!cached) {
+      const restRes = await fetch("sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp/rest/v1/public_leaderboard_enriched?select=*&order=total_points.desc,public_alias.asc&limit=50", {
+        headers: { apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp", Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp" }
+      });
+      if (restRes.ok) {
+        const rows = await restRes.json();
+        sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), rows }));
+      }
+    }
+  } catch (_) {}
   const container = document.getElementById("publicLeaderboardList");
   if (!container) return;
 
