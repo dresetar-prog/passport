@@ -4,6 +4,39 @@
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+const KNOWN_TRACKS = ["Masterclass 5", "Masterclass 4", "Masterclass 3", "Masterclass 2", "Masterclass 1"];
+
+function getAllKnownTracks(ctx) {
+  const fromSessions = (ctx.dashboardState?.all_sessions || []).map(s => s.track_label).filter(Boolean);
+  return Array.from(new Set([...KNOWN_TRACKS, ...fromSessions])).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+}
+
+function shortTrackLabel(track) {
+  return String(track || "").replace(/^Masterclass\s*/i, "MC ");
+}
+
+function statusBadgeHtml(enr) {
+  const short = escapeHtmlLocal(shortTrackLabel(enr.track_label));
+  if (enr.status === "dropped") {
+    return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">${short} • Dropped</span>`;
+  }
+  if (enr.status === "graduated") {
+    return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">${short} • Graduated</span>`;
+  }
+  const hiddenTag = !enr.show_on_leaderboard
+    ? ` <span class="text-[9px] uppercase tracking-wide px-1.5 py-0.2 rounded bg-amber-200/80 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">Hidden</span>`
+    : "";
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${short} • Active${hiddenTag}</span>`;
+}
+
+function escapeHtmlLocal(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 export function openEditSessionModal(s, ctx) {
   const { supabase, escapeHtml, showToast, loadAuthenticatedDashboard, wireModalDismiss } = ctx;
   let modal = document.getElementById("adminEditSessionModal");
@@ -84,56 +117,155 @@ export function openEditSessionModal(s, ctx) {
 }
 
 export async function loadAdminRoster(ctx) {
-  const { supabase, dashboardState, escapeHtml, showToast, loadAuthenticatedDashboard, wireModalDismiss, adminShowAll } = ctx;
+  const { supabase, dashboardState, escapeHtml, showToast, wireModalDismiss } = ctx;
   const list = document.getElementById("adminRosterList");
   if (!list) return;
-  const { data, error } = await supabase.rpc("admin_list_profiles");
-  if (error || !data) {
-    list.textContent = error?.message || "Unable to load users.";
+
+  const [profilesRes, enrollmentsRes] = await Promise.all([
+    supabase.rpc("admin_list_profiles"),
+    supabase.rpc("admin_list_member_enrollments")
+  ]);
+
+  if (profilesRes.error || !profilesRes.data) {
+    list.textContent = profilesRes.error?.message || "Unable to load users.";
     return;
   }
 
+  const users = profilesRes.data;
+  const allEnrollments = enrollmentsRes.data || [];
+  const enrollmentsByUser = new Map();
+  for (const row of allEnrollments) {
+    if (!enrollmentsByUser.has(row.user_id)) enrollmentsByUser.set(row.user_id, []);
+    enrollmentsByUser.get(row.user_id).push(row);
+  }
+
+  const allTracks = getAllKnownTracks(ctx);
+  let searchQuery = "";
+  let trackFilter = "ALL";
+  let statusFilter = "ALL";
   let visibleCount = 25;
-  const renderPage = () => {
-    const slice = data.slice(0, visibleCount);
+
+  const renderDirectory = () => {
+    const filtered = users.filter(u => {
+      const userEnrs = enrollmentsByUser.get(u.id) || [];
+      if (searchQuery) {
+        const hay = `${u.public_alias || ""} ${u.email || ""}`.toLowerCase();
+        if (!hay.includes(searchQuery)) return false;
+      }
+      if (trackFilter !== "ALL") {
+        if (!userEnrs.some(e => e.track_label === trackFilter)) return false;
+      }
+      if (statusFilter !== "ALL") {
+        if (statusFilter === "hidden") {
+          if (!userEnrs.some(e => !e.show_on_leaderboard)) return false;
+        } else if (!userEnrs.some(e => e.status === statusFilter && (trackFilter === "ALL" || e.track_label === trackFilter))) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const slice = filtered.slice(0, visibleCount);
+
     list.innerHTML = `
-      <div class="text-[11px] font-bold text-slate-500 mb-2">Registered Users (${data.length})</div>
-      <div class="divide-y divide-amber-200/70 dark:divide-slate-800">
-        ${slice.map(u => {
-          const isCurrentUser = u.public_alias === dashboardState?.alias;
-          return `
-            <div class="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div class="min-w-0 flex-1 space-y-0.5">
-                <div>
-                  <span class="font-bold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
-                  <span class="text-slate-500 ml-1.5 break-words">(${escapeHtml(u.email)})</span>
-                  <span class="ml-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}">${escapeHtml(u.role)}</span>
-                  <span class="ml-1.5 text-[11px] font-extrabold text-amber-700">${Number(u.score)} pts</span>
-                </div>
-                <div class="text-[11px] text-slate-500">
-                  Tracks: ${escapeHtml((u.assigned_tracks || []).join(", "))} • SMS: ${u.sms_opt_in ? `Opted In (${escapeHtml(u.phone_number)})` : "Off"}
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" class="award-bonus-btn text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">+ Bonus Pts</button>
-                <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" data-sms="${u.sms_opt_in ? "1" : "0"}" class="send-dm-btn text-[11px] font-bold px-2.5 py-1 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Message</button>
-                ${isCurrentUser
-                  ? `<span class="text-[11px] font-semibold text-slate-400 px-1.5">Protected</span>`
-                  : `<button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:border-brand-charcoal">
-                      ${u.role === "admin" ? "Revoke Admin" : "Grant Admin"}
-                    </button>`
-                }
-              </div>
-            </div>
-          `;
-        }).join("")}
+      <div class="space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+            Registered Members (${filtered.length}${filtered.length !== users.length ? ` of ${users.length}` : ""})
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="rosterSearchInput" type="search" value="${escapeHtml(searchQuery)}" placeholder="Search company or email..." class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 min-w-[200px]" />
+            <select id="rosterTrackFilter" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+              <option value="ALL" ${trackFilter === "ALL" ? "selected" : ""}>All Cohorts</option>
+              ${allTracks.map(t => `<option value="${escapeHtml(t)}" ${trackFilter === t ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
+            </select>
+            <select id="rosterStatusFilter" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+              <option value="ALL" ${statusFilter === "ALL" ? "selected" : ""}>All Statuses</option>
+              <option value="active" ${statusFilter === "active" ? "selected" : ""}>Active</option>
+              <option value="graduated" ${statusFilter === "graduated" ? "selected" : ""}>Graduated</option>
+              <option value="dropped" ${statusFilter === "dropped" ? "selected" : ""}>Dropped</option>
+              <option value="hidden" ${statusFilter === "hidden" ? "selected" : ""}>Hidden on Board</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-950/40">
+          ${slice.length === 0
+            ? `<div class="p-4 text-xs text-slate-500">No members match your current filter.</div>`
+            : slice.map(u => {
+                const isCurrentUser = u.public_alias === dashboardState?.alias;
+                const userEnrs = (enrollmentsByUser.get(u.id) || []).sort((a, b) => b.track_label.localeCompare(a.track_label, undefined, { numeric: true }));
+                return `
+                  <div class="px-3.5 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 hover:bg-slate-50/80 dark:hover:bg-slate-900/60 transition">
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(u.public_alias)}</span>
+                        <span class="text-[11px] text-slate-500 truncate">${escapeHtml(u.email)}</span>
+                        ${u.role === "admin" ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-600 text-white">Admin</span>` : ""}
+                        <span class="text-[11px] font-bold tabular-nums text-amber-700 dark:text-amber-400">• ${Number(u.score)} pts</span>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${userEnrs.length
+                          ? userEnrs.map(e => statusBadgeHtml(e)).join("")
+                          : `<span class="text-[10px] font-semibold text-slate-400 italic">No active cohorts</span>`
+                        }
+                        <span class="text-[10px] text-slate-400 ml-1">• SMS: ${u.sms_opt_in ? "On" : "Off"}</span>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" class="manage-cohorts-btn text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-90">Cohorts &amp; Status</button>
+                      <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" class="award-bonus-btn text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-emerald-300 text-emerald-800 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100">+ Bonus</button>
+                      <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" data-sms="${u.sms_opt_in ? "1" : "0"}" class="send-dm-btn text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Message</button>
+                      ${isCurrentUser
+                        ? ""
+                        : `<button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-semibold px-2 py-1.5 rounded-lg text-slate-500 hover:text-brand-charcoal dark:hover:text-white">${u.role === "admin" ? "Revoke Admin" : "Make Admin"}</button>`
+                      }
+                    </div>
+                  </div>
+                `;
+              }).join("")
+          }
+        </div>
+
+        ${visibleCount < filtered.length ? `<div><button type="button" id="loadMoreRosterBtn" class="text-xs font-bold px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Show More (${filtered.length - visibleCount} remaining)</button></div>` : ""}
       </div>
-      ${visibleCount < data.length ? `<div class="pt-3"><button type="button" id="loadMoreRosterBtn" class="text-xs font-bold px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:border-brand-charcoal">Show More (${data.length - visibleCount} remaining)</button></div>` : ""}
     `;
+
+    document.getElementById("rosterSearchInput")?.addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      visibleCount = 25;
+      renderDirectory();
+      const inp = document.getElementById("rosterSearchInput");
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+
+    document.getElementById("rosterTrackFilter")?.addEventListener("change", (e) => {
+      trackFilter = e.target.value;
+      visibleCount = 25;
+      renderDirectory();
+    });
+
+    document.getElementById("rosterStatusFilter")?.addEventListener("change", (e) => {
+      statusFilter = e.target.value;
+      visibleCount = 25;
+      renderDirectory();
+    });
 
     document.getElementById("loadMoreRosterBtn")?.addEventListener("click", () => {
       visibleCount += 25;
-      renderPage();
+      renderDirectory();
+    });
+
+    list.querySelectorAll(".manage-cohorts-btn").forEach(btn => {
+      btn.onclick = () => openManageCohortsModal(
+        btn.getAttribute("data-uid"),
+        btn.getAttribute("data-alias"),
+        btn.getAttribute("data-email"),
+        enrollmentsByUser.get(btn.getAttribute("data-uid")) || [],
+        allTracks,
+        ctx
+      );
     });
 
     list.querySelectorAll(".award-bonus-btn").forEach(btn => {
@@ -168,7 +300,137 @@ export async function loadAdminRoster(ctx) {
     });
   };
 
-  renderPage();
+  renderDirectory();
+}
+
+export function openManageCohortsModal(userId, alias, email, currentEnrollments, allTracks, ctx) {
+  const { supabase, escapeHtml, showToast, loadAuthenticatedDashboard, wireModalDismiss } = ctx;
+  let modal = document.getElementById("adminManageCohortsModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "adminManageCohortsModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4";
+    document.body.appendChild(modal);
+  }
+
+  const byTrack = new Map(currentEnrollments.map(e => [e.track_label, e]));
+  modal.classList.remove("hidden");
+  wireModalDismiss(modal);
+
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="min-w-0">
+          <h3 class="text-base font-extrabold">Manage Cohorts &amp; Leaderboard Visibility</h3>
+          <p class="text-xs text-slate-500 truncate">${escapeHtml(alias)} (${escapeHtml(email)})</p>
+        </div>
+        <button type="button" id="closeCohortsModalBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
+      </div>
+
+      <p class="text-[11px] text-slate-600 dark:text-slate-400">
+        Control which past and upcoming Masterclasses this member can access, set their cohort status (<strong>Active</strong>, <strong>Graduated</strong>, or <strong>Dropped</strong>), or hide them from a specific leaderboard. Dropped members are automatically removed from that cohort's leaderboard.
+      </p>
+
+      <div class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        ${allTracks.map((track, idx) => {
+          const existing = byTrack.get(track);
+          const isEnrolled = Boolean(existing);
+          const status = existing?.status || "active";
+          const showLb = existing ? Boolean(existing.show_on_leaderboard) && status !== "dropped" : true;
+          return `
+            <div class="p-3.5 bg-white dark:bg-slate-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3" data-track-row="${idx}">
+              <label class="flex items-center gap-2.5 cursor-pointer min-w-[160px]">
+                <input type="checkbox" class="cohort-enrolled-chk rounded text-amber-600" data-track="${escapeHtml(track)}" ${isEnrolled ? "checked" : ""} />
+                <span class="text-xs font-extrabold">${escapeHtml(track)}</span>
+              </label>
+
+              <div class="flex flex-wrap items-center gap-2.5 ${isEnrolled ? "" : "opacity-40 pointer-events-none"}" data-controls-for="${idx}">
+                <select class="cohort-status-sel text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                  <option value="active" ${status === "active" ? "selected" : ""}>Active</option>
+                  <option value="graduated" ${status === "graduated" ? "selected" : ""}>Graduated</option>
+                  <option value="dropped" ${status === "dropped" ? "selected" : ""}>Dropped</option>
+                </select>
+
+                <label class="flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer select-none">
+                  <input type="checkbox" class="cohort-visible-chk rounded text-emerald-600" ${showLb ? "checked" : ""} ${status === "dropped" ? "disabled" : ""} />
+                  <span>Show on Leaderboard</span>
+                </label>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="cancelCohortsModalBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
+        <button type="button" id="saveCohortsModalBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-95">Save Cohort Settings</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("closeCohortsModalBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("cancelCohortsModalBtn").onclick = () => modal.classList.add("hidden");
+
+  modal.querySelectorAll("[data-track-row]").forEach(row => {
+    const idx = row.getAttribute("data-track-row");
+    const enrolledChk = row.querySelector(".cohort-enrolled-chk");
+    const controls = row.querySelector(`[data-controls-for="${idx}"]`);
+    const statusSel = row.querySelector(".cohort-status-sel");
+    const visibleChk = row.querySelector(".cohort-visible-chk");
+
+    enrolledChk.addEventListener("change", () => {
+      controls.classList.toggle("opacity-40", !enrolledChk.checked);
+      controls.classList.toggle("pointer-events-none", !enrolledChk.checked);
+    });
+
+    statusSel.addEventListener("change", () => {
+      if (statusSel.value === "dropped") {
+        visibleChk.checked = false;
+        visibleChk.disabled = true;
+      } else {
+        visibleChk.disabled = false;
+        visibleChk.checked = true;
+      }
+    });
+  });
+
+  document.getElementById("saveCohortsModalBtn").onclick = async () => {
+    const saveBtn = document.getElementById("saveCohortsModalBtn");
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving...";
+
+    try {
+      const rows = Array.from(modal.querySelectorAll("[data-track-row]"));
+      for (const row of rows) {
+        const enrolledChk = row.querySelector(".cohort-enrolled-chk");
+        const statusSel = row.querySelector(".cohort-status-sel");
+        const visibleChk = row.querySelector(".cohort-visible-chk");
+        const track = enrolledChk.getAttribute("data-track");
+        const enrolled = enrolledChk.checked;
+        const status = statusSel.value;
+        const showOnLb = status === "dropped" ? false : visibleChk.checked;
+
+        const { error } = await supabase.rpc("admin_set_member_enrollment", {
+          p_target_user_id: userId,
+          p_track_label: track,
+          p_enrolled: enrolled,
+          p_status: status,
+          p_show_on_leaderboard: showOnLb
+        });
+        if (error) throw error;
+      }
+
+      modal.classList.add("hidden");
+      showToast(`Updated cohort access & leaderboard visibility for ${alias}!`);
+      await loadAdminRoster(ctx);
+      await loadAuthenticatedDashboard();
+    } catch (err) {
+      showToast(err.message || "Could not update cohort enrollments.", true);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save Cohort Settings";
+    }
+  };
 }
 
 export function openBonusPointsModal(userId, alias, ctx) {

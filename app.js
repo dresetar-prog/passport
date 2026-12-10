@@ -633,7 +633,7 @@ function wireModalDismiss(modal) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal"].forEach((id) => {
+  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal", "adminManageCohortsModal"].forEach((id) => {
     document.getElementById(id)?.classList.add("hidden");
   });
 });
@@ -904,50 +904,102 @@ function renderSessions(sessions) {
   });
 }
 
+function getOrderedTracksForLeaderboard(defaultTrack) {
+  const known = ["Masterclass 5", "Masterclass 4", "Masterclass 3", "Masterclass 2", "Masterclass 1"];
+  const fromData = [
+    defaultTrack,
+    ...(dashboardState?.sessions || []).map(s => s.track_label),
+    ...(dashboardState?.all_sessions || []).map(s => s.track_label)
+  ].filter(Boolean);
+  const merged = Array.from(new Set([...fromData, ...known]));
+  return merged.sort((a, b) => {
+    if (a === defaultTrack) return -1;
+    if (b === defaultTrack) return 1;
+    return b.localeCompare(a, undefined, { numeric: true });
+  });
+}
+
+async function selectLeaderboardTrack(trackLabel) {
+  const container = document.getElementById("leaderboardContainer");
+  if (!container) return;
+  const { data, error } = await supabase.rpc("get_track_leaderboard", { p_track_label: trackLabel });
+  if (error || !data) {
+    showToast(error?.message || "Unable to load standings for " + trackLabel, true);
+    return;
+  }
+  renderLeaderboard(data.standings || [], data.track_label || trackLabel, Boolean(data.is_locked));
+}
+
 function renderLeaderboard(standings, trackLabel, isLocked) {
   const container = document.getElementById("leaderboardContainer");
+  const tracks = getOrderedTracksForLeaderboard(dashboardState?.active_track || trackLabel);
   let visibleCount = 25;
 
   const renderPage = () => {
     const slice = standings.slice(0, visibleCount);
     container.innerHTML = `
       <div class="space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-          <h3 class="text-lg font-extrabold">${isLocked ? "Final Locked Standings" : "Live Cohort Standings"} (${escapeHtml(trackLabel)})</h3>
-          ${isLocked ? `<span class="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">Official Final</span>` : ""}
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-lg font-extrabold">${isLocked ? "Final Standings" : "Live Standings"} • ${escapeHtml(trackLabel)}</h3>
+            ${isLocked
+              ? `<span class="text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 px-2.5 py-1 rounded-full">Official Final</span>`
+              : `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-1 rounded-full">Active Cohort</span>`
+            }
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${tracks.map(t => {
+              const active = t === trackLabel;
+              const isPrimary = t === (dashboardState?.active_track || "Masterclass 5");
+              return `<button type="button" data-lb-track="${escapeHtml(t)}" class="lb-track-pill px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                active
+                  ? "bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+              }">${escapeHtml(t)}${isPrimary ? " ★" : ""}</button>`;
+            }).join("")}
+          </div>
         </div>
+
         <div class="divide-y divide-slate-100 dark:divide-slate-800">
-          ${slice.map(row => `
-            <div class="py-3 px-2 flex items-center justify-between gap-2 ${row.is_me ? "bg-amber-50/70 dark:bg-amber-950/30 rounded-lg" : ""}">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
-                ${row.avatar_url
-                  ? `<img src="${escapeHtml(row.avatar_url)}" alt="" width="28" height="28" loading="lazy" decoding="async" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
-                  : `<span class="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold flex items-center justify-center shrink-0">${escapeHtml((row.alias || "?").slice(0, 1).toUpperCase())}</span>`
-                }
-                ${row.logo_url
-                  ? `<img src="${escapeHtml(row.logo_url)}" alt="" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 p-0.5 shrink-0" />`
-                  : ""
-                }
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
-                    ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
+          ${slice.length === 0
+            ? `<p class="text-xs text-slate-500 py-6 text-center">No public standings recorded for ${escapeHtml(trackLabel)} yet.</p>`
+            : slice.map(row => `
+                <div class="py-3 px-2 flex items-center justify-between gap-2 ${row.is_me ? "bg-amber-50/70 dark:bg-amber-950/30 rounded-lg" : ""}">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
+                    ${row.avatar_url
+                      ? `<img src="${escapeHtml(row.avatar_url)}" alt="" width="28" height="28" loading="lazy" decoding="async" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+                      : `<span class="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold flex items-center justify-center shrink-0">${escapeHtml((row.alias || "?").slice(0, 1).toUpperCase())}</span>`
+                    }
+                    ${row.logo_url
+                      ? `<img src="${escapeHtml(row.logo_url)}" alt="" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 p-0.5 shrink-0" />`
+                      : ""
+                    }
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
+                        ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
+                        ${row.enrollment_status === "graduated" ? '<span class="text-[10px] bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 px-2 py-0.5 rounded-full shrink-0">Graduated</span>' : ""}
+                      </div>
+                      ${row.company_name ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
+                    </div>
+                    ${row.is_checked_in_live
+                      ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>'
+                      : ""
+                    }
                   </div>
-                  ${row.company_name ? `<div class="text-[11px] text-slate-600 dark:text-slate-400 truncate">${escapeHtml(row.company_name)}</div>` : ""}
+                  <span class="text-sm font-extrabold tabular-nums shrink-0">${Number(row.score).toLocaleString()} pts</span>
                 </div>
-                ${row.is_checked_in_live
-                  ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>'
-                  : ""
-                }
-              </div>
-              <span class="text-sm font-extrabold tabular-nums shrink-0">${Number(row.score).toLocaleString()} pts</span>
-            </div>
-          `).join("")}
+              `).join("")
+          }
         </div>
         ${visibleCount < standings.length ? `<div class="pt-2 text-center"><button type="button" id="authLbShowMoreBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Show More (${standings.length - visibleCount} remaining)</button></div>` : ""}
       </div>
     `;
+
+    container.querySelectorAll(".lb-track-pill").forEach(btn => {
+      btn.onclick = () => selectLeaderboardTrack(btn.getAttribute("data-lb-track"));
+    });
 
     document.getElementById("authLbShowMoreBtn")?.addEventListener("click", () => {
       visibleCount += 25;
