@@ -291,7 +291,6 @@ async function handleLiveCheckIn(sessionId, silent = false) {
 }
 
 function organizeProfileTabAccordions() {
-  // Find whichever panel currently contains #smsPrefsForm (works regardless of panel ID)
   const smsForm = document.getElementById("smsPrefsForm");
   const panel = smsForm ? smsForm.closest("section.dash-panel, section[id$='Panel']") : document.getElementById("settingsPanel");
   if (!panel) return;
@@ -305,13 +304,27 @@ function organizeProfileTabAccordions() {
   }
 
   let wrapper = panel.querySelector(":scope > .profile-accordions-wrap");
-  // Collect all card-level divs inside panel (whether direct children or inside a grid/flex container)
+
+  // Only match actual unwrapped content cards—never match an existing .profile-accordion-item or anything inside one
   const candidateCards = Array.from(panel.querySelectorAll("div")).filter(el => {
-    if (el.classList.contains("profile-accordions-wrap") || el.dataset.accordionWrapped || el.closest("[data-accordion-wrapped='1']")) return false;
+    if (
+      el.classList.contains("profile-accordions-wrap") ||
+      el.classList.contains("profile-accordion-item") ||
+      el.dataset.accordionWrapped === "1" ||
+      el.closest(".profile-accordion-item") ||
+      el.closest("[data-accordion-wrapped='1']")
+    ) {
+      return false;
+    }
     const h = el.querySelector(":scope > h3, :scope > div > h3");
     if (!h) return false;
     const t = (h.textContent || "").toLowerCase();
-    return t.includes("program messages") || t.includes("sms notification") || t.includes("pin settings") || t.includes("profile photo");
+    return (
+      t.includes("program messages") ||
+      t.includes("sms notification") ||
+      t.includes("pin settings") ||
+      t.includes("profile photo")
+    );
   });
 
   if (candidateCards.length === 0) return;
@@ -329,6 +342,7 @@ function organizeProfileTabAccordions() {
       if ((smsForm && cardEl.contains(smsForm)) || txt.includes("sms notification")) {
         const isOn = document.getElementById("prefSmsOptIn")?.checked;
         return {
+          key: "sms",
           order: 3,
           title: "SMS Session Reminders",
           subtitle: "Manage text alerts for weekly classes and SuccessWork deadlines.",
@@ -342,6 +356,7 @@ function organizeProfileTabAccordions() {
       if (txt.includes("program messages")) {
         const hasNone = txt.includes("no direct messages");
         return {
+          key: "messages",
           order: 1,
           title: "Program Messages",
           subtitle: "Read direct notes and announcements from your program coordinators.",
@@ -354,6 +369,7 @@ function organizeProfileTabAccordions() {
       }
       if (txt.includes("profile photo") || txt.includes("company logo")) {
         return {
+          key: "branding",
           order: 2,
           title: "Leaderboard Profile & Branding",
           subtitle: "Set your public company name, founder headshot, and company logo.",
@@ -363,6 +379,7 @@ function organizeProfileTabAccordions() {
         };
       }
       return {
+        key: "pin",
         order: 4,
         title: "Sign-In PIN & Security",
         subtitle: "Change or reset your 6-digit numeric PIN for fast sign-in.",
@@ -373,16 +390,25 @@ function organizeProfileTabAccordions() {
     };
 
     candidateCards.forEach(el => {
-      el.dataset.accordionWrapped = "1";
       const meta = getCardMeta(el);
+      // Skip if an accordion with this key already exists
+      if (wrapper.querySelector(`[data-accordion-key="${meta.key}"]`)) {
+        el.remove();
+        return;
+      }
+
+      el.dataset.accordionWrapped = "1";
 
       const accordion = document.createElement("div");
+      accordion.dataset.accordionKey = meta.key;
       accordion.dataset.sortOrder = String(meta.order);
-      accordion.className = "bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition";
+      accordion.className = "profile-accordion-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition";
+
+      // Remove duplicate inner heading so uncollapsing shows only the clean content/form
+      const innerHeading = el.querySelector(":scope > h3, :scope > div > h3");
+      if (innerHeading) innerHeading.remove();
 
       el.className = "p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4";
-      const innerHeading = el.querySelector("h3");
-      if (innerHeading) innerHeading.classList.add("hidden");
       if (!meta.defaultOpen) el.classList.add("hidden");
 
       const badgeHtml = meta.badge
@@ -392,7 +418,7 @@ function organizeProfileTabAccordions() {
       const headerBtn = document.createElement("button");
       headerBtn.type = "button";
       headerBtn.setAttribute("aria-expanded", meta.defaultOpen ? "true" : "false");
-      headerBtn.className = "w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition";
+      headerBtn.className = "profile-accordion-header w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition";
       headerBtn.innerHTML = `
         <div class="min-w-0 space-y-0.5">
           <div class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(meta.title)}</div>
