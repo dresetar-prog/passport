@@ -589,6 +589,7 @@ function setupAdminControls(data) {
           <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="min-w-[180px] flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
           <button type="button" id="reloadAdminRosterBtn" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
+          <button type="button" id="adminBulkEnrollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
           <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Review SuccessWork</button>
         </form>
       </div>
@@ -646,6 +647,11 @@ function setupAdminControls(data) {
     await setRosterExpanded(true);
   };
 
+  document.getElementById("adminBulkEnrollBtn").onclick = async () => {
+    const adminMod = await getAdminModule();
+    await adminMod.openBulkEnrollModal(getAdminCtx());
+  };
+
   document.getElementById("adminReviewSwBtn").onclick = async () => {
     const adminMod = await getAdminModule();
     await adminMod.openAdminSuccessWorkModal(getAdminCtx());
@@ -680,7 +686,7 @@ function wireModalDismiss(modal) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal", "adminManageCohortsModal"].forEach((id) => {
+  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal", "adminManageCohortsModal", "adminBulkEnrollModal"].forEach((id) => {
     document.getElementById(id)?.classList.add("hidden");
   });
 });

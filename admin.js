@@ -633,3 +633,161 @@ export async function openAdminSuccessWorkModal(ctx) {
 
   body.innerHTML = rowsHtml.join("");
 }
+
+export async function openBulkEnrollModal(ctx) {
+  const { supabase, dashboardState, escapeHtml, showToast, wireModalDismiss } = ctx;
+  let modal = document.getElementById("adminBulkEnrollModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "adminBulkEnrollModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4";
+    document.body.appendChild(modal);
+  }
+
+  const allTracks = getAllKnownTracks(ctx);
+  const defaultTrack = allTracks.includes(dashboardState?.active_track) ? dashboardState.active_track : (allTracks[0] || "Masterclass 5");
+
+  modal.classList.remove("hidden");
+  wireModalDismiss(modal);
+
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="min-w-0">
+          <h3 class="text-base font-extrabold">Bulk Enroll Founders into Cohort</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Paste one or more registered member emails separated by commas or new lines.</p>
+        </div>
+        <button type="button" id="closeBulkEnrollBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
+      </div>
+
+      <form id="adminBulkEnrollForm" class="space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="bulkEnrollTrackSelect" class="block text-xs font-bold mb-1">Target Masterclass Cohort *</label>
+            <select id="bulkEnrollTrackSelect" class="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+              ${allTracks.map(t => `<option value="${escapeHtml(t)}" ${t === defaultTrack ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label for="bulkEnrollStatusSelect" class="block text-xs font-bold mb-1">Enrollment Status *</label>
+            <select id="bulkEnrollStatusSelect" class="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+              <option value="active" selected>Active</option>
+              <option value="graduated">Graduated</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer select-none">
+          <input id="bulkEnrollShowLbCheck" type="checkbox" checked class="rounded text-emerald-600" />
+          <span>Show enrolled founders on this Masterclass leaderboard</span>
+        </label>
+
+        <div>
+          <label for="bulkEnrollEmailsInput" class="block text-xs font-bold mb-1">Founder Email Addresses *</label>
+          <textarea id="bulkEnrollEmailsInput" rows="5" required placeholder="founder1@company.com&#10;founder2@company.com, founder3@company.com"
+            class="w-full text-xs font-mono px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"></textarea>
+        </div>
+
+        <div id="bulkEnrollResultBox" class="hidden p-3 rounded-xl border text-xs space-y-1"></div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" id="cancelBulkEnrollBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700">Cancel</button>
+          <button type="submit" id="submitBulkEnrollBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-95">Enroll Founders</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  document.getElementById("closeBulkEnrollBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("cancelBulkEnrollBtn").onclick = () => modal.classList.add("hidden");
+
+  document.getElementById("adminBulkEnrollForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById("submitBulkEnrollBtn");
+    const resultBox = document.getElementById("bulkEnrollResultBox");
+    const track = document.getElementById("bulkEnrollTrackSelect").value;
+    const status = document.getElementById("bulkEnrollStatusSelect").value;
+    const showOnLb = document.getElementById("bulkEnrollShowLbCheck").checked;
+    const rawText = document.getElementById("bulkEnrollEmailsInput").value;
+
+    const emails = Array.from(new Set(
+      rawText
+        .split(/[\s,;]+/)
+        .map(s => s.trim().toLowerCase())
+        .filter(Boolean)
+    ));
+
+    if (!emails.length) {
+      showToast("Enter at least one email address.", true);
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = `Enrolling (${emails.length})...`;
+    resultBox.classList.add("hidden");
+
+    try {
+      const { data: profiles, error: listErr } = await supabase.rpc("admin_list_profiles");
+      if (listErr) throw listErr;
+
+      const byEmail = new Map((profiles || []).map(p => [String(p.email || "").trim().toLowerCase(), p]));
+      const enrolledList = [];
+      const notFoundList = [];
+      const failedList = [];
+
+      for (const email of emails) {
+        const profile = byEmail.get(email);
+        if (!profile) {
+          notFoundList.push(email);
+          continue;
+        }
+        const { error: enrollErr } = await supabase.rpc("admin_set_member_enrollment", {
+          p_target_user_id: profile.id,
+          p_track_label: track,
+          p_enrolled: true,
+          p_status: status,
+          p_show_on_leaderboard: showOnLb
+        });
+        if (enrollErr) {
+          failedList.push(`${email} (${enrollErr.message})`);
+        } else {
+          enrolledList.push(email);
+        }
+      }
+
+      Object.keys(sessionStorage)
+        .filter(k => k.startsWith("passport_public_lb"))
+        .forEach(k => sessionStorage.removeItem(k));
+
+      if (window.__adminRosterOpen) {
+        await loadAdminRoster(ctx);
+      }
+
+      const lines = [];
+      if (enrolledList.length) {
+        lines.push(`<div class="font-extrabold text-emerald-800 dark:text-emerald-300">✓ Enrolled ${enrolledList.length} member${enrolledList.length === 1 ? "" : "s"} into ${escapeHtml(track)} (${escapeHtml(status)}).</div>`);
+      }
+      if (notFoundList.length) {
+        lines.push(`<div class="font-semibold text-amber-800 dark:text-amber-300">⚠ Not registered yet (${notFoundList.length}): ${escapeHtml(notFoundList.join(", "))}</div>`);
+      }
+      if (failedList.length) {
+        lines.push(`<div class="font-semibold text-red-700 dark:text-red-400">✕ Failed (${failedList.length}): ${escapeHtml(failedList.join("; "))}</div>`);
+      }
+
+      resultBox.className = "p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs space-y-1";
+      resultBox.innerHTML = lines.join("");
+
+      if (enrolledList.length && !notFoundList.length && !failedList.length) {
+        modal.classList.add("hidden");
+        showToast(`Enrolled ${enrolledList.length} founder${enrolledList.length === 1 ? "" : "s"} into ${track}!`);
+      } else if (enrolledList.length) {
+        showToast(`Enrolled ${enrolledList.length} of ${emails.length} emails into ${track}.`);
+      }
+    } catch (err) {
+      showToast(err.message || "Bulk enrollment failed.", true);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Enroll Founders";
+    }
+  };
+}
