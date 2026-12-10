@@ -461,7 +461,9 @@ function switchMainView(viewName, data) {
     renderSessions(data.sessions || []);
   } else if (isAdminView && data) {
     renderAdminSessionsList(data);
-    getAdminModule().then(m => m.loadAdminRoster(getAdminCtx()));
+    if (window.__adminRosterOpen) {
+      getAdminModule().then(m => m.loadAdminRoster(getAdminCtx()));
+    }
   }
 }
 
@@ -600,16 +602,48 @@ function setupAdminControls(data) {
       <div id="adminSessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
     </div>
 
-    <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
-      <div id="adminRosterList" class="text-xs text-slate-600 dark:text-slate-400">Loading registered members...</div>
+    <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Registered Members</h4>
+          <p class="text-[11px] text-slate-500">Manage cohort enrollments, Active/Graduated/Dropped status, and leaderboard visibility.</p>
+        </div>
+        <button type="button" id="toggleAdminRosterBtn" aria-expanded="false" aria-controls="adminRosterCollapseBody"
+          class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
+          Show Registered Members
+        </button>
+      </div>
+      <div id="adminRosterCollapseBody" class="hidden">
+        <div id="adminRosterList" class="text-xs text-slate-600 dark:text-slate-400">Loading registered members...</div>
+      </div>
     </div>
   `;
 
   renderAdminSessionsList(data);
 
+  const setRosterExpanded = async (open) => {
+    window.__adminRosterOpen = open;
+    const body = document.getElementById("adminRosterCollapseBody");
+    const toggleBtn = document.getElementById("toggleAdminRosterBtn");
+    if (body) body.classList.toggle("hidden", !open);
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      toggleBtn.textContent = open ? "Hide Registered Members" : "Show Registered Members";
+    }
+    if (open) {
+      const adminMod = await getAdminModule();
+      await adminMod.loadAdminRoster(getAdminCtx());
+    }
+  };
+
+  document.getElementById("toggleAdminRosterBtn").onclick = () => setRosterExpanded(!window.__adminRosterOpen);
+
+  if (window.__adminRosterOpen) {
+    setRosterExpanded(true);
+  }
+
   document.getElementById("reloadAdminRosterBtn").onclick = async () => {
-    const adminMod = await getAdminModule();
-    await adminMod.loadAdminRoster(getAdminCtx());
+    await setRosterExpanded(true);
   };
 
   document.getElementById("adminReviewSwBtn").onclick = async () => {
