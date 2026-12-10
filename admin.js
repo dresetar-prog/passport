@@ -74,16 +74,32 @@ export function openEditSessionModal(s, ctx) {
           </div>
         </div>
         <div>
+          <label class="block text-xs font-bold mb-1">Session Agenda &amp; Description</label>
+          <textarea id="editSessDesc" rows="2" placeholder="Agenda and session details will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.description || "Agenda and session details will be posted prior to class.")}</textarea>
+        </div>
+        <div>
           <label class="block text-xs font-bold mb-1">Zoom Join URL</label>
           <input id="editSessZoom" type="url" placeholder="https://us02web.zoom.us/j/..." value="${escapeHtml(s.zoom_join_url || "")}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1">Slides (PDF Upload or URL)</label>
+            <input id="editSessSlidesUrl" type="url" placeholder="https://... or upload PDF below" value="${escapeHtml(s.slides_pdf_url || "")}" class="w-full text-xs px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 mb-1" />
+            <input id="editSessSlidesFile" type="file" accept=".pdf" class="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-800 file:font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Workbook (PDF Upload or URL)</label>
+            <input id="editSessWorkbookUrl" type="url" placeholder="https://... or upload PDF below" value="${escapeHtml(s.workbook_pdf_url || "")}" class="w-full text-xs px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 mb-1" />
+            <input id="editSessWorkbookFile" type="file" accept=".pdf" class="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-800 file:font-bold" />
+          </div>
+        </div>
         <div>
           <label class="block text-xs font-bold mb-1">SuccessWork Prompt</label>
-          <textarea id="editSessSw" rows="3" placeholder="Enter SuccessWork prompt..." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.successwork_prompt || "")}</textarea>
+          <textarea id="editSessSw" rows="2" placeholder="SuccessWork prompt will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.successwork_prompt || "")}</textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancelEditSessionBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
-          <button type="submit" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Save Session</button>
+          <button type="submit" id="saveEditSessionBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Save Session</button>
         </div>
       </form>
     </div>
@@ -94,26 +110,57 @@ export function openEditSessionModal(s, ctx) {
 
   document.getElementById("adminEditSessionForm").onsubmit = async (e) => {
     e.preventDefault();
-    const startsIso = new Date(document.getElementById("editSessStart").value).toISOString();
-    const endsIso = new Date(document.getElementById("editSessEnd").value).toISOString();
+    const saveBtn = document.getElementById("saveEditSessionBtn");
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving...";
 
-    const { error } = await supabase.rpc("admin_update_session", {
-      p_session_id: s.id,
-      p_title: document.getElementById("editSessTitle").value.trim(),
-      p_starts_at: startsIso,
-      p_ends_at: endsIso,
-      p_zoom_join_url: document.getElementById("editSessZoom").value.trim(),
-      p_successwork_prompt: document.getElementById("editSessSw").value.trim()
-    });
+    try {
+      const startsIso = new Date(document.getElementById("editSessStart").value).toISOString();
+      const endsIso = new Date(document.getElementById("editSessEnd").value).toISOString();
+      let slidesUrl = document.getElementById("editSessSlidesUrl").value.trim();
+      let workbookUrl = document.getElementById("editSessWorkbookUrl").value.trim();
 
-    if (error) {
-      showToast(error.message, true);
-    } else {
+      const slidesFile = document.getElementById("editSessSlidesFile")?.files?.[0];
+      if (slidesFile) {
+        const path = `${s.id}/slides-${Date.now()}.pdf`;
+        const { error: upErr } = await supabase.storage.from("session-materials").upload(path, slidesFile, { upsert: true, contentType: "application/pdf" });
+        if (upErr) throw upErr;
+        slidesUrl = supabase.storage.from("session-materials").getPublicUrl(path).data.publicUrl;
+      }
+
+      const workbookFile = document.getElementById("editSessWorkbookFile")?.files?.[0];
+      if (workbookFile) {
+        const path = `${s.id}/workbook-${Date.now()}.pdf`;
+        const { error: upErr } = await supabase.storage.from("session-materials").upload(path, workbookFile, { upsert: true, contentType: "application/pdf" });
+        if (upErr) throw upErr;
+        workbookUrl = supabase.storage.from("session-materials").getPublicUrl(path).data.publicUrl;
+      }
+
+      const { error } = await supabase.rpc("admin_update_session", {
+        p_session_id: s.id,
+        p_title: document.getElementById("editSessTitle").value.trim(),
+        p_starts_at: startsIso,
+        p_ends_at: endsIso,
+        p_zoom_join_url: document.getElementById("editSessZoom").value.trim(),
+        p_successwork_prompt: document.getElementById("editSessSw").value.trim(),
+        p_description: document.getElementById("editSessDesc").value.trim(),
+        p_slides_pdf_url: slidesUrl,
+        p_workbook_pdf_url: workbookUrl
+      });
+      if (error) throw error;
+
       modal.classList.add("hidden");
       showToast(`Saved changes to ${s.id}!`);
       await loadAuthenticatedDashboard();
+    } catch (err) {
+      showToast(err.message || "Could not save session.", true);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save Session";
     }
   };
+
+
 }
 
 export async function loadAdminRoster(ctx) {
@@ -790,4 +837,103 @@ export async function openBulkEnrollModal(ctx) {
       submitBtn.textContent = "Enroll Founders";
     }
   };
+}
+
+export async function loadAdminOutcomesReport(ctx) {
+  const { supabase, escapeHtml } = ctx;
+  const container = document.getElementById("adminOutcomesList");
+  if (!container) return;
+
+  const allTracks = getAllKnownTracks(ctx);
+  let selectedTrack = "ALL";
+  let onlyPositive = true;
+
+  const { data, error } = await supabase.rpc("admin_list_survey_outcomes", { p_track_label: null });
+  if (error) {
+    container.innerHTML = `<p class="text-xs text-red-700 font-semibold">${escapeHtml(error.message)}</p>`;
+    return;
+  }
+
+  const rows = data || [];
+
+  const renderOutcomes = () => {
+    const filtered = rows.filter(r => {
+      if (selectedTrack !== "ALL" && r.track_label !== selectedTrack) return false;
+      if (onlyPositive && r.cash_receipts_trend !== "higher" && Number(r.new_ft_hires_count || 0) <= 0) return false;
+      return true;
+    });
+
+    const higherCount = filtered.filter(r => r.cash_receipts_trend === "higher").length;
+    const totalHires = filtered.reduce((acc, r) => acc + Math.max(0, Number(r.new_ft_hires_count || 0)), 0);
+
+    container.innerHTML = `
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Higher Cash Receipts: ${higherCount}</span>
+            <span class="px-2.5 py-1 rounded-full font-extrabold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">New FT W-2 Hires: ${totalHires}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="outcomesTrackFilter" aria-label="Filter outcomes by Masterclass" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+              <option value="ALL" ${selectedTrack === "ALL" ? "selected" : ""}>All Cohorts</option>
+              ${allTracks.map(t => `<option value="${escapeHtml(t)}" ${selectedTrack === t ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
+            </select>
+            <label class="flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+              <input id="outcomesPositiveOnlyCheck" type="checkbox" ${onlyPositive ? "checked" : ""} class="rounded text-emerald-600" />
+              <span>Only Higher Receipts or New Hires</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-950/40">
+          ${filtered.length === 0
+            ? `<div class="p-4 text-xs text-slate-600 dark:text-slate-400">No survey outcome records match this filter yet.</div>`
+            : filtered.map(r => {
+                const sessDate = new Date(r.session_starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                const trendMap = {
+                  higher: `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">↑ Higher 7-Day Cash Receipts</span>`,
+                  same: `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">→ Same Cash Receipts</span>`,
+                  lower: `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">↓ Lower Cash Receipts</span>`,
+                  none: `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">No Receipts Either Period</span>`,
+                  unsure: `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Receipts: Not Sure</span>`
+                };
+                const trendBadge = trendMap[r.cash_receipts_trend] || "";
+                const hiresVal = Number(r.new_ft_hires_count || 0);
+                const hiresBadge = hiresVal > 0
+                  ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">+${hiresVal} New FT W-2 Hire${hiresVal === 1 ? "" : "s"}</span>`
+                  : "";
+                return `
+                  <div class="px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="min-w-0 space-y-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-extrabold">${escapeHtml(r.public_alias)}</span>
+                        <span class="text-[11px] text-slate-500">(${escapeHtml(r.email)})</span>
+                      </div>
+                      <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                        ${escapeHtml(r.track_label)} • ${escapeHtml(r.session_title)} • Week of ${escapeHtml(sessDate)}
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      ${trendBadge}
+                      ${hiresBadge}
+                    </div>
+                  </div>
+                `;
+              }).join("")
+          }
+        </div>
+      </div>
+    `;
+
+    document.getElementById("outcomesTrackFilter")?.addEventListener("change", (e) => {
+      selectedTrack = e.target.value;
+      renderOutcomes();
+    });
+    document.getElementById("outcomesPositiveOnlyCheck")?.addEventListener("change", (e) => {
+      onlyPositive = e.target.checked;
+      renderOutcomes();
+    });
+  };
+
+  renderOutcomes();
 }

@@ -668,6 +668,22 @@ function setupAdminControls(data) {
         <div id="adminRosterList" class="text-xs text-slate-600 dark:text-slate-400">Loading registered members...</div>
       </div>
     </div>
+
+    <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Growth &amp; Hiring Outcomes</h4>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Track 7-day cash receipts and W-2 hires.</p>
+        </div>
+        <button type="button" id="toggleAdminOutcomesBtn" aria-expanded="false" aria-controls="adminOutcomesCollapseBody"
+          class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
+          Show Growth &amp; Hiring Report
+        </button>
+      </div>
+      <div id="adminOutcomesCollapseBody" class="hidden">
+        <div id="adminOutcomesList" class="text-xs text-slate-600 dark:text-slate-400">Loading outcomes report...</div>
+      </div>
+    </div>
   `;
 
   const setSessionsExpanded = (open) => {
@@ -715,6 +731,27 @@ function setupAdminControls(data) {
     await setRosterExpanded(true);
   };
 
+  const setOutcomesExpanded = async (open) => {
+    window.__adminOutcomesOpen = open;
+    const body = document.getElementById("adminOutcomesCollapseBody");
+    const toggleBtn = document.getElementById("toggleAdminOutcomesBtn");
+    if (body) body.classList.toggle("hidden", !open);
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      toggleBtn.textContent = open ? "Hide Growth & Hiring Report" : "Show Growth & Hiring Report";
+    }
+    if (open) {
+      const adminMod = await getAdminModule();
+      await adminMod.loadAdminOutcomesReport(getAdminCtx());
+    }
+  };
+
+  document.getElementById("toggleAdminOutcomesBtn").onclick = () => setOutcomesExpanded(!window.__adminOutcomesOpen);
+
+  if (window.__adminOutcomesOpen) {
+    setOutcomesExpanded(true);
+  }
+
   document.getElementById("adminBulkEnrollBtn").onclick = async () => {
     const adminMod = await getAdminModule();
     await adminMod.openBulkEnrollModal(getAdminCtx());
@@ -754,7 +791,7 @@ function wireModalDismiss(modal) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal", "adminManageCohortsModal", "adminBulkEnrollModal"].forEach((id) => {
+  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal", "adminManageCohortsModal", "adminBulkEnrollModal", "surveyMethodologyModal"].forEach((id) => {
     document.getElementById(id)?.classList.add("hidden");
   });
 });
@@ -817,6 +854,10 @@ function openSurveyModal(s) {
   document.getElementById("selectedNpsScore").value = "";
   document.querySelectorAll(".nps-score-btn").forEach(x => x.classList.remove("bg-amber-600", "text-white"));
   document.getElementById("surveyCommentInput").value = "";
+  const cashSel = document.getElementById("surveyCashReceiptsSelect");
+  if (cashSel) cashSel.value = "";
+  const hiresSel = document.getElementById("surveyNewHiresSelect");
+  if (hiresSel) hiresSel.value = "0";
   validateSurveyForm();
   document.getElementById("surveyModal").classList.remove("hidden");
 }
