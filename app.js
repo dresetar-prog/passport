@@ -1026,13 +1026,22 @@ function renderSessions(sessions) {
 }
 
 function getOrderedTracksForLeaderboard(defaultTrack) {
-  const known = ["Masterclass 5", "Masterclass 4", "Masterclass 3", "Masterclass 2", "Masterclass 1"];
-  const fromData = [
+  const isAdmin = dashboardState?.role === "admin";
+  const enrolledTracks = [
     defaultTrack,
-    ...(dashboardState?.sessions || []).map(s => s.track_label),
-    ...(dashboardState?.all_sessions || []).map(s => s.track_label)
-  ].filter(Boolean);
-  const merged = Array.from(new Set([...fromData, ...known]));
+    ...(dashboardState?.assigned_tracks || []),
+    ...(dashboardState?.sessions || []).map(s => s.track_label)
+  ].filter(t => t && t !== "ALL");
+
+  const pool = isAdmin
+    ? [
+        ...enrolledTracks,
+        ...(dashboardState?.all_sessions || []).map(s => s.track_label).filter(Boolean),
+        "Masterclass 5", "Masterclass 4", "Masterclass 3", "Masterclass 2", "Masterclass 1"
+      ]
+    : enrolledTracks;
+
+  const merged = Array.from(new Set(pool));
   return merged.sort((a, b) => {
     if (a === defaultTrack) return -1;
     if (b === defaultTrack) return 1;
@@ -1069,6 +1078,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
               : `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-1 rounded-full">Active Cohort</span>`
             }
           </div>
+          ${tracks.length > 1 ? `
           <div class="flex flex-wrap items-center gap-1.5">
             ${tracks.map(t => {
               const active = t === trackLabel;
@@ -1079,7 +1089,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
               }">${escapeHtml(t)}${isPrimary ? " ★" : ""}</button>`;
             }).join("")}
-          </div>
+          </div>` : ""}
         </div>
 
         <div class="divide-y divide-slate-100 dark:divide-slate-800">
