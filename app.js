@@ -265,6 +265,10 @@ async function handleLiveCheckIn(sessionId, silent = false) {
 }
 
 async function loadAuthenticatedDashboard() {
+  if (!window.__signInLoggedThisTab) {
+    window.__signInLoggedThisTab = true;
+    ensureSupabase().then(sb => sb.rpc("log_user_sign_in", { p_metadata: { user_agent: navigator.userAgent } }).catch(() => {}));
+  }
   await ensureSupabase();
   const { data, error } = await supabase.rpc("get_member_dashboard");
   if (error || !data) {
@@ -544,7 +548,21 @@ function renderAdminSessionsList(data) {
       <div class="min-w-0">
         <div class="text-[11px] font-bold text-amber-700 dark:text-amber-400">${escapeHtml(s.track_label)} • ${formatSessionStartPT(s.starts_at)}</div>
         <div class="text-xs font-extrabold truncate">${escapeHtml(s.title)}</div>
-      </div>
+          <div class="flex flex-wrap items-center gap-1 pt-1">
+            ${s.description && !String(s.description).startsWith("Agenda and session details will be posted")
+              ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Agenda</span>`
+              : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Placeholder Agenda</span>`}
+            ${s.slides_pdf_url
+              ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Slides PDF</span>`
+              : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Slides</span>`}
+            ${s.workbook_pdf_url
+              ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Workbook PDF</span>`
+              : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Workbook</span>`}
+            ${s.zoom_join_url
+              ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">✓ Zoom</span>`
+              : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Zoom Pending</span>`}
+          </div>
+        </div>
       <button type="button" data-sid="${escapeHtml(s.id)}" class="admin-tab-edit-sess shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Edit</button>
     </div>
   `).join("");
