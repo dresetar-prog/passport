@@ -450,7 +450,7 @@ function organizeProfileTabAccordions() {
     );
     sortedAccordions.forEach(node => wrapper.appendChild(node));
   } finally {
-    delete panel.dataset.organizing; if (typeof enhanceProfileSavedStates === 'function') enhanceProfileSavedStates(); if (typeof syncProgramMessagesCollapse === 'function') syncProgramMessagesCollapse();
+    delete panel.dataset.organizing; if (typeof enhanceProfileSavedStates === 'function') enhanceProfileSavedStates(); if (typeof syncProgramMessagesCollapse === 'function') syncProgramMessagesCollapse(); if (typeof syncSmsStatusBadge === 'function') syncSmsStatusBadge();
   }
 }
 
@@ -2279,3 +2279,101 @@ function syncProgramMessagesCollapse() {
     }
   });
 }
+
+// Sync SMS On/Off pill with #prefSmsOptIn state (async load, checkbox toggle, and form submit)
+function syncSmsStatusBadge() {
+  const smsAcc = document.querySelector("[data-accordion-key='sms']");
+  const optIn = document.getElementById("prefSmsOptIn");
+  const phoneInput = document.getElementById("prefPhone");
+  if (!smsAcc || !optIn) return;
+  const pill = smsAcc.querySelector(".profile-accordion-header span.rounded-full");
+  if (!pill) return;
+  const isOn = Boolean(optIn.checked);
+  const hasPhone = (phoneInput?.value || "").replace(/\D/g, "").length >= 10;
+  if (isOn) {
+    pill.textContent = hasPhone ? "SMS On ✓" : "SMS On";
+    pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
+  } else {
+    pill.textContent = "SMS Off";
+    pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400";
+  }
+}
+
+// Remember active dashboard tab across window minimize / token refresh / dashboard reloads
+(function initPersistentDashboardTab() {
+  const STORAGE_KEY = "ff_active_dash_tab";
+
+  const activateTabById = (tabId) => {
+    if (!tabId) return;
+    const targetBtn = document.querySelector(`.dash-tab-btn[data-tab="${tabId}"]`);
+    const targetPanel = document.getElementById(tabId);
+    if (!targetBtn || !targetPanel) return;
+
+    document.querySelectorAll(".dash-tab-btn").forEach(b => {
+      const active = b.dataset.tab === tabId;
+      b.classList.toggle("bg-brand-charcoal", active);
+      b.classList.toggle("dark:bg-amber-600", active);
+      b.classList.toggle("text-white", active);
+      b.classList.toggle("font-bold", active);
+      b.classList.toggle("shadow-sm", active);
+      b.classList.toggle("bg-white", !active);
+      b.classList.toggle("dark:bg-slate-900", !active);
+      b.classList.toggle("text-slate-600", !active);
+      b.classList.toggle("dark:text-slate-300", !active);
+      b.classList.toggle("font-semibold", !active);
+      b.classList.toggle("border", !active);
+      b.classList.toggle("border-slate-200", !active);
+      b.classList.toggle("dark:border-slate-800", !active);
+    });
+
+    document.querySelectorAll(".dash-panel").forEach(p => {
+      p.classList.toggle("hidden", p.id !== tabId);
+    });
+  };
+
+  const wire = () => {
+    // Save tab whenever user clicks any nav tab button
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest(".dash-tab-btn");
+      if (btn && btn.dataset.tab) {
+        try { sessionStorage.setItem(STORAGE_KEY, btn.dataset.tab); } catch (_) {}
+      }
+    }, true);
+
+    // Watch dashboardView/panels so if loadAuthenticatedDashboard resets panels to sessionsPanel on window focus, restore saved tab
+    const dashView = document.getElementById("dashboardView");
+    if (dashView) {
+      const tabObs = new MutationObserver(() => {
+        if (dashView.classList.contains("hidden")) return;
+        let savedTab = null;
+        try { savedTab = sessionStorage.getItem(STORAGE_KEY); } catch (_) {}
+        if (!savedTab || savedTab === "sessionsPanel") return;
+        const savedPanel = document.getElementById(savedTab);
+        const sessionsPanel = document.getElementById("sessionsPanel");
+        // Only restore if sessionsPanel was force-shown while savedPanel was hidden by a background reload
+        if (savedPanel && sessionsPanel && !sessionsPanel.classList.contains("hidden") && savedPanel.classList.contains("hidden")) {
+          activateTabById(savedTab);
+        }
+      });
+      tabObs.observe(dashView, { attributes: true, subtree: true, attributeFilter: ["class"] });
+    }
+
+    // Wire SMS checkbox & form submit listeners for instant pill sync
+    const optIn = document.getElementById("prefSmsOptIn");
+    const smsForm = document.getElementById("smsPrefsForm");
+    if (optIn) optIn.addEventListener("change", syncSmsStatusBadge);
+    if (smsForm) {
+      smsForm.addEventListener("submit", () => {
+        setTimeout(syncSmsStatusBadge, 400);
+        setTimeout(syncSmsStatusBadge, 1200);
+      });
+    }
+    syncSmsStatusBadge();
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", wire);
+  } else {
+    wire();
+  }
+})();
