@@ -1,4 +1,8 @@
-﻿import {
+﻿function formatPinForAuth(rawPin) {
+  const clean = String(rawPin || "").trim();
+  return /^\d{4}$/.test(clean) ? `ff${clean}` : clean;
+}
+import {
   getSessionWindow,
   getSessionWindowFromServer,
   formatShortDatePT,
@@ -1679,7 +1683,7 @@ function setupKnowledgeChatWidget() {
         signInSubmitBtn.textContent = "Signing In...";
         const { error } = await supabase.auth.signInWithPassword({
           email,
-          password: pin
+          password: formatPinForAuth(pin)
         });
         if (error) {
           if (/not confirmed/i.test(error.message || "")) {
@@ -1870,7 +1874,7 @@ function ensureMemberPinCard() {
       showToast("Please enter exactly 6 numeric digits.", true);
       return;
     }
-    const { error } = await supabase.auth.updateUser({ password: newPin });
+    const { error } = await supabase.auth.updateUser({ password: formatPinForAuth(newPin) });
     if (error) showToast(error.message, true);
     else {
       document.getElementById("newMemberPinInput").value = "";
