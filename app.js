@@ -450,7 +450,7 @@ function organizeProfileTabAccordions() {
     );
     sortedAccordions.forEach(node => wrapper.appendChild(node));
   } finally {
-    delete panel.dataset.organizing;
+    delete panel.dataset.organizing; if (typeof enhanceProfileSavedStates === 'function') enhanceProfileSavedStates();
   }
 }
 
@@ -2158,3 +2158,109 @@ function ensureBrandingCard() {
     attach();
   }
 })();
+
+// Render saved-state summary + "Update" button for Profile Branding and 4-Digit PIN
+function enhanceProfileSavedStates() {
+  const profile = window.currentUserProfile || {};
+  const brandingInput = document.getElementById("brandingCompanyInput");
+  const saveBrandingBtn = document.getElementById("saveBrandingBtn");
+  const avatarUrl = profile.avatar_url || "";
+  const logoUrl = profile.company_logo_url || profile.logo_url || "";
+  const companyName = (profile.public_alias || profile.company_name || "").trim();
+
+  // Pre-fill Company Name input if currently empty
+  if (brandingInput && companyName && !brandingInput.value) {
+    brandingInput.value = companyName;
+  }
+
+  // 1) Branding Saved Summary + Update toggle
+  if (saveBrandingBtn) {
+    const brandingBody = saveBrandingBtn.closest("[data-accordion-key='branding'] > div, .space-y-4");
+    const hasSavedBranding = Boolean(avatarUrl || logoUrl || (companyName && companyName !== "Member"));
+
+    // Update accordion pill badge if saved
+    const brandingAcc = document.querySelector("[data-accordion-key='branding']");
+    if (brandingAcc && hasSavedBranding) {
+      const pill = brandingAcc.querySelector(".profile-accordion-header span.rounded-full");
+      if (pill) {
+        pill.textContent = "Saved ✓";
+        pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
+      }
+    }
+
+    if (brandingBody && hasSavedBranding && !brandingBody.dataset.savedViewInit) {
+      brandingBody.dataset.savedViewInit = "1";
+
+      // Wrap existing edit controls in a toggleable container
+      const editWrap = document.createElement("div");
+      editWrap.className = "branding-edit-fields hidden space-y-4";
+      Array.from(brandingBody.children).forEach(ch => editWrap.appendChild(ch));
+
+      const summaryWrap = document.createElement("div");
+      summaryWrap.className = "branding-saved-summary space-y-4";
+      summaryWrap.innerHTML = `
+        <div class="flex flex-wrap items-center gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+          ${avatarUrl ? `<div class="flex items-center gap-2.5"><img src="${escapeHtml(avatarUrl)}" alt="Founder Headshot" class="w-12 h-12 rounded-full object-cover border border-slate-300 dark:border-slate-600" /><div><div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Headshot</div><div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">Uploaded ✓</div></div></div>` : ""}
+          ${logoUrl ? `<div class="flex items-center gap-2.5"><img src="${escapeHtml(logoUrl)}" alt="Company Logo" class="w-12 h-12 rounded-xl object-contain bg-white p-1 border border-slate-300 dark:border-slate-600" /><div><div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Company Logo</div><div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">Uploaded ✓</div></div></div>` : ""}
+          ${companyName ? `<div class="min-w-0"><div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Company Name</div><div class="text-sm font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(companyName)}</div></div>` : ""}
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button type="button" class="toggle-branding-edit-btn px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+            Update Photo, Logo &amp; Name
+          </button>
+        </div>
+      `;
+
+      const cancelEditBtn = document.createElement("button");
+      cancelEditBtn.type = "button";
+      cancelEditBtn.className = "ml-2 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition";
+      cancelEditBtn.textContent = "Cancel";
+      saveBrandingBtn.insertAdjacentElement("afterend", cancelEditBtn);
+
+      summaryWrap.querySelector(".toggle-branding-edit-btn")?.addEventListener("click", () => {
+        summaryWrap.classList.add("hidden");
+        editWrap.classList.remove("hidden");
+      });
+      cancelEditBtn.addEventListener("click", () => {
+        editWrap.classList.add("hidden");
+        summaryWrap.classList.remove("hidden");
+      });
+
+      brandingBody.appendChild(summaryWrap);
+      brandingBody.appendChild(editWrap);
+    }
+  }
+
+  // 2) 4-Digit PIN Active Summary + "Update PIN" toggle
+  const pinAcc = document.querySelector("[data-accordion-key='pin']");
+  if (pinAcc) {
+    const pill = pinAcc.querySelector(".profile-accordion-header span.rounded-full");
+    if (pill) {
+      pill.textContent = "PIN Set ✓";
+      pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
+    }
+    const pinBody = pinAcc.querySelector("[data-accordion-wrapped='1']");
+    const pinForm = pinBody?.querySelector("form, div");
+    if (pinBody && pinForm && !pinBody.dataset.pinSavedInit) {
+      pinBody.dataset.pinSavedInit = "1";
+      pinForm.classList.add("hidden");
+
+      const pinSummary = document.createElement("div");
+      pinSummary.className = "flex flex-wrap items-center justify-between gap-3";
+      pinSummary.innerHTML = `
+        <div class="text-xs text-slate-600 dark:text-slate-300">
+          Your <strong>4-digit sign-in PIN</strong> (<span class="font-mono tracking-widest">••••</span>) is active for fast sign-in.
+        </div>
+        <button type="button" class="toggle-pin-edit-btn px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+          Update PIN
+        </button>
+      `;
+      pinSummary.querySelector(".toggle-pin-edit-btn")?.addEventListener("click", () => {
+        pinSummary.classList.add("hidden");
+        pinForm.classList.remove("hidden");
+        pinForm.querySelector("input")?.focus();
+      });
+      pinBody.prepend(pinSummary);
+    }
+  }
+}
