@@ -16,3 +16,11 @@ transcribe*.py
 finish_transcripts.py
 transcript_video_*.txt
 video_summaries.md
+
+input.css
+
+package.json
+
+package-lock.json
+
+lighthouse-report.html

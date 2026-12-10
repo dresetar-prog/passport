@@ -9,6 +9,10 @@
   <title>Passport Community | Founders First CDC</title>
   <meta name="description" content="Founders First CDC Passport Community cohort portal for 90-minute sessions, check-ins, SuccessWork, and live standings." />
 
+  <!-- Preconnect to external origins for faster TLS handshake -->
+  <link rel="preconnect" href="https://fswpydvpmymyfwehzjqp.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://esm.sh" crossorigin />
+
   <link rel="icon" type="image/png" href="./Passport%20Community_Black.png" />
   <link rel="apple-touch-icon" href="./Passport%20Community_Black.png" />
 
@@ -19,26 +23,7 @@
   <meta property="og:image" content="https://leaderboard.foundersfirstcdc.org/Passport%20Community_Black.png" />
 
   <link rel="stylesheet" href="./fonts/fonts.css" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'media',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              charcoal: '#111827',
-              slate: '#F8FAFC',
-              gold: '#D97706'
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <script src="https://cdn.tailwindcss.com"></script><script>tailwind.config={darkMode:"media",theme:{extend:{fontFamily:{sans:['"Plus Jakarta Sans"',"system-ui","sans-serif"]},colors:{brand:{charcoal:"#111827",slate:"#F8FAFC",gold:"#D97706"}}}}}</script>
 </head>
 <body class="bg-brand-slate dark:bg-slate-950 text-brand-charcoal dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors">
 
@@ -46,7 +31,7 @@
     <div class="max-w-6xl mx-auto px-4 sm:px-6 min-h-16 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2">
       <a href="./" class="flex items-center gap-2.5 sm:gap-3 min-w-0" title="Passport Community home">
         <div class="bg-white px-2 py-1 rounded-lg shrink-0 shadow-2xs">
-          <img src="./Passport%20Community_Black.png" alt="Passport Community Logo" class="h-8 sm:h-9 w-auto object-contain" />
+          <img src="./Passport%20Community_Black.png" alt="Passport Community Logo" width="120" height="36" decoding="async" class="h-8 sm:h-9 w-auto object-contain" />
         </div>
         <div class="flex flex-col border-l border-slate-200 dark:border-slate-700 pl-2.5 sm:pl-3 truncate">
           <span class="text-xs font-extrabold tracking-tight text-brand-charcoal dark:text-white leading-none truncate">Founders First CDC</span>
@@ -78,108 +63,117 @@
         </div>
 
         <div class="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 mb-5">
-  <button type="button" id="tabSignInBtn" class="flex-1 py-2.5 rounded-lg text-xs font-extrabold bg-brand-charcoal text-white shadow-sm transition">Sign In</button>
-  <button type="button" id="tabSignUpBtn" class="flex-1 py-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition">Create Account</button>
-</div>
+          <button type="button" id="tabSignInBtn" class="flex-1 py-2.5 rounded-lg text-xs font-extrabold bg-brand-charcoal text-white shadow-sm transition">Sign In</button>
+          <button type="button" id="tabSignUpBtn" class="flex-1 py-2.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition">Create Account</button>
+        </div>
 
-<!-- TAB 1: RETURNING USER SIGN IN -->
-<form id="signInForm" class="space-y-4">
-  <div>
-    <label for="signInEmail" class="block text-xs font-bold mb-1">Work or Personal Email *</label>
-    <input id="signInEmail" type="email" required placeholder="founder@company.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
-  </div>
+        <!-- TAB 1: RETURNING USER SIGN IN -->
+        <form id="signInForm" class="space-y-4">
+          <div>
+            <label for="signInEmail" class="block text-xs font-bold mb-1">Work or Personal Email *</label>
+            <input id="signInEmail" type="email" required placeholder="founder@company.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+          </div>
 
-  <div id="signInPinWrap">
-    <div class="flex items-center justify-between mb-1">
-      <label for="signInPin" class="block text-xs font-bold">6-Digit PIN *</label>
-      <button type="button" id="toggleEmailCodeBtn" class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline">Sign in with email code</button>
-    </div>
-    <input id="signInPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
-  </div>
+          <div id="signInPinWrap">
+            <div class="flex items-center justify-between mb-1">
+              <label for="signInPin" class="block text-xs font-bold">6-Digit PIN *</label>
+              <button type="button" id="toggleEmailCodeBtn" class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline">Sign in with email code</button>
+            </div>
+            <input id="signInPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
+          </div>
 
-  <!-- Optional Email Code Recovery inside Sign In -->
-  <div id="signInOtpRecoveryWrap" class="hidden space-y-3 p-3.5 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
-    <div class="flex items-center justify-between">
-      <span class="text-xs font-extrabold text-amber-900 dark:text-amber-300">One-Time Email Code Sign In</span>
-      <button type="button" id="backToPinSignInBtn" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:underline">Use PIN instead</button>
-    </div>
-    <div id="signInOtpCodeEntry" class="hidden space-y-1.5">
-      <label for="signInOtpInput" class="block text-xs font-bold">Enter 8-Digit Code Sent to Your Email *</label>
-      <input id="signInOtpInput" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="12345678" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono tracking-[0.35em] text-center" />
-      <p id="signInOtpError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
-      <div class="flex items-center justify-between pt-1">
-        <button type="button" id="resendSignInCodeBtn" class="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50 disabled:no-underline">Resend code</button>
-        <span class="text-[11px] text-slate-500">Code is 8 digits — check your spam folder if it doesn't arrive.</span>
-      </div>
-    </div>
-  </div>
+          <!-- Optional Email Code Recovery inside Sign In -->
+          <div id="signInOtpRecoveryWrap" class="hidden space-y-3 p-3.5 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-amber-900 dark:text-amber-300">One-Time Email Code Sign In</span>
+              <button type="button" id="backToPinSignInBtn" class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:underline">Use PIN instead</button>
+            </div>
+            <div id="signInOtpCodeEntry" class="hidden space-y-1.5">
+              <label for="signInOtpInput" class="block text-xs font-bold">Enter 8-Digit Code Sent to Your Email *</label>
+              <input id="signInOtpInput" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="12345678" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono tracking-[0.35em] text-center" />
+              <p id="signInOtpError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
+              <div class="flex items-center justify-between pt-1">
+                <button type="button" id="resendSignInCodeBtn" class="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50 disabled:no-underline">Resend code</button>
+                <span class="text-[11px] text-slate-500">Code is 8 digits — check your spam folder if it doesn't arrive.</span>
+              </div>
+            </div>
+          </div>
 
-  <p id="signInFormError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
-  <div id="unverifiedBox" class="hidden space-y-2 p-3 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
-    <p class="text-xs font-semibold text-amber-900 dark:text-amber-300">Please verify your email first — your account isn't active yet.</p>
-    <button type="button" id="resendVerifyCodeBtn" class="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50 disabled:no-underline">Resend verification code</button>
-  </div>
+          <p id="signInFormError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
+          <div id="unverifiedBox" class="hidden space-y-2 p-3 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
+            <p class="text-xs font-semibold text-amber-900 dark:text-amber-300">Please verify your email first — your account isn't active yet.</p>
+            <button type="button" id="resendVerifyCodeBtn" class="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50 disabled:no-underline">Resend verification code</button>
+          </div>
 
-  <button id="signInSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-charcoal hover:bg-slate-800 text-white font-extrabold text-sm transition">
-    Sign In
-  </button>
-</form>
+          <button id="signInSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-charcoal hover:bg-slate-800 text-white font-extrabold text-sm transition">
+            Sign In
+          </button>
+        </form>
 
-<!-- TAB 2: NEW MEMBER CREATE ACCOUNT -->
-<form id="signUpForm" class="hidden space-y-4">
-  <div>
-    <label for="signUpEmail" class="block text-xs font-bold mb-1">Work or Personal Email *</label>
-    <input id="signUpEmail" type="email" required placeholder="founder@company.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
-  </div>
+        <!-- TAB 2: NEW MEMBER CREATE ACCOUNT -->
+        <form id="signUpForm" class="hidden space-y-4">
+          <div>
+            <label for="signUpEmail" class="block text-xs font-bold mb-1">Work or Personal Email *</label>
+            <input id="signUpEmail" type="email" required placeholder="founder@company.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+          </div>
 
-  <div id="signUpStep1Details" class="space-y-4">
-    <div>
-      <label for="signUpAlias" class="block text-xs font-bold mb-1">Company Name *</label>
-      <input id="signUpAlias" type="text" maxlength="24" placeholder="e.g., Lone Star Logistics" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
-      <p class="text-[11px] text-slate-500 mt-1">Only your company name appears publicly on standings—never your personal name or email.</p>
-    </div>
+          <div id="signUpStep1Details" class="space-y-4">
+            <div>
+              <label for="signUpAlias" class="block text-xs font-bold mb-1">Company Name *</label>
+              <input id="signUpAlias" type="text" maxlength="24" placeholder="e.g., Lone Star Logistics" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+              <p class="text-[11px] text-slate-500 mt-1">Only your company name appears publicly on standings—never your personal name or email.</p>
+            </div>
 
-    <div>
-      <label for="signUpPin" class="block text-xs font-bold mb-1">Create a 6-Digit PIN *</label>
-      <input id="signUpPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password" placeholder="Choose 6 numbers (e.g., 482910)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
-      <p class="text-[11px] text-slate-500 mt-1">You'll use this 6-digit PIN for fast sign-in anytime.</p>
-    </div>
+            <div>
+              <label for="signUpPin" class="block text-xs font-bold mb-1">Create a 6-Digit PIN *</label>
+              <input id="signUpPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password" placeholder="Choose 6 numbers (e.g., 482910)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
+              <p class="text-[11px] text-slate-500 mt-1">You'll use this 6-digit PIN for fast sign-in anytime.</p>
+            </div>
 
-    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-      <input id="signUpAgeCheck" type="checkbox" required class="mt-0.5 rounded" />
-      <span><strong>Age &amp; Eligibility:</strong> I am at least 18 years old and enrolled in a Founders First CDC cohort.</span>
-    </label>
-  </div>
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input id="signUpAgeCheck" type="checkbox" required class="mt-0.5 rounded" />
+              <span><strong>Age &amp; Eligibility:</strong> I am at least 18 years old and enrolled in a Founders First CDC cohort.</span>
+            </label>
+          </div>
 
-  <!-- Step 2: Verify Email Code to Finish Account Creation -->
-  <div id="signUpVerifyCodeBox" class="hidden space-y-2 p-3.5 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
-    <label for="signUpOtpCode" class="block text-xs font-extrabold text-amber-900 dark:text-amber-300">Step 2: Enter 8-Digit Verification Code Sent to Your Email *</label>
-    <input id="signUpOtpCode" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="12345678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono tracking-[0.35em] text-center" />
-    <p id="signUpOtpError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
-    <div class="flex items-center justify-between pt-1">
-      <button type="button" id="resendSignUpCodeBtn" class="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50 disabled:no-underline">Resend code</button>
-      <span class="text-[11px] text-slate-500">Code is 8 digits — check your spam folder if it doesn't arrive.</span>
-    </div>
-    <p class="text-[11px] text-slate-500">Once verified, your account and 6-digit PIN will be active immediately. Your company will appear on standings only after verification.</p>
-  </div>
+          <!-- Step 2: Verify Email Code to Finish Account Creation -->
+          <div id="signUpVerifyCodeBox" class="hidden space-y-2 p-3.5 rounded-xl bg-amber-50/80 dark:bg-slate-800 border border-amber-300 dark:border-slate-700">
+            <label for="signUpOtpCode" class="block text-xs font-extrabold text-amber-900 dark:text-amber-300">Step 2: Enter 8-Digit Verification Code Sent to Your Email *</label>
+            <input id="signUpOtpCode" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" placeholder="12345678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-mono tracking-[0.35em] text-center" />
+            <p id="signUpOtpError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
+            <div class="flex items-center justify-between pt-1">
+              <button type="button" id="resendSignUpCodeBtn" class="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50 disabled:no-underline">Resend code</button>
+              <span class="text-[11px] text-slate-500">Code is 8 digits — check your spam folder if it doesn't arrive.</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Once verified, your account and 6-digit PIN will be active immediately. Your company will appear on standings only after verification.</p>
+          </div>
 
-  <p id="signUpFormError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
-  <button id="signUpSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-charcoal hover:bg-slate-800 text-white font-extrabold text-sm transition">
-    Send Verification Code
-  </button>
-</form>
-
-
+          <p id="signUpFormError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
+          <button id="signUpSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-brand-charcoal hover:bg-slate-800 text-white font-extrabold text-sm transition">
+            Send Verification Code
+          </button>
+        </form>
       </div>
 
-      <!-- Sanitized Public Standings (Reads ONLY public_leaderboard view) -->
+      <!-- Sanitized Public Standings with Loading Skeleton -->
       <div class="lg:col-span-6 p-6 sm:p-10 bg-slate-50/60 dark:bg-slate-950/50 space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-extrabold">Live Cohort Standings</h2>
           <span class="text-[11px] text-slate-500">Company Names • Privacy Protected</span>
         </div>
         <div id="publicLeaderboardList" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 px-4">
-          <p class="text-xs text-slate-500 py-4">Loading sanitized standings...</p>
+          <div class="py-3 flex items-center justify-between animate-pulse">
+            <div class="flex items-center gap-3"><div class="h-3 w-6 bg-slate-200 dark:bg-slate-800 rounded"></div><div class="h-3.5 w-36 bg-slate-200 dark:bg-slate-800 rounded"></div></div>
+            <div class="h-3.5 w-14 bg-slate-200 dark:bg-slate-800 rounded"></div>
+          </div>
+          <div class="py-3 flex items-center justify-between animate-pulse">
+            <div class="flex items-center gap-3"><div class="h-3 w-6 bg-slate-200 dark:bg-slate-800 rounded"></div><div class="h-3.5 w-44 bg-slate-200 dark:bg-slate-800 rounded"></div></div>
+            <div class="h-3.5 w-14 bg-slate-200 dark:bg-slate-800 rounded"></div>
+          </div>
+          <div class="py-3 flex items-center justify-between animate-pulse">
+            <div class="flex items-center gap-3"><div class="h-3 w-6 bg-slate-200 dark:bg-slate-800 rounded"></div><div class="h-3.5 w-32 bg-slate-200 dark:bg-slate-800 rounded"></div></div>
+            <div class="h-3.5 w-14 bg-slate-200 dark:bg-slate-800 rounded"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -221,7 +215,6 @@
         <div>
           <span id="heroTrackLabel" class="text-xs font-bold tracking-wide text-amber-600 dark:text-amber-400">Active Masterclass</span>
           <h2 id="dashWelcomeTitle" class="text-xl sm:text-2xl font-extrabold text-brand-charcoal dark:text-white mt-0.5">Welcome back!</h2>
-
         </div>
 
         <a id="heroZoomBtn" href="#" target="_blank" rel="noopener"
@@ -254,7 +247,6 @@
       <button data-tab="leaderboardPanel" class="dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
         Live Leaderboard
       </button>
-      
     </nav>
 
     <section id="sessionsPanel" class="dash-panel space-y-4">
@@ -293,10 +285,9 @@
           </label>
           <div class="grid grid-cols-1 gap-3">
             <div class="flex items-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden focus-within:ring-2 focus-within:ring-amber-500">
-  <span class="px-3 py-2 text-xs font-extrabold text-slate-500 bg-slate-100 dark:bg-slate-900 border-r border-slate-300 dark:border-slate-700 select-none">+1</span>
-  <input type="tel" id="prefPhone" inputmode="numeric" maxlength="14" placeholder="(817) 555-1234" class="w-full px-3 py-2 bg-transparent text-sm focus:outline-none" />
-</div>
-            
+              <span class="px-3 py-2 text-xs font-extrabold text-slate-500 bg-slate-100 dark:bg-slate-900 border-r border-slate-300 dark:border-slate-700 select-none">+1</span>
+              <input type="tel" id="prefPhone" inputmode="numeric" maxlength="14" placeholder="(817) 555-1234" class="w-full px-3 py-2 bg-transparent text-sm focus:outline-none" />
+            </div>
           </div>
           <button type="submit" class="bg-brand-charcoal dark:bg-amber-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm">
             Save Notification Preferences
@@ -426,23 +417,3 @@
   <script type="module" src="./app.js"></script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
