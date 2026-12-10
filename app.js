@@ -460,7 +460,27 @@ function switchMainView(viewName, data) {
   if (viewName === "sessions" && data) {
     renderSessions(data.sessions || []);
   } else if (isAdminView && data) {
-    renderAdminSessionsList(data);
+    if (window.__adminSessionsOpen) {
+      const setSessionsExpanded = (open) => {
+    window.__adminSessionsOpen = open;
+    const body = document.getElementById("adminSessionsCollapseBody");
+    const toggleBtn = document.getElementById("toggleAdminSessionsBtn");
+    if (body) body.classList.toggle("hidden", !open);
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      toggleBtn.textContent = open ? "Hide Masterclass Sessions" : "Show Masterclass Sessions";
+    }
+    if (open) {
+      renderAdminSessionsList(data);
+    }
+  };
+
+  document.getElementById("toggleAdminSessionsBtn").onclick = () => setSessionsExpanded(!window.__adminSessionsOpen);
+
+  if (window.__adminSessionsOpen) {
+    setSessionsExpanded(true);
+  }
+    }
     if (window.__adminRosterOpen) {
       getAdminModule().then(m => m.loadAdminRoster(getAdminCtx()));
     }
@@ -495,7 +515,25 @@ function renderAdminSessionsList(data) {
     pillsHost.querySelectorAll(".admin-cohort-pill").forEach(btn => {
       btn.onclick = () => {
         adminTrackFilter = btn.getAttribute("data-track");
-        renderAdminSessionsList(data);
+        const setSessionsExpanded = (open) => {
+    window.__adminSessionsOpen = open;
+    const body = document.getElementById("adminSessionsCollapseBody");
+    const toggleBtn = document.getElementById("toggleAdminSessionsBtn");
+    if (body) body.classList.toggle("hidden", !open);
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      toggleBtn.textContent = open ? "Hide Masterclass Sessions" : "Show Masterclass Sessions";
+    }
+    if (open) {
+      renderAdminSessionsList(data);
+    }
+  };
+
+  document.getElementById("toggleAdminSessionsBtn").onclick = () => setSessionsExpanded(!window.__adminSessionsOpen);
+
+  if (window.__adminSessionsOpen) {
+    setSessionsExpanded(true);
+  }
       };
     });
   }
@@ -596,18 +634,30 @@ function setupAdminControls(data) {
     </div>
 
     <div class="space-y-3">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Select Masterclass Cohort</h4>
-        <div id="adminCohortPills" class="flex flex-wrap items-center gap-1.5"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Masterclass Sessions</h4>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Edit workshop dates and links.</p>
+        </div>
+        <button type="button" id="toggleAdminSessionsBtn" aria-expanded="false" aria-controls="adminSessionsCollapseBody"
+          class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
+          Show Masterclass Sessions
+        </button>
       </div>
-      <div id="adminSessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      <div id="adminSessionsCollapseBody" class="hidden space-y-3 pt-1">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400">Select Masterclass Cohort</span>
+          <div id="adminCohortPills" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <div id="adminSessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </div>
     </div>
 
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Registered Members</h4>
-          <p class="text-[11px] text-slate-500">Manage cohort enrollments, Active/Graduated/Dropped status, and leaderboard visibility.</p>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Manage cohort status and visibility.</p>
         </div>
         <button type="button" id="toggleAdminRosterBtn" aria-expanded="false" aria-controls="adminRosterCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
@@ -620,7 +670,25 @@ function setupAdminControls(data) {
     </div>
   `;
 
-  renderAdminSessionsList(data);
+  const setSessionsExpanded = (open) => {
+    window.__adminSessionsOpen = open;
+    const body = document.getElementById("adminSessionsCollapseBody");
+    const toggleBtn = document.getElementById("toggleAdminSessionsBtn");
+    if (body) body.classList.toggle("hidden", !open);
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      toggleBtn.textContent = open ? "Hide Masterclass Sessions" : "Show Masterclass Sessions";
+    }
+    if (open) {
+      renderAdminSessionsList(data);
+    }
+  };
+
+  document.getElementById("toggleAdminSessionsBtn").onclick = () => setSessionsExpanded(!window.__adminSessionsOpen);
+
+  if (window.__adminSessionsOpen) {
+    setSessionsExpanded(true);
+  }
 
   const setRosterExpanded = async (open) => {
     window.__adminRosterOpen = open;
