@@ -127,7 +127,7 @@ const PUBLIC_LB_CACHE_TTL_MS = 60 * 1000;
 
 function renderPublicLeaderboardRows(container, rows) {
   if (!rows || !rows.length) {
-    container.innerHTML = `<p class="text-xs text-slate-500 py-4">No cohort standings posted yet.</p>`;
+    container.innerHTML = `<p class="text-xs text-slate-600 dark:text-slate-400 py-4">No cohort standings posted yet.</p>`;
     return;
   }
   let visibleCount = 25;
@@ -180,7 +180,7 @@ async function loadPublicLeaderboard() {
 
   if (error) {
     if (!container.children.length) {
-      container.innerHTML = `<p class="text-xs text-slate-500 py-4">No cohort standings posted yet.</p>`;
+      container.innerHTML = `<p class="text-xs text-slate-600 dark:text-slate-400 py-4">No cohort standings posted yet.</p>`;
     }
     return;
   }
@@ -309,7 +309,7 @@ async function loadAuthenticatedDashboard() {
     zoomBtn.removeAttribute("href");
     zoomBtn.setAttribute("aria-disabled", "true");
     zoomBtn.onclick = null;
-    zoomBtn.className = "inline-flex items-center justify-center gap-2 bg-slate-200 dark:bg-slate-800 text-slate-500 font-bold text-sm px-6 py-3.5 rounded-xl cursor-not-allowed";
+    zoomBtn.className = "inline-flex items-center justify-center gap-2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold text-sm px-6 py-3.5 rounded-xl cursor-not-allowed";
     zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>Zoom Link Pending</span>`;
     document.getElementById("statNextClass").textContent = data.next_session?.starts_at
       ? formatSessionStartPT(data.next_session.starts_at)
@@ -351,7 +351,7 @@ function renderMemberMessages(messages) {
 
   if (!messages.length) {
     inbox.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5";
-    inbox.innerHTML = `<h3 class="text-sm font-extrabold">Program Messages</h3><p class="text-xs text-slate-500 mt-1">No direct messages from program coordinators yet.</p>`;
+    inbox.innerHTML = `<h3 class="text-sm font-extrabold">Program Messages</h3><p class="text-xs text-slate-600 dark:text-slate-400 mt-1">No direct messages from program coordinators yet.</p>`;
     return;
   }
 
@@ -539,7 +539,7 @@ function setupAdminControls(data) {
         </form>
       </div>
     </div>
-    <div id="adminRosterList" class="text-xs text-slate-500">Loading registered members...</div>
+    <div id="adminRosterList" class="text-xs text-slate-600 dark:text-slate-400">Loading registered members...</div>
   `;
 
   document.getElementById("reloadAdminRosterBtn").onclick = async () => {
@@ -755,7 +755,7 @@ function renderSessions(sessions) {
       }">
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold text-slate-500">${formatSessionStartPT(s.starts_at)}</span>
+            <span class="text-xs font-bold text-slate-600 dark:text-slate-400">${formatSessionStartPT(s.starts_at)}</span>
             <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
               s.survey_done && s.successwork_done
                 ? "bg-emerald-100 text-emerald-800"
@@ -887,7 +887,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                     <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
                     ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
                   </div>
-                  ${row.company_name ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
+                  ${row.company_name ? `<div class="text-[11px] text-slate-600 dark:text-slate-400 truncate">${escapeHtml(row.company_name)}</div>` : ""}
                 </div>
                 ${row.is_checked_in_live
                   ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>'
@@ -1392,7 +1392,7 @@ function ensureMemberPinCard() {
   pinCard.innerHTML = `
     <div>
       <h3 class="text-sm font-extrabold">6-Digit PIN Settings</h3>
-      <p class="text-xs text-slate-500 mt-0.5">Change or reset your 6-digit numeric PIN for fast sign-in.</p>
+      <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Change or reset your 6-digit numeric PIN for fast sign-in.</p>
     </div>
     <form id="updatePinForm" class="flex flex-wrap items-center gap-2">
       <input id="newMemberPinInput" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password" placeholder="New 6-digit PIN" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest" />
@@ -1590,18 +1590,18 @@ function ensureBrandingCard() {
   card.innerHTML = `
     <div>
       <h3 class="text-base font-extrabold">Profile Photo &amp; Company Logo</h3>
-      <p class="text-xs text-slate-500 mt-1">Upload your headshot and company logo to display alongside your name on the cohort leaderboard.</p>
+      <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">Upload your headshot and company logo to display alongside your name on the cohort leaderboard.</p>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
         <div class="text-xs font-extrabold">Founder Headshot</div>
         <img id="previewAvatarImg" src="" alt="Headshot preview" class="hidden w-14 h-14 rounded-full object-cover border border-slate-300" />
-        <input type="file" id="uploadAvatarInput" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
+        <input type="file" id="uploadAvatarInput" accept="image/*" class="block w-full text-xs text-slate-600 dark:text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
       </div>
       <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
         <div class="text-xs font-extrabold">Company Logo</div>
         <img id="previewLogoImg" src="" alt="Logo preview" class="hidden w-14 h-14 rounded-lg object-contain bg-white border border-slate-300 p-1" />
-        <input type="file" id="uploadLogoInput" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
+        <input type="file" id="uploadLogoInput" accept="image/*" class="block w-full text-xs text-slate-600 dark:text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
       </div>
     </div>
     <div>
