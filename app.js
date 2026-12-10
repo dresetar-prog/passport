@@ -177,7 +177,7 @@ async function loadPublicLeaderboard() {
       listEl.innerHTML = `<div class="py-4 text-xs text-slate-600 dark:text-slate-400">Standings will appear once cohort sessions begin.</div>`;
       return;
     }
-    listEl.innerHTML = rows.map((r, idx) => {
+    const sorted = [...rows].sort((a, b) => Number(b.total_points ?? b.points ?? 0) - Number(a.total_points ?? a.points ?? 0) || String(a.public_alias || "").localeCompare(String(b.public_alias || ""))); listEl.innerHTML = sorted.map((r, idx) => {
       const rank = idx + 1;
       const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
       return `
@@ -186,7 +186,7 @@ async function loadPublicLeaderboard() {
             <span class="w-7 text-xs font-extrabold text-amber-700 dark:text-amber-400 shrink-0">${medal}</span>
             <span class="text-xs sm:text-sm font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(r.public_alias || "Member")}</span>
           </div>
-          <span class="text-xs font-extrabold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">${Number(r.total_points || 0).toLocaleString()} pts</span>
+          <span class="text-xs font-extrabold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">${Number(r.total_points ?? r.points ?? 0).toLocaleString()} pts</span>
         </div>
       `;
     }).join("");
@@ -203,7 +203,7 @@ async function loadPublicLeaderboard() {
       }
     }
 
-    const restRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/public_leaderboard?select=public_alias,total_points&order=total_points.desc,public_alias.asc&limit=50", {
+    const restRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/public_leaderboard?select=*&limit=50", {
       headers: { apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp", Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp" }
     });
     if (restRes.ok) {
@@ -216,7 +216,7 @@ async function loadPublicLeaderboard() {
 
   // Fallback to Supabase client only if direct REST call is unavailable
   const sb = await ensureSupabase();
-  const { data } = await sb.from("public_leaderboard").select("public_alias,total_points").order("total_points", { ascending: false }).limit(50);
+  const { data } = await sb.from("public_leaderboard").select("*").limit(50);
   renderRows(data || []);
 }
 
