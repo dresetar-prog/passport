@@ -1261,7 +1261,9 @@ function setupTabsAndModals() {
     const { data, error } = await supabase.rpc("submit_attendance_checkin", {
       p_session_id: sessionId,
       p_nps_score: Number(document.getElementById("selectedNpsScore").value),
-      p_feedback_text: document.getElementById("surveyCommentInput").value.trim()
+      p_feedback_text: document.getElementById("surveyCommentInput").value.trim(),
+      p_cash_receipts_trend: document.getElementById("surveyCashReceiptsSelect")?.value || null,
+      p_new_ft_hires_count: Number(document.getElementById("surveyNewHiresSelect")?.value || 0)
     });
     if (error) {
       showInlineError(surveyErr, error.message);
