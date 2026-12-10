@@ -1,5 +1,4 @@
-﻿import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import {
+﻿import {
   getSessionWindow,
   getSessionWindowFromServer,
   formatShortDatePT,
@@ -10,13 +9,25 @@ import {
 const SUPABASE_URL = "https://fswpydvpmymyfwehzjqp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp";
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true
+let supabase = null;
+let supabaseInitPromise = null;
+
+async function ensureSupabase() {
+  if (supabase) return supabase;
+  if (!supabaseInitPromise) {
+    supabaseInitPromise = import("https://esm.sh/@supabase/supabase-js@2").then(({ createClient }) => {
+      supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      });
+      return supabase;
+    });
   }
-});
+  return supabaseInitPromise;
+}
 
 let dashboardState = null;
 let adminShowAll = false;
@@ -192,7 +203,7 @@ async function loadPublicLeaderboard() {
   renderPublicLeaderboardRows(container, data || []);
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   setupTabsAndModals();
   setupKnowledgeChatWidget();
   wireModalDismiss(document.getElementById("surveyModal"));
@@ -230,7 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  supabase.auth.onAuthStateChange(async (_event, session) => {
+  (await ensureSupabase()).auth.onAuthStateChange(async (_event, session) => {
     if (session?.user) {
       await loadAuthenticatedDashboard();
     } else {
@@ -240,6 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 async function handleLiveCheckIn(sessionId, silent = false) {
+  await ensureSupabase();
   const { error } = await supabase.rpc("live_workshop_checkin", {
     p_session_id: sessionId,
     p_timezone: getUserTimezone()
@@ -253,6 +265,7 @@ async function handleLiveCheckIn(sessionId, silent = false) {
 }
 
 async function loadAuthenticatedDashboard() {
+  await ensureSupabase();
   const { data, error } = await supabase.rpc("get_member_dashboard");
   if (error || !data) {
     showToast(error?.message || "Unable to load dashboard.", true);
@@ -920,6 +933,7 @@ function getOrderedTracksForLeaderboard(defaultTrack) {
 }
 
 async function selectLeaderboardTrack(trackLabel) {
+  await ensureSupabase();
   const container = document.getElementById("leaderboardContainer");
   if (!container) return;
   const { data, error } = await supabase.rpc("get_track_leaderboard", { p_track_label: trackLabel });
