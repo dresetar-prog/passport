@@ -957,136 +957,113 @@ async function openSuccessWorkModal(s) {
 
 function renderSessions(sessions) {
   const container = document.getElementById("sessionsContainer");
-  container.innerHTML = sessions.map((s) => {
-    const locked = Boolean(s.is_locked);
-    const win = getSessionWindowFor(s);
-    const windowOpen = win.state === "open";
-    const checkinOpen = Boolean(s.checkin_open) && !locked;
-    const surveyOpen = Boolean(s.survey_open) && windowOpen && !locked;
-    const swUnlocked = Boolean(s.survey_done) && windowOpen && !locked;
-    const dueLabel = getSuccessWorkDueLabel(s);
+  if (!container) return;
+  container.className = "space-y-2.5";
+  container.innerHTML = "";
+  if (!window.__expandedSessions) window.__expandedSessions = new Set();
 
-    const checkInControl = s.checked_in
-      ? `<span class="inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In</span>`
-      : checkinOpen
-        ? `<button data-sid="${escapeHtml(s.id)}" class="live-checkin-btn text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In</button>`
-        : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Check In</button>`;
+  (sessions || []).forEach(s => {
+    const win = typeof getSessionWindowFor === "function" ? getSessionWindowFor(s) : getSessionWindow(s);
+    const isLive = Boolean(win.isLiveNow || win.state === "live");
+    const isUpcoming = win.state === "upcoming" || win.state === "UPCOMING";
+    const canSubmit = Boolean(win.canSubmit || win.state === "live" || win.state === "open" || win.state === "OPEN_AFTER_SESSION");
+    const isExpanded = window.__expandedSessions.has(s.id) || isLive;
 
-    const surveyControl = s.survey_done
-      ? `<span class="flex-1 text-center text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">Survey Submitted</span>`
-      : surveyOpen
-        ? `<button data-sid="${escapeHtml(s.id)}" class="open-survey-btn flex-1 text-xs font-bold py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition">Session Survey</button>`
-        : win.state === "upcoming"
-          ? `<button type="button" disabled title="Session Survey — Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Session Survey — Opens ${formatShortDatePT(win.opensAt)}</button>`
-          : win.state === "closed"
-            ? `<button type="button" disabled title="Closed ${formatShortDatePT(win.closesAt)}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Survey Closed</button>`
-            : `<button type="button" disabled title="Complete the prior session's survey to unlock this survey" class="flex-1 text-xs font-bold py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Survey Locked</button>`;
+    const card = document.createElement("article");
+    card.className = "bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden transition";
 
-    return `
-      <div class="rounded-2xl border p-5 flex flex-col justify-between bg-white dark:bg-slate-900 ${
-        surveyOpen && !s.survey_done ? "border-amber-400 ring-1 ring-amber-300" : "border-slate-200 dark:border-slate-800"
-      }">
-        <div>
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-bold text-slate-600 dark:text-slate-400">${formatSessionStartPT(s.starts_at)}</span>
-            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-              s.survey_done && s.successwork_done
-                ? "bg-emerald-100 text-emerald-800"
-                : locked
-                  ? "bg-slate-200 text-slate-600"
-                  : win.state === "closed"
-                    ? "bg-slate-200 text-slate-600"
-                    : surveyOpen && !s.survey_done
-                      ? "bg-amber-500 text-white"
-                      : checkinOpen
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-slate-100 text-slate-600"
-            }">${
-              s.survey_done && s.successwork_done
-                ? "Completed"
-                : locked
-                  ? "Concluded"
-                  : win.state === "closed"
-                    ? "Closed"
-                    : surveyOpen && !s.survey_done
-                      ? "Survey Open"
-                      : checkinOpen
-                        ? "Live Now"
-                        : "Upcoming"
-            }</span>
-          </div>
+    const statusPill = isLive
+      ? `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full shrink-0">Live Now</span>`
+      : isUpcoming
+        ? `<span class="text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-0.5 rounded-full shrink-0">Upcoming</span>`
+        : canSubmit
+          ? `<span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full shrink-0">Submissions Open</span>`
+          : `<span class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full shrink-0">Closed</span>`;
 
-          <div class="flex items-start justify-between gap-2">
-            <h3 class="text-base font-extrabold">${escapeHtml(s.title)}</h3>
-            ${adminShowAll && dashboardState?.is_admin
-              ? `<button type="button" data-sid="${escapeHtml(s.id)}" class="edit-session-btn shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal bg-slate-50 dark:bg-slate-800">Edit</button>`
-              : ""
-            }
-          </div>
+    const startText = win.startFormatted || (typeof formatSessionStartPT === "function" ? formatSessionStartPT(s.starts_at) : "");
+    const opensShortText = win.opensShort || (typeof formatShortDatePT === "function" ? formatShortDatePT(s.starts_at) : "");
+    const cleanShortTitle = String(s.title || "").replace(/^Passport Community\s+/i, "");
 
-          ${swUnlocked
-            ? `<div class="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1">
-                 <div class="flex items-center justify-between gap-2">
-                   <span class="text-[11px] font-extrabold text-amber-700 dark:text-amber-400">SuccessWork</span>
-                   <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${escapeHtml(dueLabel)}</span>
-                 </div>
-                 <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(s.successwork_prompt || "Submit your session action plan or upload supporting work.")}</p>
-               </div>`
-            : ""
-          }
+    const checkInLabel = s.checked_in_live ? "Checked In ✓" : "Check In";
+    const surveyLabel = s.survey_done
+      ? "Survey Submitted ✓"
+      : canSubmit
+        ? "Session Survey (+100 pts)"
+        : isUpcoming
+          ? `Session Survey — Opens ${opensShortText}`
+          : "Session Survey — Closed";
+    const swLabel = s.successwork_done
+      ? "SuccessWork Submitted ✓"
+      : canSubmit
+        ? (!s.survey_done ? "SuccessWork (Complete Survey First)" : "Submit SuccessWork (+100 pts)")
+        : isUpcoming
+          ? `SuccessWork — Opens ${opensShortText}`
+          : "SuccessWork — Closed";
 
-          ${s.ai_recap_notes
-            ? `<div class="mt-2 p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs text-slate-700 dark:text-slate-300">
-                 <strong>Session Recap:</strong> ${escapeHtml(s.ai_recap_notes)}
-               </div>`
-            : ""
-          }
+    const slidesBtnHtml = s.slides_pdf_url
+      ? `<a href="${escapeHtml(s.slides_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Slides (PDF)</a>`
+      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed">Slides (PDF) — Coming Soon</button>`;
+
+    const workbookBtnHtml = s.workbook_pdf_url
+      ? `<a href="${escapeHtml(s.workbook_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Workbook (PDF)</a>`
+      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed">Workbook (PDF) — Coming Soon</button>`;
+
+    card.innerHTML = `
+      <button type="button" data-toggle-session="${escapeHtml(s.id)}" aria-expanded="${isExpanded ? "true" : "false"}"
+        class="w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
+        <div class="min-w-0 space-y-0.5">
+          <div class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(cleanShortTitle)}</div>
+          <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400">${escapeHtml(startText)}</div>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          ${statusPill}
+          <span class="session-chevron text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">${isExpanded ? "Hide ▲" : "Open ▼"}</span>
+        </div>
+      </button>
+
+      <div data-session-body="${escapeHtml(s.id)}" class="${isExpanded ? "" : "hidden"} px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-4">
+        <p class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl">
+          ${escapeHtml(s.description || "Agenda and session details will be posted prior to class.")}
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${slidesBtnHtml}
+          ${workbookBtnHtml}
         </div>
 
-        <div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
-          ${checkInControl}
-          ${surveyControl}
-          ${s.successwork_done
-            ? `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-center text-xs font-bold py-2 px-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">SuccessWork ✓</button>`
-            : swUnlocked
-              ? `<button data-sid="${escapeHtml(s.id)}" class="open-hw-btn flex-1 text-xs font-bold py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal dark:hover:border-amber-500 transition">SuccessWork</button>`
-              : win.state === "upcoming"
-                ? `<button type="button" disabled title="SuccessWork — Opens ${formatSessionStartPT(win.opensAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">SuccessWork — Opens ${formatShortDatePT(win.opensAt)}</button>`
-                : win.state === "closed"
-                  ? `<button type="button" disabled title="Closed ${formatShortDatePT(win.closesAt)}" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">SuccessWork Closed</button>`
-                  : `<button type="button" disabled title="Complete the Session Survey for this session first to unlock SuccessWork" class="flex-1 text-xs font-bold py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Locked — Survey First</button>`
-          }
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" data-action="checkin" data-id="${escapeHtml(s.id)}"
+            ${!isLive || s.checked_in_live ? "disabled" : ""}
+            class="w-full py-2.5 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 disabled:opacity-40">
+            ${checkInLabel}
+          </button>
+          <button type="button" data-action="survey" data-id="${escapeHtml(s.id)}"
+            ${!canSubmit ? "disabled" : ""}
+            class="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-brand-charcoal dark:bg-amber-600 text-white disabled:opacity-40">
+            ${surveyLabel}
+          </button>
+          <button type="button" data-action="sw" data-id="${escapeHtml(s.id)}"
+            ${!canSubmit || !s.survey_done ? "disabled" : ""}
+            class="w-full py-2.5 px-3 rounded-xl text-xs font-bold border border-brand-charcoal dark:border-amber-500 text-brand-charcoal dark:text-amber-300 disabled:opacity-40">
+            ${swLabel}
+          </button>
         </div>
       </div>
     `;
-  }).join("");
 
-  document.querySelectorAll(".live-checkin-btn").forEach(btn => {
-    btn.addEventListener("click", () => handleLiveCheckIn(btn.getAttribute("data-sid")));
-  });
-
-  document.querySelectorAll(".open-survey-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
-      if (s) openSurveyModal(s);
+    const toggleBtn = card.querySelector(`[data-toggle-session="${s.id}"]`);
+    const bodyEl = card.querySelector(`[data-session-body="${s.id}"]`);
+    const chevEl = card.querySelector(".session-chevron");
+    toggleBtn?.addEventListener("click", () => {
+      const nextOpen = bodyEl.classList.contains("hidden");
+      bodyEl.classList.toggle("hidden", !nextOpen);
+      toggleBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+      if (chevEl) chevEl.textContent = nextOpen ? "Hide ▲" : "Open ▼";
+      if (nextOpen) window.__expandedSessions.add(s.id);
+      else window.__expandedSessions.delete(s.id);
     });
-  });
 
-  document.querySelectorAll(".open-hw-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
-      if (s) openSuccessWorkModal(s);
-    });
-  });
-
-  document.querySelectorAll(".edit-session-btn").forEach(btn => {
-    btn.addEventListener("click", async () => {
-      const s = sessions.find(x => x.id === btn.getAttribute("data-sid"));
-      if (s) {
-        const adminMod = await getAdminModule();
-        adminMod.openEditSessionModal(s, getAdminCtx());
-      }
-    });
+    container.appendChild(card);
   });
 }
 
