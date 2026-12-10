@@ -90,7 +90,7 @@
       <div class="lg:col-span-6 p-6 sm:p-10 space-y-5 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
         <div>
           <h1 class="text-2xl font-extrabold tracking-tight">Sign In</h1>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Sign in with your 4-Digit PIN, or create an account with your company name.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Sign in with your PIN or create an account.</p>
         </div>
 
         <div class="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 mb-5">
@@ -152,13 +152,13 @@
             <div>
               <label for="signUpAlias" class="block text-xs font-bold mb-1">Company Name *</label>
               <input id="signUpAlias" type="text" maxlength="24" placeholder="e.g., Lone Star Logistics" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
-              <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Only your company name appears publicly on standings—never your personal name or email.</p>
+              <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Shown publicly on standings instead of your personal name.</p>
             </div>
 
             <div>
               <label for="signUpPin" class="block text-xs font-bold mb-1">Create a 4-Digit PIN *</label>
               <input id="signUpPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" placeholder="Choose 4 numbers (e.g., 4829)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono tracking-[0.35em]" />
-              <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">You'll use this 4-Digit PIN for fast sign-in anytime.</p>
+              <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Use this 4-digit PIN for fast sign-in.</p>
             </div>
 
             <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
@@ -176,7 +176,7 @@
               <button type="button" id="resendSignUpCodeBtn" class="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50 disabled:no-underline">Resend code</button>
               <span class="text-[11px] text-slate-600 dark:text-slate-400">Code is 8 digits — check your spam folder if it doesn't arrive.</span>
             </div>
-            <p class="text-[11px] text-slate-600 dark:text-slate-400">Once verified, your account and 4-Digit PIN will be active immediately. Your company will appear on standings only after verification.</p>
+            <p class="text-[11px] text-slate-600 dark:text-slate-400">Verify your email to activate your PIN and standings.</p>
           </div>
 
           <p id="signUpFormError" role="alert" class="hidden text-xs font-semibold text-red-700 dark:text-red-400"></p>
@@ -219,7 +219,7 @@
           <li class="flex justify-between gap-2"><span>SuccessWork (per session)</span><span class="font-extrabold text-amber-700 dark:text-amber-400 shrink-0">+100 pts</span></li>
           <li class="flex justify-between gap-2"><span>On-time SuccessWork bonus — submitted before the next weekly Masterclass</span><span class="font-extrabold text-amber-700 dark:text-amber-400 shrink-0">+50 pts</span></li>
         </ul>
-        <p class="text-[11px] text-slate-600 dark:text-slate-400">Each session's survey and SuccessWork open when that session starts and stay open until one week after the last session of the Masterclass. SuccessWork unlocks after you complete that session's survey.</p>
+        <p class="text-[11px] text-slate-600 dark:text-slate-400">Complete each session survey first to unlock SuccessWork.</p>
       </section>
       <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 space-y-3">
         <h2 class="text-sm font-extrabold">Masterclass 5: Marketing — Schedule</h2>
@@ -234,7 +234,7 @@
           <li class="flex justify-between gap-2"><span>Session 7</span><span class="font-bold shrink-0">Tue, Feb 23, 2027</span></li>
           <li class="flex justify-between gap-2"><span>Session 8</span><span class="font-bold shrink-0">Tue, Mar 2, 2027</span></li>
         </ul>
-        <p class="text-[11px] text-slate-600 dark:text-slate-400">Session topics and Zoom links appear in the Masterclass Sessions tab after you sign in.</p>
+        <p class="text-[11px] text-slate-600 dark:text-slate-400">Sign in to view session topics and Zoom links.</p>
       </section>
     </div>
   </main>
@@ -294,7 +294,7 @@
           <div>
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Passport Milestones &amp; Recognition</span>
             <h2 class="text-lg font-extrabold mt-0.5">Community Badges &amp; Golden Passport Awards</h2>
-            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">Earn milestone badges throughout the cohort—whether you lead from Week 1 or surge in the second half. Four badges are live now; the rest are coming soon.</p>
+            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">Track live milestone badges and upcoming cohort awards.</p>
           </div>
           <span id="badgesEarnedCount" class="text-xs font-extrabold px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">0 / 8 Unlocked</span>
         </div>
@@ -307,7 +307,7 @@
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 max-w-xl space-y-5">
         <div>
           <h3 class="text-lg font-extrabold">SMS Notification Preferences</h3>
-          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Receive recurring SMS reminders for sessions and SuccessWork deadlines. Save <strong>(504) 408-6299</strong> to your contacts as <strong>Founders First Passport Community</strong> so reminders never go to spam. Msg &amp; data rates may apply.</p>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Get text alerts for classes and deadlines from (504) 408-6299.</p>
         </div>
         <form id="smsPrefsForm" class="space-y-4">
           <label class="flex items-center gap-2.5 cursor-pointer">
@@ -343,7 +343,7 @@
           <span class="text-xs font-semibold">I confirm my attendance for today's 90-minute session (+100 pts).</span>
         </label>
         <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
-          <span class="text-[11px] text-slate-600 dark:text-slate-300">Quick 60-second check-in—use cleared bank &amp; payroll numbers.</span>
+          <span class="text-[11px] text-slate-600 dark:text-slate-300">Use cleared bank and W-2 payroll totals.</span>
           <button type="button" id="openSurveyMethodologyBtn" class="shrink-0 text-[11px] font-extrabold text-amber-700 dark:text-amber-400 underline hover:opacity-80">
             Definitions &amp; rules
           </button>
@@ -414,7 +414,7 @@
       <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div class="min-w-0">
           <h3 class="text-base font-extrabold">Survey Definitions &amp; Regulatory Standards</h3>
-          <p class="text-[11px] text-slate-600 dark:text-slate-400">Accounting, tax, and survey research standards behind these questions.</p>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Definitions and standards for check-in questions.</p>
         </div>
         <button type="button" id="closeMethodologyModalBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
       </div>
@@ -502,7 +502,7 @@
       </div>
       <div id="kbChatMessages" tabindex="0" role="region" aria-label="Program Q and A messages" class="p-4 flex-1 min-h-0 overflow-y-auto space-y-3 bg-slate-50 dark:bg-slate-950/60 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500">
         <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3">
-          Ask about points, session times, check-in rules, or the 1-week post-finale submission window.
+          Ask about points, schedules, check-ins, or SuccessWork.
         </div>
       </div>
       <form id="kbChatForm" class="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex gap-2">
