@@ -410,7 +410,7 @@ function organizeProfileTabAccordions() {
       const innerHeading = el.querySelector("h3");
       if (innerHeading) innerHeading.remove();
 
-      el.className = "p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4";
+      el.className = "p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4"; Array.from(el.querySelectorAll("div")).forEach(d => { if (d.classList.contains("rounded-2xl") || d.classList.contains("border")) { d.classList.remove("border", "border-slate-200", "dark:border-slate-800", "bg-white", "dark:bg-slate-900", "p-5", "sm:p-6"); } });
       if (!meta.defaultOpen) el.classList.add("hidden");
 
       const badgeHtml = meta.badge
