@@ -203,7 +203,7 @@ async function loadPublicLeaderboard() {
       }
     }
 
-    const restRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/public_leaderboard_enriched?select=public_alias,total_points&order=total_points.desc,public_alias.asc&limit=50", {
+    const restRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/public_leaderboard?select=public_alias,total_points&order=total_points.desc,public_alias.asc&limit=50", {
       headers: { apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp", Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp" }
     });
     if (restRes.ok) {
@@ -216,7 +216,7 @@ async function loadPublicLeaderboard() {
 
   // Fallback to Supabase client only if direct REST call is unavailable
   const sb = await ensureSupabase();
-  const { data } = await sb.from("public_leaderboard_enriched").select("public_alias,total_points").order("total_points", { ascending: false }).limit(50);
+  const { data } = await sb.from("public_leaderboard").select("public_alias,total_points").order("total_points", { ascending: false }).limit(50);
   renderRows(data || []);
 }
 
@@ -301,7 +301,7 @@ async function loadAuthenticatedDashboard() {
   const standings = data.standings || [];
   try {
     const { data: enriched } = await supabase
-      .from("public_leaderboard_enriched")
+      .from("public_leaderboard")
       .select("alias, avatar_url, logo_url, company_name")
       .eq("track_label", data.active_track);
     if (enriched && enriched.length) {
