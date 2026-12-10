@@ -1113,7 +1113,7 @@ function setupKnowledgeChatWidget() {
     const feed = document.getElementById("kbChatMessages");
     const match = entries.find(entry => entry.keywords.some(kw => q.toLowerCase().includes(kw)));
     feed.innerHTML += `<div class="ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl px-3 py-2">${escapeHtml(q)}</div>`;
-    feed.innerHTML += `<div class="mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2">${escapeHtml(match ? match.answer : "Check your cohort guide or contact Program Coordinator Julie Hoang at jhoang@f1stcp.com.")}</div>`;
+    feed.innerHTML += `<div class="mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2">${escapeHtml(match ? match.answer : "Check your cohort guide or contact Program Coordinator Julie Sanchez at jsanchez@f1stcp.com.")}</div>`;
     feed.scrollTop = feed.scrollHeight;
   });
 }

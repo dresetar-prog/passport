@@ -16,7 +16,7 @@ A: To earn your +100 attendance points, all three fields in the check-in modal m
 ===
 Q: When are the weekly Masterclass sessions held and where is the Zoom link?
 KEYWORDS: schedule, time, date, zoom, tuesday, when, 3:30, pacific, link, julie
-A: Passport Community Masterclass sessions meet on Tuesdays from 3:30 PM to 5:00 PM Pacific Time (America/Los_Angeles) via Zoom. Each 90-minute interactive session is facilitated by Julie Hoang (jhoang@f1stcp.com). The full schedule with exact dates is on the sign-in page, and session topics and Zoom links appear in the Masterclass Sessions tab after you sign in.
+A: Passport Community Masterclass sessions meet on Tuesdays from 3:30 PM to 5:00 PM Pacific Time (America/Los_Angeles) via Zoom. Each 90-minute interactive session is facilitated by Julie Sanchez (jsanchez@f1stcp.com). The full schedule with exact dates is on the sign-in page, and session topics and Zoom links appear in the Masterclass Sessions tab after you sign in.
 ===
 Q: How do sessions unlock? Why is a future session locked?
 KEYWORDS: locked, unlock, countdown, prerequisite, future, session locked, open
@@ -41,5 +41,5 @@ A: Click the "Profile" tab in your dashboard anytime to enable or disable infreq
 ===
 Q: Who do I contact if I need program support or have a question about my account?
 KEYWORDS: help, support, contact, email, julie, david, issue, problem, pin, forgot
-A: For program schedule questions, reach out to Julie Hoang at jhoang@f1stcp.com. For portal account or technical questions, contact David Resetar at dresetar@f1stcp.com.
+A: For program schedule questions, reach out to Julie Sanchez at jsanchez@f1stcp.com. For portal account or technical questions, contact David Resetar at dresetar@f1stcp.com.
 ===
