@@ -454,7 +454,7 @@ function organizeProfileTabAccordions() {
   }
 }
 
-async function loadAuthenticatedDashboard() {
+async function __origLoadAuthenticatedDashboard() {
   if (!window.__signInLoggedThisTab) {
     window.__signInLoggedThisTab = true;
     ensureSupabase().then(sb => sb.rpc("log_user_sign_in", { p_metadata: { user_agent: navigator.userAgent } }).catch(() => {}));
@@ -2377,3 +2377,15 @@ function syncSmsStatusBadge() {
     wire();
   }
 })();
+
+async function loadAuthenticatedDashboard(...args) {
+  const res = await __origLoadAuthenticatedDashboard(...args);
+  try {
+    const savedTab = sessionStorage.getItem("ff_active_dash_tab");
+    if (savedTab && savedTab !== "sessionsPanel") {
+      const btn = document.querySelector(`.dash-tab-btn[data-tab="${savedTab}"]`);
+      if (btn) btn.click();
+    }
+  } catch (_) {}
+  return res;
+}
