@@ -305,18 +305,17 @@ function organizeProfileTabAccordions() {
 
   let wrapper = panel.querySelector(":scope > .profile-accordions-wrap");
 
-  // Only match actual unwrapped content cards—never match an existing .profile-accordion-item or anything inside one
-  const candidateCards = Array.from(panel.querySelectorAll("div")).filter(el => {
+  // Match ONLY actual top-level profile cards (never inner header divs!)
+  const candidateCards = Array.from(panel.children).filter(el => {
     if (
+      el.tagName !== "DIV" ||
       el.classList.contains("profile-accordions-wrap") ||
       el.classList.contains("profile-accordion-item") ||
-      el.dataset.accordionWrapped === "1" ||
-      el.closest(".profile-accordion-item") ||
-      el.closest("[data-accordion-wrapped='1']")
+      el.dataset.accordionWrapped === "1"
     ) {
       return false;
     }
-    const h = el.querySelector(":scope > h3, :scope > div > h3");
+    const h = el.querySelector("h3");
     if (!h) return false;
     const t = (h.textContent || "").toLowerCase();
     return (
@@ -338,8 +337,8 @@ function organizeProfileTabAccordions() {
     }
 
     const getCardMeta = (cardEl) => {
-      const txt = (cardEl.textContent || "").toLowerCase();
-      if ((smsForm && cardEl.contains(smsForm)) || txt.includes("sms notification")) {
+      const hText = (cardEl.querySelector("h3")?.textContent || "").toLowerCase();
+      if (hText.includes("sms notification") || (smsForm && cardEl.contains(smsForm))) {
         const isOn = document.getElementById("prefSmsOptIn")?.checked;
         return {
           key: "sms",
@@ -353,8 +352,8 @@ function organizeProfileTabAccordions() {
           defaultOpen: false
         };
       }
-      if (txt.includes("program messages")) {
-        const hasNone = txt.includes("no direct messages");
+      if (hText.includes("program messages")) {
+        const hasNone = (cardEl.textContent || "").toLowerCase().includes("no direct messages");
         return {
           key: "messages",
           order: 1,
@@ -367,7 +366,7 @@ function organizeProfileTabAccordions() {
           defaultOpen: !hasNone
         };
       }
-      if (txt.includes("profile photo") || txt.includes("company logo")) {
+      if (hText.includes("profile photo") || hText.includes("company logo")) {
         return {
           key: "branding",
           order: 2,
@@ -382,8 +381,8 @@ function organizeProfileTabAccordions() {
         key: "pin",
         order: 4,
         title: "Sign-In PIN & Security",
-        subtitle: "Change or reset your 6-digit numeric PIN for fast sign-in.",
-        badge: "6-Digit PIN",
+        subtitle: "Change or reset your 4-digit numeric PIN for fast sign-in.",
+        badge: "4-Digit PIN",
         badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
         defaultOpen: false
       };
@@ -391,7 +390,6 @@ function organizeProfileTabAccordions() {
 
     candidateCards.forEach(el => {
       const meta = getCardMeta(el);
-      // Skip if an accordion with this key already exists
       if (wrapper.querySelector(`[data-accordion-key="${meta.key}"]`)) {
         el.remove();
         return;
@@ -404,8 +402,8 @@ function organizeProfileTabAccordions() {
       accordion.dataset.sortOrder = String(meta.order);
       accordion.className = "profile-accordion-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition";
 
-      // Remove duplicate inner heading so uncollapsing shows only the clean content/form
-      const innerHeading = el.querySelector(":scope > h3, :scope > div > h3");
+      // Remove only the duplicate inner h3 (keep any instructional paragraph intact)
+      const innerHeading = el.querySelector("h3");
       if (innerHeading) innerHeading.remove();
 
       el.className = "p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4";
@@ -1675,8 +1673,8 @@ function setupKnowledgeChatWidget() {
     try {
       if (!signInRecoveryMode) {
         const pin = document.getElementById("signInPin").value.trim();
-        if (!/^\d{6}$/.test(pin)) {
-          throw new Error("Please enter your 6-digit numeric PIN.");
+        if (!/^\d{4}$/.test(pin)) {
+          throw new Error("Please enter your 4-digit numeric PIN.");
         }
         signInSubmitBtn.textContent = "Signing In...";
         const { error } = await supabase.auth.signInWithPassword({
@@ -1771,8 +1769,8 @@ function setupKnowledgeChatWidget() {
       showInlineError(formErr, "Please confirm age and cohort eligibility.");
       return;
     }
-    if (!/^\d{6}$/.test(chosenPin)) {
-      showInlineError(formErr, "Please choose a 6-digit numeric PIN (numbers 0-9 only).");
+    if (!/^\d{4}$/.test(chosenPin)) {
+      showInlineError(formErr, "Please choose a 4-digit numeric PIN (numbers 0-9 only).");
       return;
     }
 
@@ -1829,7 +1827,7 @@ function setupKnowledgeChatWidget() {
         if (pinErr) throw pinErr;
 
         signUpCodeSent = false;
-        showToast("Account created and 6-digit PIN saved! Welcome to Passport Community.");
+        showToast("Account created and 4-Digit PIN saved! Welcome to Passport Community.");
       }
     } catch (err) {
       showInlineError(formErr, friendlyCodeError(err));
@@ -1856,11 +1854,11 @@ function ensureMemberPinCard() {
   pinCard.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3";
   pinCard.innerHTML = `
     <div>
-      <h3 class="text-sm font-extrabold">6-Digit PIN Settings</h3>
-      <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Change or reset your 6-digit numeric PIN for fast sign-in.</p>
+      <h3 class="text-sm font-extrabold">4-Digit PIN Settings</h3>
+      <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Change or reset your 4-digit numeric PIN for fast sign-in.</p>
     </div>
     <form id="updatePinForm" class="flex flex-wrap items-center gap-2">
-      <input id="newMemberPinInput" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="new-password" placeholder="New 6-digit PIN" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest" />
+      <input id="newMemberPinInput" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" placeholder="New 4-Digit PIN" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest" />
       <button type="submit" class="text-xs font-extrabold px-4 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Update PIN</button>
     </form>
   `;
@@ -1868,7 +1866,7 @@ function ensureMemberPinCard() {
   document.getElementById("updatePinForm").onsubmit = async (e) => {
     e.preventDefault();
     const newPin = document.getElementById("newMemberPinInput").value.trim();
-    if (!/^\d{6}$/.test(newPin)) {
+    if (!/^\d{4}$/.test(newPin)) {
       showToast("Please enter exactly 6 numeric digits.", true);
       return;
     }
@@ -1876,7 +1874,7 @@ function ensureMemberPinCard() {
     if (error) showToast(error.message, true);
     else {
       document.getElementById("newMemberPinInput").value = "";
-      showToast("Your 6-digit PIN has been updated!");
+      showToast("Your 4-Digit PIN has been updated!");
     }
   };
 }
