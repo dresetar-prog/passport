@@ -2433,12 +2433,14 @@ async function loadAuthenticatedDashboard(...args) {
   }
 })();
 
-// Executive Polish Enhancements
+// Executive Polish Enhancements (Safe Debounced Sync - No MutationObserver)
 (function initExecutivePolish() {
   const EMOJI_TO_MONOGRAM = {
     "🎟️": "01", "🎟": "01", "💯": "100", "⚡": "SW",
     "🔥": "3W", "🏅": "WK", "🚀": "2H", "🤝": "BG", "🏆": "GP"
   };
+
+  let lastSig = "";
 
   const syncExecutiveUI = () => {
     const aliasEl = document.getElementById("navAliasBadge");
@@ -2447,7 +2449,7 @@ async function loadAuthenticatedDashboard(...args) {
     }
 
     const badgesGrid = document.getElementById("badgesGrid");
-    if (badgesGrid) {
+    if (badgesGrid && !badgesGrid.dataset.monogrammed && badgesGrid.children.length > 0) {
       badgesGrid.querySelectorAll("div, span").forEach(el => {
         if (el.children.length === 0) {
           const raw = (el.textContent || "").trim();
@@ -2457,6 +2459,7 @@ async function loadAuthenticatedDashboard(...args) {
           }
         }
       });
+      badgesGrid.dataset.monogrammed = "1";
     }
 
     const sessionsContainer = document.getElementById("sessionsContainer");
@@ -2470,10 +2473,14 @@ async function loadAuthenticatedDashboard(...args) {
         const txt = (c.textContent || "").toLowerCase();
         return txt.includes("check-in complete") || txt.includes("survey submitted") || txt.includes("completed ✓");
       }).length;
-      const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-      progLabel.textContent = `${completed} / ${total} Sessions`;
-      progPct.textContent = `${pct}%`;
-      progBar.style.width = `${pct}%`;
+      const sig = `${completed}/${total}`;
+      if (sig !== lastSig) {
+        lastSig = sig;
+        const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+        progLabel.textContent = `${completed} / ${total} Sessions`;
+        progPct.textContent = `${pct}%`;
+        progBar.style.width = `${pct}%`;
+      }
     }
   };
 
@@ -2500,12 +2507,8 @@ async function loadAuthenticatedDashboard(...args) {
       });
     });
 
-    const dash = document.getElementById("dashboardView");
-    const header = document.querySelector("header");
-    const obs = new MutationObserver(syncExecutiveUI);
-    if (dash) obs.observe(dash, { childList: true, subtree: true });
-    if (header) obs.observe(header, { childList: true, subtree: true, characterData: true });
     syncExecutiveUI();
+    setInterval(syncExecutiveUI, 800);
   };
 
   if (document.readyState === "loading") {
