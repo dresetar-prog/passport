@@ -2432,3 +2432,85 @@ async function loadAuthenticatedDashboard(...args) {
     init();
   }
 })();
+
+// Executive Polish Enhancements
+(function initExecutivePolish() {
+  const EMOJI_TO_MONOGRAM = {
+    "🎟️": "01", "🎟": "01", "💯": "100", "⚡": "SW",
+    "🔥": "3W", "🏅": "WK", "🚀": "2H", "🤝": "BG", "🏆": "GP"
+  };
+
+  const syncExecutiveUI = () => {
+    const aliasEl = document.getElementById("navAliasBadge");
+    if (aliasEl && aliasEl.textContent.startsWith("@")) {
+      aliasEl.textContent = aliasEl.textContent.replace(/^@+/, "");
+    }
+
+    const badgesGrid = document.getElementById("badgesGrid");
+    if (badgesGrid) {
+      badgesGrid.querySelectorAll("div, span").forEach(el => {
+        if (el.children.length === 0) {
+          const raw = (el.textContent || "").trim();
+          if (EMOJI_TO_MONOGRAM[raw]) {
+            el.textContent = EMOJI_TO_MONOGRAM[raw];
+            el.classList.add("font-extrabold", "text-xs", "tracking-wider");
+          }
+        }
+      });
+    }
+
+    const sessionsContainer = document.getElementById("sessionsContainer");
+    const progLabel = document.getElementById("statProgressLabel");
+    const progPct = document.getElementById("statProgressPct");
+    const progBar = document.getElementById("statProgressBar");
+    if (sessionsContainer && progLabel && progPct && progBar) {
+      const cards = Array.from(sessionsContainer.children);
+      const total = cards.length || 8;
+      const completed = cards.filter(c => {
+        const txt = (c.textContent || "").toLowerCase();
+        return txt.includes("check-in complete") || txt.includes("survey submitted") || txt.includes("completed ✓");
+      }).length;
+      const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+      progLabel.textContent = `${completed} / ${total} Sessions`;
+      progPct.textContent = `${pct}%`;
+      progBar.style.width = `${pct}%`;
+    }
+  };
+
+  const wire = () => {
+    const rulesModal = document.getElementById("programRulesModal");
+    const openRulesBtn = document.getElementById("openProgramRulesBtn");
+    const closeRulesBtn = document.getElementById("closeProgramRulesBtn");
+    const doneRulesBtn = document.getElementById("doneProgramRulesBtn");
+    const closeRules = () => rulesModal?.classList.add("hidden");
+    openRulesBtn?.addEventListener("click", () => rulesModal?.classList.remove("hidden"));
+    closeRulesBtn?.addEventListener("click", closeRules);
+    doneRulesBtn?.addEventListener("click", closeRules);
+    rulesModal?.addEventListener("click", (e) => { if (e.target === rulesModal) closeRules(); });
+
+    document.querySelectorAll(".concierge-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const q = chip.getAttribute("data-concierge-q");
+        const input = document.getElementById("kbChatInput");
+        const form = document.getElementById("kbChatForm");
+        if (input && form && q) {
+          input.value = q;
+          form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        }
+      });
+    });
+
+    const dash = document.getElementById("dashboardView");
+    const header = document.querySelector("header");
+    const obs = new MutationObserver(syncExecutiveUI);
+    if (dash) obs.observe(dash, { childList: true, subtree: true });
+    if (header) obs.observe(header, { childList: true, subtree: true, characterData: true });
+    syncExecutiveUI();
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", wire);
+  } else {
+    wire();
+  }
+})();
