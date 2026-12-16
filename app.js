@@ -1,7 +1,8 @@
-﻿function formatPinForAuth(rawPin) {
+function formatPinForAuth(rawPin) {
   const clean = String(rawPin || "").trim();
   return /^\d{4}$/.test(clean) ? `ff${clean}` : clean;
 }
+
 import {
   getSessionWindow,
   getSessionWindowFromServer,
@@ -12,9 +13,16 @@ import {
 
 const SUPABASE_URL = "https://fswpydvpmymyfwehzjqp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp";
+const ACTIVE_VIEW_STORAGE_KEY = "ff_active_view_name";
+const PROGRAM_SMS_DIGITS = "5044086299";
 
 let supabase = null;
 let supabaseInitPromise = null;
+let dashboardState = null;
+let adminShowAll = false;
+let adminTrackFilter = "ALL";
+let knowledgeEntries = null;
+let adminModulePromise = null;
 
 async function ensureSupabase() {
   if (supabase) return supabase;
@@ -32,12 +40,6 @@ async function ensureSupabase() {
   }
   return supabaseInitPromise;
 }
-
-let dashboardState = null;
-let adminShowAll = false;
-let adminTrackFilter = "ALL";
-let knowledgeEntries = null;
-let adminModulePromise = null;
 
 function getAdminModule() {
   if (!adminModulePromise) {
@@ -57,7 +59,7 @@ function debounce(fn, delay = 120) {
 function getUserTimezone() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
-  } catch (e) {
+  } catch (_e) {
     return "America/Los_Angeles";
   }
 }
@@ -70,8 +72,6 @@ function getSuccessWorkDueLabel(session) {
   const tzAbbr = programTzAbbreviation(baseDate);
   return `Due ${datePart} at 9:00 PM ${tzAbbr}`;
 }
-
-const PROGRAM_SMS_DIGITS = "5044086299";
 
 function getSessionWindowFor(s) {
   if (s.window_opens_at && s.window_closes_at) {
@@ -129,6 +129,7 @@ function escapeHtml(str) {
 
 function showToast(message, isError = false) {
   const toast = document.getElementById("toastBanner");
+  if (!toast) return;
   toast.textContent = message;
   toast.className = `fixed top-20 left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm text-sm px-4 py-3 rounded-xl shadow-lg border transition-all ${
     isError ? "bg-red-900 text-white border-red-700" : "bg-brand-charcoal dark:bg-slate-800 text-white border-slate-700"
@@ -137,128 +138,54 @@ function showToast(message, isError = false) {
   setTimeout(() => toast.classList.add("hidden"), 4500);
 }
 
-const PUBLIC_LB_CACHE_KEY = "ff_public_lb_mc5_v1";
-const PUBLIC_LB_CACHE_TTL_MS = 60 * 1000;
+function updateCurriculumProgressStats(sessions) {
+  const progLabel = document.getElementById("statProgressLabel");
+  const progPct = document.getElementById("statProgressPct");
+  const progBar = document.getElementById("statProgressBar");
+  if (!progLabel || !progPct || !progBar) return;
 
-function renderPublicLeaderboardRows(container, rows) {
-  if (!rows || !rows.length) {
-    container.innerHTML = `<p class="text-xs text-slate-600 dark:text-slate-400 py-4">No cohort standings posted yet.</p>`;
-    return;
-  }
-  let visibleCount = 25;
-  const paint = () => {
-    const slice = rows.slice(0, visibleCount);
-    container.innerHTML = slice.map(row => `
-      <div class="py-3 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
-          <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
-          ${row.is_checked_in_live
-            ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In</span>`
-            : ""
-          }
-        </div>
-        <span class="text-xs font-extrabold tabular-nums shrink-0">${Number(row.score).toLocaleString()} pts</span>
-      </div>
-    `).join("") + (visibleCount < rows.length
-      ? `<div class="py-3 text-center"><button type="button" id="pubLbShowMoreBtn" class="text-xs font-bold text-amber-700 dark:text-amber-400 hover:underline">Show More (${rows.length - visibleCount} remaining)</button></div>`
-      : "");
+  const list = Array.isArray(sessions) ? sessions : [];
+  const total = list.length || 8;
+  const completed = list.filter((s) => Boolean(s.survey_done)).length;
+  const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
 
-    document.getElementById("pubLbShowMoreBtn")?.addEventListener("click", () => {
-      visibleCount += 25;
-      paint();
-    });
-  };
-  paint();
-}
-
-async function loadPublicLeaderboard() {
-  const listEl = document.getElementById("publicLeaderboardList");
-  if (!listEl) return;
-
-  const getName = (r) => r.public_alias || r.alias || r.company_name || r.display_name || r.name || "Member";
-  const getPts  = (r) => Number(r.total_points ?? r.points ?? r.period_points ?? r.score ?? 0);
-
-  const renderRows = (rows) => {
-    if (!rows || rows.length === 0) {
-      listEl.innerHTML = `<div class="py-4 text-xs text-slate-600 dark:text-slate-400">Standings will appear once cohort sessions begin.</div>`;
-      return;
-    }
-    const sorted = [...rows].sort((a, b) => getPts(b) - getPts(a) || String(getName(a)).localeCompare(String(getName(b))));
-    listEl.innerHTML = sorted.map((r, idx) => {
-      const rank = idx + 1;
-      const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
-      return `
-        <div class="py-3 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="w-7 text-xs font-extrabold text-amber-700 dark:text-amber-400 shrink-0">${medal}</span>
-            <span class="text-xs sm:text-sm font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(getName(r))}</span>
-          </div>
-          <span class="text-xs font-extrabold tabular-nums text-slate-700 dark:text-slate-300 shrink-0">${getPts(r).toLocaleString()} pts</span>
-        </div>
-      `;
-    }).join("");
-  };
-
-  try {
-    const restRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/public_leaderboard?select=*&limit=50", {
-      headers: { apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp", Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp" }
-    });
-    if (restRes.ok) {
-      const rows = await restRes.json();
-      if (Array.isArray(rows) && rows.length > 0 && (rows[0].public_alias || rows[0].alias || rows[0].company_name)) {
-        renderRows(rows);
-        return;
-      }
-    }
-    // Fallback to get_track_leaderboard RPC if public_leaderboard masks names
-    const rpcRes = await fetch("https://fswpydvpmymyfwehzjqp.supabase.co/rest/v1/rpc/get_track_leaderboard", {
-      method: "POST",
-      headers: {
-        apikey: "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp",
-        Authorization: "Bearer sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ p_track_label: "Masterclass 5" })
-    });
-    if (rpcRes.ok) {
-      const rpcRows = await rpcRes.json();
-      if (Array.isArray(rpcRows) && rpcRows.length > 0) {
-        renderRows(rpcRows);
-        return;
-      }
-    }
-  } catch (_) {}
-
-  renderRows([]);
+  progLabel.textContent = `${completed} / ${total} Sessions`;
+  progPct.textContent = `${pct}%`;
+  progBar.style.width = `${pct}%`;
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  setupTabsAndModals();
+  setupModalsAndInputs();
   setupKnowledgeChatWidget();
   wireModalDismiss(document.getElementById("surveyModal"));
   wireModalDismiss(document.getElementById("successWorkModal"));
+  wireModalDismiss(document.getElementById("programRulesModal"));
+  wireModalDismiss(document.getElementById("surveyMethodologyModal"));
 
-  document.getElementById("logoutBtn").addEventListener("click", async () => {
-    try { sessionStorage.removeItem(PUBLIC_LB_CACHE_KEY); } catch (_e) {}
-    await supabase.auth.signOut(); try { sessionStorage.removeItem("ff_active_view_name"); } catch (_) {}
+  document.getElementById("logoutBtn")?.addEventListener("click", async () => {
+    try {
+      sessionStorage.removeItem(ACTIVE_VIEW_STORAGE_KEY);
+    } catch (_e) {}
+    const sb = await ensureSupabase();
+    await sb.auth.signOut();
     window.location.reload();
   });
 
-  document.getElementById("smsPrefsForm").addEventListener("submit", async (e) => {
+  document.getElementById("smsPrefsForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const optedIn = document.getElementById("prefSmsOptIn").checked;
     const phone = document.getElementById("prefPhone").value.replace(/\D/g, "");
     const carrier = document.getElementById("prefCarrier")?.value || "direct";
     const smsErr = document.getElementById("smsPrefsError");
 
-    if (optedIn && (phone.length < 10 || !carrier)) {
-      showInlineError(smsErr, "Please enter your own 10-digit mobile number and select your wireless carrier.");
+    if (optedIn && phone.length < 10) {
+      showInlineError(smsErr, "Please enter your own 10-digit mobile number.");
       return;
     }
     clearInlineError(smsErr);
 
-    const { error } = await supabase.rpc("update_sms_preferences", {
+    const sb = await ensureSupabase();
+    const { error } = await sb.rpc("update_sms_preferences", {
       p_sms_opt_in: optedIn,
       p_phone_number: phone,
       p_carrier: carrier
@@ -266,23 +193,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (error) {
       showInlineError(smsErr, error.message);
     } else {
+      syncSmsStatusBadge();
       showToast("SMS preferences saved!");
-      switchMainView("sessions", dashboardState);
     }
   });
 
-  (await ensureSupabase()).auth.onAuthStateChange(async (_event, session) => {
+  const sb = await ensureSupabase();
+  sb.auth.onAuthStateChange(async (_event, session) => {
     if (session?.user) {
       await loadAuthenticatedDashboard();
-    } else {
-      await loadPublicLeaderboard();
     }
   });
 });
 
 async function handleLiveCheckIn(sessionId, silent = false) {
-  await ensureSupabase();
-  const { error } = await supabase.rpc("live_workshop_checkin", {
+  const sb = await ensureSupabase();
+  const { error } = await sb.rpc("live_workshop_checkin", {
     p_session_id: sessionId,
     p_timezone: getUserTimezone()
   });
@@ -296,21 +222,12 @@ async function handleLiveCheckIn(sessionId, silent = false) {
 
 function organizeProfileTabAccordions() {
   const smsForm = document.getElementById("smsPrefsForm");
-  const panel = smsForm ? smsForm.closest("section.dash-panel, section[id$='Panel']") : document.getElementById("settingsPanel");
-  if (!panel) return;
-
-  if (!panel.dataset.observerAttached) {
-    panel.dataset.observerAttached = "1";
-    const obs = new MutationObserver(() => {
-      if (!panel.dataset.organizing) organizeProfileTabAccordions();
-    });
-    obs.observe(panel, { childList: true, subtree: true });
-  }
+  const panel = document.getElementById("settingsPanel");
+  if (!panel || panel.dataset.organizing === "1") return;
 
   let wrapper = panel.querySelector(":scope > .profile-accordions-wrap");
 
-  // Match ONLY actual top-level profile cards (never inner header divs!)
-  const candidateCards = Array.from(panel.children).filter(el => {
+  const candidateCards = Array.from(panel.children).filter((el) => {
     if (
       el.tagName !== "DIV" ||
       el.classList.contains("profile-accordions-wrap") ||
@@ -330,9 +247,13 @@ function organizeProfileTabAccordions() {
     );
   });
 
-  if (candidateCards.length === 0) return;
-  panel.dataset.organizing = "1";
+  if (candidateCards.length === 0) {
+    enhanceProfileSavedStates();
+    syncSmsStatusBadge();
+    return;
+  }
 
+  panel.dataset.organizing = "1";
   try {
     if (!wrapper) {
       wrapper = document.createElement("div");
@@ -352,8 +273,7 @@ function organizeProfileTabAccordions() {
           badge: isOn ? "SMS On" : "SMS Off",
           badgeClass: isOn
             ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
-          defaultOpen: false
+            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
         };
       }
       if (hText.includes("program messages")) {
@@ -366,8 +286,7 @@ function organizeProfileTabAccordions() {
           badge: hasNone ? "No Messages" : "New Messages",
           badgeClass: hasNone
             ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-            : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
-          defaultOpen: false
+            : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
         };
       }
       if (hText.includes("profile photo") || hText.includes("company logo")) {
@@ -377,8 +296,7 @@ function organizeProfileTabAccordions() {
           title: "Leaderboard Profile",
           subtitle: "Manage your company name, headshot, and logo.",
           badge: "Public Standings",
-          badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
-          defaultOpen: false
+          badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
         };
       }
       return {
@@ -387,14 +305,14 @@ function organizeProfileTabAccordions() {
         title: "Sign-In PIN & Security",
         subtitle: "Update your 4-digit sign-in PIN.",
         badge: "4-Digit PIN",
-        badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-        defaultOpen: false
+        badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
       };
     };
 
-    candidateCards.forEach(el => {
+    candidateCards.forEach((el) => {
       const meta = getCardMeta(el);
-      if (wrapper.querySelector(`[data-accordion-key="${meta.key}"]`)) {
+      const existingAcc = wrapper.querySelector(`[data-accordion-key="${meta.key}"]`);
+      if (existingAcc) {
         el.remove();
         return;
       }
@@ -406,12 +324,15 @@ function organizeProfileTabAccordions() {
       accordion.dataset.sortOrder = String(meta.order);
       accordion.className = "profile-accordion-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition";
 
-      // Remove only the duplicate inner h3 (keep any instructional paragraph intact)
       const innerHeading = el.querySelector("h3");
       if (innerHeading) innerHeading.remove();
 
-      el.className = "p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4"; Array.from(el.querySelectorAll("div")).forEach(d => { if (d.classList.contains("rounded-2xl") || d.classList.contains("border")) { d.classList.remove("border", "border-slate-200", "dark:border-slate-800", "bg-white", "dark:bg-slate-900", "p-5", "sm:p-6"); } });
-      if (!meta.defaultOpen) el.classList.add("hidden");
+      el.className = "hidden p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4";
+      Array.from(el.querySelectorAll("div")).forEach((d) => {
+        if (d.classList.contains("rounded-2xl") || d.classList.contains("border")) {
+          d.classList.remove("border", "border-slate-200", "dark:border-slate-800", "bg-white", "dark:bg-slate-900", "p-5", "sm:p-6");
+        }
+      });
 
       const badgeHtml = meta.badge
         ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 ${meta.badgeClass}">${escapeHtml(meta.badge)}</span>`
@@ -419,7 +340,7 @@ function organizeProfileTabAccordions() {
 
       const headerBtn = document.createElement("button");
       headerBtn.type = "button";
-      headerBtn.setAttribute("aria-expanded", meta.defaultOpen ? "true" : "false");
+      headerBtn.setAttribute("aria-expanded", "false");
       headerBtn.className = "profile-accordion-header w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition";
       headerBtn.innerHTML = `
         <div class="min-w-0 space-y-0.5">
@@ -428,7 +349,7 @@ function organizeProfileTabAccordions() {
         </div>
         <div class="flex items-center gap-2.5 shrink-0">
           ${badgeHtml}
-          <span class="profile-chev text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">${meta.defaultOpen ? "Hide ▲" : "Open ▼"}</span>
+          <span class="profile-chev text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">Open ▼</span>
         </div>
       `;
 
@@ -448,57 +369,43 @@ function organizeProfileTabAccordions() {
     const sortedAccordions = Array.from(wrapper.children).sort(
       (a, b) => Number(a.dataset.sortOrder || 9) - Number(b.dataset.sortOrder || 9)
     );
-    sortedAccordions.forEach(node => wrapper.appendChild(node));
+    sortedAccordions.forEach((node) => wrapper.appendChild(node));
   } finally {
-    delete panel.dataset.organizing; if (typeof enhanceProfileSavedStates === 'function') enhanceProfileSavedStates(); if (typeof syncProgramMessagesCollapse === 'function') syncProgramMessagesCollapse(); if (typeof syncSmsStatusBadge === 'function') syncSmsStatusBadge();
+    delete panel.dataset.organizing;
+    enhanceProfileSavedStates();
+    syncSmsStatusBadge();
   }
 }
 
-async function __origLoadAuthenticatedDashboard() {
+async function loadAuthenticatedDashboard() {
+  const sb = await ensureSupabase();
+
   if (!window.__signInLoggedThisTab) {
     window.__signInLoggedThisTab = true;
-    ensureSupabase().then(sb => sb.rpc("log_user_sign_in", { p_metadata: { user_agent: navigator.userAgent } }).catch(() => {}));
+    sb.rpc("log_user_sign_in", { p_metadata: { user_agent: navigator.userAgent } }).catch(() => {});
   }
-  await ensureSupabase();
-  const { data, error } = await supabase.rpc("get_member_dashboard");
+
+  const { data, error } = await sb.rpc("get_member_dashboard");
   if (error || !data) {
     showToast(error?.message || "Unable to load dashboard.", true);
     return;
   }
 
   dashboardState = data;
-  document.getElementById("authView").classList.add("hidden");
-  document.getElementById("dashboardView").classList.remove("hidden");
-  document.getElementById("sessionsPanel")?.classList.remove("hidden");
+  document.getElementById("authView")?.classList.add("hidden");
+  document.getElementById("dashboardView")?.classList.remove("hidden");
 
   const standings = data.standings || [];
-  try {
-    const { data: enriched } = await supabase
-      .from("public_leaderboard")
-      .select("alias, avatar_url, logo_url, company_name")
-      .eq("track_label", data.active_track);
-    if (enriched && enriched.length) {
-      const byAlias = new Map(enriched.map(r => [r.alias, r]));
-      standings.forEach(row => {
-        const extra = byAlias.get(row.alias);
-        if (extra) {
-          row.avatar_url = extra.avatar_url;
-          row.logo_url = extra.logo_url;
-          row.company_name = extra.company_name;
-        }
-      });
-    }
-  } catch (_e) {}
-
-  const me = standings.find(s => s.is_me);
+  const me = standings.find((s) => s.is_me);
   const myScore = me ? Number(me.score) : 50;
   const myRank = me ? `#${me.rank} of ${standings.length}` : "—";
+  const cleanAlias = String(data.alias || "").replace(/^@+/, "");
 
   document.getElementById("navPointsBadge").textContent = `${myScore} pts`;
-  document.getElementById("navAliasBadge").textContent = `@${data.alias}`;
+  document.getElementById("navAliasBadge").textContent = cleanAlias;
   document.getElementById("navUserControls").classList.remove("hidden");
   document.getElementById("heroTrackLabel").textContent = data.active_track;
-  document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${data.alias}`;
+  document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${cleanAlias}`;
   document.getElementById("statCurrentRank").textContent = myRank;
   document.getElementById("statTotalPoints").textContent = myScore;
 
@@ -516,7 +423,7 @@ async function __origLoadAuthenticatedDashboard() {
     zoomBtn.removeAttribute("href");
     zoomBtn.setAttribute("aria-disabled", "true");
     zoomBtn.onclick = null;
-    zoomBtn.className = "inline-flex items-center justify-center gap-2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold text-sm px-6 py-3.5 rounded-xl cursor-not-allowed";
+    zoomBtn.className = "inline-flex items-center justify-center gap-2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold text-sm px-6 py-3 rounded-xl cursor-not-allowed";
     zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>Zoom Link Pending</span>`;
     document.getElementById("statNextClass").textContent = data.next_session?.starts_at
       ? formatSessionStartPT(data.next_session.starts_at)
@@ -529,27 +436,93 @@ async function __origLoadAuthenticatedDashboard() {
         handleLiveCheckIn(data.live_session.id, true);
       }
     };
-    zoomBtn.className = "inline-flex items-center justify-center gap-2.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 text-white font-extrabold text-sm px-6 py-3.5 rounded-xl shadow-sm transition";
+    zoomBtn.className = "inline-flex items-center justify-center gap-2.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 text-white font-extrabold text-sm px-6 py-3 rounded-xl shadow-sm transition";
     zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Join Zoom Session</span>`;
     document.getElementById("statNextClass").textContent = formatSessionStartPT(data.next_session.starts_at);
   }
 
-  setupAdminControls(data);
+  setupTopNavigationAndAdmin(data);
   renderMemberMessages(data.messages || []);
   ensureMemberPinCard();
   ensureBrandingCard();
+  organizeProfileTabAccordions();
+
   renderLiveWorkshopBanner(data.live_session, data.sessions || []);
-  const sessionsToRender = adminShowAll && data.is_admin ? getFilteredAdminSessions(data) : (data.sessions || []);
-  renderSessions(sessionsToRender);
+  renderSessions(data.sessions || []);
+  updateCurriculumProgressStats(data.sessions || []);
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
   renderBadgesShowcase(data);
 
-  organizeProfileTabAccordions();
+  let savedView = "sessions";
+  try {
+    savedView = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY) || "sessions";
+  } catch (_e) {}
+  if (savedView === "admin" && !data.is_admin) savedView = "sessions";
+  switchMainView(savedView, data);
 }
 
 function renderMemberMessages(messages) {
   const settingsPanel = document.getElementById("settingsPanel");
   if (!settingsPanel) return;
+
+  const existingAccBody = settingsPanel.querySelector("[data-accordion-key='messages'] > [data-accordion-wrapped='1']");
+  const existingPill = settingsPanel.querySelector("[data-accordion-key='messages'] .profile-accordion-header span.rounded-full");
+
+  const renderInner = (targetEl) => {
+    if (!messages.length) {
+      targetEl.innerHTML = `<p class="text-xs text-slate-600 dark:text-slate-400">No direct messages from program coordinators yet.</p>`;
+      return;
+    }
+    targetEl.innerHTML = `
+      <div class="divide-y divide-slate-100 dark:divide-slate-800">
+        ${messages.map((m) => `
+          <div class="py-3 space-y-1 ${m.is_read ? "" : "bg-amber-50/60 dark:bg-amber-950/20 px-3 rounded-xl"}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold">${escapeHtml(m.subject)}</span>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="text-[11px] text-slate-400">${new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} • From ${escapeHtml(m.sender_alias)}</span>
+                <button type="button" data-delete-msg-id="${escapeHtml(m.id)}" class="delete-direct-msg-btn text-[11px] font-bold text-red-600 hover:text-red-700 hover:underline">Delete</button>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">${escapeHtml(m.body)}</p>
+          </div>
+        `).join("")}
+      </div>
+    `;
+    targetEl.querySelectorAll(".delete-direct-msg-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const msgId = btn.dataset.deleteMsgId;
+        if (!msgId) return;
+        btn.disabled = true;
+        btn.textContent = "Deleting...";
+        const sb = await ensureSupabase();
+        const { data: { user: curUser } } = await sb.auth.getUser();
+        const { error } = await sb.rpc("delete_my_direct_message", {
+          p_message_id: msgId,
+          p_user_id: curUser?.id || window.currentUserProfile?.id || null
+        });
+        if (error) {
+          showToast(error.message || "Could not delete message.", true);
+          btn.disabled = false;
+          btn.textContent = "Delete";
+          return;
+        }
+        showToast("Message deleted.");
+        await loadAuthenticatedDashboard();
+      });
+    });
+  };
+
+  if (existingAccBody) {
+    renderInner(existingAccBody);
+    if (existingPill) {
+      existingPill.textContent = messages.length ? `${messages.length} Message${messages.length === 1 ? "" : "s"}` : "No Messages";
+      existingPill.className = messages.length
+        ? "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+        : "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400";
+    }
+    return;
+  }
 
   let inbox = document.getElementById("memberMessagesInbox");
   if (!inbox) {
@@ -557,58 +530,15 @@ function renderMemberMessages(messages) {
     inbox.id = "memberMessagesInbox";
     settingsPanel.insertBefore(inbox, settingsPanel.firstChild);
   }
-
-  if (!messages.length) {
-    inbox.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5";
-    inbox.innerHTML = `<h3 class="text-sm font-extrabold">Program Messages</h3><p class="text-xs text-slate-600 dark:text-slate-400 mt-1">No direct messages from program coordinators yet.</p>`;
-    return;
-  }
-
   inbox.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3";
-  inbox.innerHTML = `
-    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-      <h3 class="text-sm font-extrabold">Program Messages (${messages.length})</h3>
-    </div>
-    <div class="divide-y divide-slate-100 dark:divide-slate-800">
-      ${messages.map(m => `
-        <div class="py-3 space-y-1 ${m.is_read ? "" : "bg-amber-50/60 dark:bg-amber-950/20 px-3 rounded-xl"}">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold">${escapeHtml(m.subject)}</span>
-            <div class="flex items-center gap-2.5 shrink-0">
-              <span class="text-[11px] text-slate-400">${new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} • From ${escapeHtml(m.sender_alias)}</span>
-              <button type="button" data-delete-msg-id="${m.id}" class="delete-direct-msg-btn text-[11px] font-bold text-red-600 hover:text-red-700 hover:underline">Delete</button>
-            </div>
-          </div>
-          <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">${escapeHtml(m.body)}</p>
-        </div>
-      `).join("")}
-    </div>
-  `;
-
-  inbox.querySelectorAll(".delete-direct-msg-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const msgId = btn.dataset.deleteMsgId;
-      if (!msgId) return;
-      btn.disabled = true;
-      btn.textContent = "Deleting...";
-      const { data: { user: curUser } } = await supabase.auth.getUser();
-      const { error } = await supabase.rpc("delete_my_direct_message", { p_message_id: msgId, p_user_id: curUser?.id || window.currentUserProfile?.id || null });
-      if (error) {
-        showToast(error.message || "Could not delete message.", true);
-        btn.disabled = false;
-        btn.textContent = "Delete";
-        return;
-      }
-      showToast("Message deleted.");
-      await loadAuthenticatedDashboard();
-    });
-  });
+  inbox.innerHTML = `<h3 class="text-sm font-extrabold">Program Messages (${messages.length})</h3><div class="msg-body"></div>`;
+  renderInner(inbox.querySelector(".msg-body"));
 }
 
 function getFilteredAdminSessions(data) {
   const all = data?.all_sessions || [];
   if (adminTrackFilter === "ALL") return all;
-  return all.filter(s => s.track_label === adminTrackFilter);
+  return all.filter((s) => s.track_label === adminTrackFilter);
 }
 
 function switchMainView(viewName, data) {
@@ -616,21 +546,23 @@ function switchMainView(viewName, data) {
     sessions: "sessionsPanel",
     leaderboard: "leaderboardPanel",
     badges: "badgesPanel",
-    notifications: "settingsPanel",
+    profile: "settingsPanel",
     admin: "adminManagerPanel"
   };
 
-  Object.values(panels).forEach(id => {
-    document.getElementById(id)?.classList.add("hidden");
-  });
-
-  const isAdminView = viewName === "admin" && Boolean(data?.is_admin);
+  const normalizedView = panels[viewName] ? viewName : "sessions";
+  const isAdminView = normalizedView === "admin" && Boolean(data?.is_admin);
+  const effectiveViewName = normalizedView === "admin" && !isAdminView ? "sessions" : normalizedView;
   adminShowAll = isAdminView;
 
-  const effectiveViewName = viewName || "sessions";
-  try { sessionStorage.setItem("ff_active_view_name", effectiveViewName); } catch (_) {}
-  const targetId = panels[effectiveViewName] || "sessionsPanel";
-  document.getElementById(targetId)?.classList.remove("hidden");
+  try {
+    sessionStorage.setItem(ACTIVE_VIEW_STORAGE_KEY, effectiveViewName);
+  } catch (_e) {}
+
+  Object.values(panels).forEach((id) => {
+    document.getElementById(id)?.classList.add("hidden");
+  });
+  document.getElementById(panels[effectiveViewName])?.classList.remove("hidden");
 
   const chatWidget = document.getElementById("kbChatWidget");
   if (chatWidget) {
@@ -641,9 +573,9 @@ function switchMainView(viewName, data) {
     }
   }
 
-  document.querySelectorAll(".top-nav-link").forEach(btn => {
+  document.querySelectorAll(".top-nav-link").forEach((btn) => {
     const navKey = btn.getAttribute("data-nav");
-    const active = navKey === viewName;
+    const active = navKey === effectiveViewName;
     if (navKey === "admin") {
       btn.className = active
         ? "top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-amber-600 text-white shadow-sm transition"
@@ -655,32 +587,14 @@ function switchMainView(viewName, data) {
     }
   });
 
-  if (viewName === "sessions" && data) {
+  if (effectiveViewName === "sessions" && data) {
     renderSessions(data.sessions || []);
   } else if (isAdminView && data) {
     if (window.__adminSessionsOpen) {
-      const setSessionsExpanded = (open) => {
-    window.__adminSessionsOpen = open;
-    const body = document.getElementById("adminSessionsCollapseBody");
-    const toggleBtn = document.getElementById("toggleAdminSessionsBtn");
-    if (body) body.classList.toggle("hidden", !open);
-    if (toggleBtn) {
-      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Masterclass Sessions" : "Show Masterclass Sessions";
-    }
-    if (open) {
       renderAdminSessionsList(data);
     }
-  };
-
-  document.getElementById("toggleAdminSessionsBtn").onclick = () => setSessionsExpanded(!window.__adminSessionsOpen);
-
-  if (window.__adminSessionsOpen) {
-    setSessionsExpanded(true);
-  }
-    }
     if (window.__adminRosterOpen) {
-      getAdminModule().then(m => m.loadAdminRoster(getAdminCtx()));
+      getAdminModule().then((m) => m.loadAdminRoster(getAdminCtx()));
     }
   }
 }
@@ -691,7 +605,7 @@ function renderAdminSessionsList(data) {
   if (!host) return;
 
   const allSessions = data?.all_sessions || [];
-  const tracks = Array.from(new Set(allSessions.map(s => s.track_label))).filter(Boolean);
+  const tracks = Array.from(new Set(allSessions.map((s) => s.track_label))).filter(Boolean);
 
   if (!adminTrackFilter || adminTrackFilter === "ALL") {
     adminTrackFilter = tracks.includes(data?.active_track) ? data.active_track : (tracks[0] || "ALL");
@@ -699,8 +613,8 @@ function renderAdminSessionsList(data) {
 
   if (pillsHost) {
     const pillItems = [...tracks, "ALL"];
-    pillsHost.innerHTML = pillItems.map(t => {
-      const count = t === "ALL" ? allSessions.length : allSessions.filter(s => s.track_label === t).length;
+    pillsHost.innerHTML = pillItems.map((t) => {
+      const count = t === "ALL" ? allSessions.length : allSessions.filter((s) => s.track_label === t).length;
       const active = adminTrackFilter === t;
       const label = t === "ALL" ? `All (${count})` : `${escapeHtml(t)} (${count})`;
       return `<button type="button" data-track="${escapeHtml(t)}" class="admin-cohort-pill px-3 py-1.5 rounded-lg text-xs font-bold transition ${
@@ -710,60 +624,42 @@ function renderAdminSessionsList(data) {
       }">${label}</button>`;
     }).join("");
 
-    pillsHost.querySelectorAll(".admin-cohort-pill").forEach(btn => {
+    pillsHost.querySelectorAll(".admin-cohort-pill").forEach((btn) => {
       btn.onclick = () => {
         adminTrackFilter = btn.getAttribute("data-track");
-        const setSessionsExpanded = (open) => {
-    window.__adminSessionsOpen = open;
-    const body = document.getElementById("adminSessionsCollapseBody");
-    const toggleBtn = document.getElementById("toggleAdminSessionsBtn");
-    if (body) body.classList.toggle("hidden", !open);
-    if (toggleBtn) {
-      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Masterclass Sessions" : "Show Masterclass Sessions";
-    }
-    if (open) {
-      renderAdminSessionsList(data);
-    }
-  };
-
-  document.getElementById("toggleAdminSessionsBtn").onclick = () => setSessionsExpanded(!window.__adminSessionsOpen);
-
-  if (window.__adminSessionsOpen) {
-    setSessionsExpanded(true);
-  }
+        renderAdminSessionsList(data);
       };
     });
   }
 
   const list = getFilteredAdminSessions(data);
-  host.innerHTML = list.map(s => `
+  host.innerHTML = list.map((s) => `
     <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 flex items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="text-[11px] font-bold text-amber-700 dark:text-amber-400">${escapeHtml(s.track_label)} • ${formatSessionStartPT(s.starts_at)}</div>
         <div class="text-xs font-extrabold truncate">${escapeHtml(s.title)}</div>
-          <div class="flex flex-wrap items-center gap-1 pt-1">
-            ${s.description && !String(s.description).startsWith("Agenda and session details will be posted")
-              ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Agenda</span>`
-              : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Placeholder Agenda</span>`}
-            ${s.slides_pdf_url
-              ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Slides PDF</span>`
-              : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Slides</span>`}
-            ${s.workbook_pdf_url
-              ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Workbook PDF</span>`
-              : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Workbook</span>`}
-            ${s.zoom_join_url
-              ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">✓ Zoom</span>`
-              : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Zoom Pending</span>`}
-          </div>
+        <div class="flex flex-wrap items-center gap-1 pt-1">
+          ${s.description && !String(s.description).startsWith("Agenda and session details will be posted")
+            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Agenda</span>`
+            : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Placeholder Agenda</span>`}
+          ${s.slides_pdf_url
+            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Slides PDF</span>`
+            : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Slides</span>`}
+          ${s.workbook_pdf_url
+            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Workbook PDF</span>`
+            : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Workbook</span>`}
+          ${s.zoom_join_url
+            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">✓ Zoom</span>`
+            : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Zoom Pending</span>`}
         </div>
+      </div>
       <button type="button" data-sid="${escapeHtml(s.id)}" class="admin-tab-edit-sess shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Edit</button>
     </div>
   `).join("");
 
-  host.querySelectorAll(".admin-tab-edit-sess").forEach(btn => {
+  host.querySelectorAll(".admin-tab-edit-sess").forEach((btn) => {
     btn.onclick = async () => {
-      const s = list.find(x => x.id === btn.getAttribute("data-sid"));
+      const s = list.find((x) => x.id === btn.getAttribute("data-sid"));
       if (s) {
         const adminMod = await getAdminModule();
         adminMod.openEditSessionModal(s, getAdminCtx());
@@ -787,9 +683,7 @@ function getAdminCtx() {
   };
 }
 
-function setupAdminControls(data) {
-  document.querySelectorAll(".dash-tab-btn").forEach(b => b.parentElement?.remove());
-
+function setupTopNavigationAndAdmin(data) {
   const headerInner = document.querySelector("header > div");
   const navControls = document.getElementById("navUserControls");
 
@@ -797,20 +691,21 @@ function setupAdminControls(data) {
   if (!centerNav && headerInner && navControls) {
     centerNav = document.createElement("nav");
     centerNav.id = "primaryTopNav";
+    centerNav.setAttribute("aria-label", "Primary portal navigation");
     centerNav.className = "flex flex-wrap items-center justify-center sm:justify-start gap-1 w-full sm:w-auto order-3 sm:order-none bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700";
     headerInner.insertBefore(centerNav, navControls);
   }
 
   if (centerNav) {
     centerNav.innerHTML = `
-      <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold ${!adminShowAll ? "bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm" : "text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white"} transition">Masterclass</button>
+      <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
       <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Badges</button>
-      <button type="button" data-nav="notifications" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Profile</button>
-      ${data.is_admin ? `<button type="button" data-nav="admin" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold ${adminShowAll ? "bg-amber-600 text-white shadow-sm" : "text-amber-700 dark:text-amber-400 hover:bg-amber-100/70"} transition">Admin</button>` : ""}
+      <button type="button" data-nav="profile" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Profile</button>
+      ${data.is_admin ? `<button type="button" data-nav="admin" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-amber-700 dark:text-amber-400 hover:bg-amber-100/70 transition">Admin</button>` : ""}
     `;
 
-    centerNav.querySelectorAll(".top-nav-link").forEach(btn => {
+    centerNav.querySelectorAll(".top-nav-link").forEach((btn) => {
       btn.onclick = () => switchMainView(btn.getAttribute("data-nav"), data);
     });
   }
@@ -908,16 +803,10 @@ function setupAdminControls(data) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
       toggleBtn.textContent = open ? "Hide Masterclass Sessions" : "Show Masterclass Sessions";
     }
-    if (open) {
-      renderAdminSessionsList(data);
-    }
+    if (open) renderAdminSessionsList(data);
   };
-
   document.getElementById("toggleAdminSessionsBtn").onclick = () => setSessionsExpanded(!window.__adminSessionsOpen);
-
-  if (window.__adminSessionsOpen) {
-    setSessionsExpanded(true);
-  }
+  if (window.__adminSessionsOpen) setSessionsExpanded(true);
 
   const setRosterExpanded = async (open) => {
     window.__adminRosterOpen = open;
@@ -933,16 +822,9 @@ function setupAdminControls(data) {
       await adminMod.loadAdminRoster(getAdminCtx());
     }
   };
-
   document.getElementById("toggleAdminRosterBtn").onclick = () => setRosterExpanded(!window.__adminRosterOpen);
-
-  if (window.__adminRosterOpen) {
-    setRosterExpanded(true);
-  }
-
-  document.getElementById("reloadAdminRosterBtn").onclick = async () => {
-    await setRosterExpanded(true);
-  };
+  if (window.__adminRosterOpen) setRosterExpanded(true);
+  document.getElementById("reloadAdminRosterBtn").onclick = () => setRosterExpanded(true);
 
   const setOutcomesExpanded = async (open) => {
     window.__adminOutcomesOpen = open;
@@ -958,12 +840,8 @@ function setupAdminControls(data) {
       await adminMod.loadAdminOutcomesReport(getAdminCtx());
     }
   };
-
   document.getElementById("toggleAdminOutcomesBtn").onclick = () => setOutcomesExpanded(!window.__adminOutcomesOpen);
-
-  if (window.__adminOutcomesOpen) {
-    setOutcomesExpanded(true);
-  }
+  if (window.__adminOutcomesOpen) setOutcomesExpanded(true);
 
   document.getElementById("adminBulkEnrollBtn").onclick = async () => {
     const adminMod = await getAdminModule();
@@ -984,7 +862,8 @@ function setupAdminControls(data) {
     e.preventDefault();
     const email = document.getElementById("promoteEmailInput").value.trim();
     if (!confirm(`Grant full Admin rights to ${email}?`)) return;
-    const { error } = await supabase.rpc("admin_set_user_role", {
+    const sb = await ensureSupabase();
+    const { error } = await sb.rpc("admin_set_user_role", {
       p_target_email: email,
       p_new_role: "admin"
     });
@@ -1009,7 +888,19 @@ function wireModalDismiss(modal) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  ["surveyModal", "successWorkModal", "adminEditSessionModal", "adminBonusModal", "adminDmModal", "adminSwReviewModal", "adminManageCohortsModal", "adminBulkEnrollModal", "surveyMethodologyModal", "adminExportCsvModal"].forEach((id) => {
+  [
+    "surveyModal",
+    "successWorkModal",
+    "programRulesModal",
+    "surveyMethodologyModal",
+    "adminEditSessionModal",
+    "adminBonusModal",
+    "adminDmModal",
+    "adminSwReviewModal",
+    "adminManageCohortsModal",
+    "adminBulkEnrollModal",
+    "adminExportCsvModal"
+  ].forEach((id) => {
     document.getElementById(id)?.classList.add("hidden");
   });
 });
@@ -1020,8 +911,9 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
     banner = document.createElement("div");
     banner.id = "liveWorkshopCallout";
     const heroSection = document.querySelector("#dashboardView > section");
-    heroSection.appendChild(banner);
+    heroSection?.appendChild(banner);
   }
+  if (!banner) return;
 
   if (!liveSession) {
     banner.className = "hidden";
@@ -1029,7 +921,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
     return;
   }
 
-  const fullSession = sessions.find(x => x.id === liveSession.id) || liveSession;
+  const fullSession = sessions.find((x) => x.id === liveSession.id) || liveSession;
   const dueText = getSuccessWorkDueLabel(fullSession);
 
   banner.className = "mt-4 rounded-xl border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-600 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
@@ -1070,12 +962,13 @@ function openSurveyModal(s) {
   document.getElementById("surveyModalTitle").textContent = `Session Survey: ${s.title}`;
   document.getElementById("attendanceConfirmCheck").checked = false;
   document.getElementById("selectedNpsScore").value = "";
-  document.querySelectorAll(".nps-score-btn").forEach(x => x.classList.remove("bg-amber-600", "text-white"));
+  document.querySelectorAll(".nps-score-btn").forEach((x) => x.classList.remove("bg-amber-600", "text-white"));
   document.getElementById("surveyCommentInput").value = "";
   const cashSel = document.getElementById("surveyCashReceiptsSelect");
   if (cashSel) cashSel.value = "";
   const hiresSel = document.getElementById("surveyNewHiresSelect");
   if (hiresSel) hiresSel.value = "0";
+  clearInlineError(document.getElementById("surveyInlineError"));
   validateSurveyForm();
   document.getElementById("surveyModal").classList.remove("hidden");
 }
@@ -1127,13 +1020,14 @@ async function openSuccessWorkModal(s) {
   prevBox.innerHTML = "";
 
   try {
-    const { data: sub } = await supabase.rpc("get_my_session_successwork", { p_session_id: s.id });
+    const sb = await ensureSupabase();
+    const { data: sub } = await sb.rpc("get_my_session_successwork", { p_session_id: s.id });
     if (sub && sub.id) {
       const notes = sub.notes_text || sub.notes || sub.submission_text || sub.response_text || "";
       const path = sub.storage_object_path || sub.storage_path || sub.file_path || sub.attachment_path || "";
       let downloadHtml = "";
       if (path) {
-        const { data: signed } = await supabase.storage.from("cohort-successwork").createSignedUrl(path, 3600);
+        const { data: signed } = await sb.storage.from("cohort-successwork").createSignedUrl(path, 3600);
         if (signed?.signedUrl) {
           const fileName = path.split("/").pop();
           downloadHtml = `<a href="${escapeHtml(signed.signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 underline mt-1.5">View / Download Uploaded File (${escapeHtml(fileName)})</a>`;
@@ -1156,11 +1050,11 @@ function renderSessions(sessions) {
   container.innerHTML = "";
   if (!window.__expandedSessions) window.__expandedSessions = new Set();
 
-  (sessions || []).forEach(s => {
-    const win = typeof getSessionWindowFor === "function" ? getSessionWindowFor(s) : getSessionWindow(s);
-    const isLive = Boolean(win.isLiveNow || win.state === "live");
-    const isUpcoming = win.state === "upcoming" || win.state === "UPCOMING";
-    const canSubmit = Boolean(win.canSubmit || win.state === "live" || win.state === "open" || win.state === "OPEN_AFTER_SESSION");
+  (sessions || []).forEach((s) => {
+    const win = getSessionWindowFor(s);
+    const isLive = Boolean(s.checkin_open);
+    const isUpcoming = win.state === "upcoming";
+    const canSubmit = win.state === "open";
     const isExpanded = window.__expandedSessions.has(s.id) || isLive;
 
     const card = document.createElement("article");
@@ -1174,11 +1068,12 @@ function renderSessions(sessions) {
           ? `<span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full shrink-0">Submissions Open</span>`
           : `<span class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full shrink-0">Closed</span>`;
 
-    const startText = win.startFormatted || (typeof formatSessionStartPT === "function" ? formatSessionStartPT(s.starts_at) : "");
-    const opensShortText = win.opensShort || (typeof formatShortDatePT === "function" ? formatShortDatePT(s.starts_at) : "");
+    const startText = formatSessionStartPT(s.starts_at);
+    const opensShortText = formatShortDatePT(s.starts_at);
     const cleanShortTitle = String(s.title || "").replace(/^Passport Community\s+/i, "");
 
-    const checkInLabel = s.checked_in_live ? "Checked In ✓" : "Check In";
+    const isCheckedIn = Boolean(s.checked_in || s.checked_in_live);
+    const checkInLabel = isCheckedIn ? "Checked In ✓" : "Check In";
     const surveyLabel = s.survey_done
       ? "Survey Submitted ✓"
       : canSubmit
@@ -1227,7 +1122,7 @@ function renderSessions(sessions) {
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <button type="button" data-action="checkin" data-id="${escapeHtml(s.id)}"
-            ${!isLive || s.checked_in_live ? "disabled" : ""}
+            ${!isLive || isCheckedIn ? "disabled" : ""}
             class="w-full py-2.5 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 disabled:opacity-40">
             ${checkInLabel}
           </button>
@@ -1257,22 +1152,26 @@ function renderSessions(sessions) {
       else window.__expandedSessions.delete(s.id);
     });
 
+    card.querySelector('[data-action="checkin"]')?.addEventListener("click", () => handleLiveCheckIn(s.id));
+    card.querySelector('[data-action="survey"]')?.addEventListener("click", () => openSurveyModal(s));
+    card.querySelector('[data-action="sw"]')?.addEventListener("click", () => openSuccessWorkModal(s));
+
     container.appendChild(card);
   });
 }
 
 function getOrderedTracksForLeaderboard(defaultTrack) {
-  const isAdmin = dashboardState?.role === "admin";
+  const isAdmin = Boolean(dashboardState?.is_admin);
   const enrolledTracks = [
     defaultTrack,
     ...(dashboardState?.assigned_tracks || []),
-    ...(dashboardState?.sessions || []).map(s => s.track_label)
-  ].filter(t => t && t !== "ALL");
+    ...(dashboardState?.sessions || []).map((s) => s.track_label)
+  ].filter((t) => t && t !== "ALL");
 
   const pool = isAdmin
     ? [
         ...enrolledTracks,
-        ...(dashboardState?.all_sessions || []).map(s => s.track_label).filter(Boolean),
+        ...(dashboardState?.all_sessions || []).map((s) => s.track_label).filter(Boolean),
         "Masterclass 5", "Masterclass 4", "Masterclass 3", "Masterclass 2", "Masterclass 1"
       ]
     : enrolledTracks;
@@ -1286,10 +1185,10 @@ function getOrderedTracksForLeaderboard(defaultTrack) {
 }
 
 async function selectLeaderboardTrack(trackLabel) {
-  await ensureSupabase();
+  const sb = await ensureSupabase();
   const container = document.getElementById("leaderboardContainer");
   if (!container) return;
-  const { data, error } = await supabase.rpc("get_track_leaderboard", { p_track_label: trackLabel });
+  const { data, error } = await sb.rpc("get_track_leaderboard", { p_track_label: trackLabel });
   if (error || !data) {
     showToast(error?.message || "Unable to load standings for " + trackLabel, true);
     return;
@@ -1299,6 +1198,7 @@ async function selectLeaderboardTrack(trackLabel) {
 
 function renderLeaderboard(standings, trackLabel, isLocked) {
   const container = document.getElementById("leaderboardContainer");
+  if (!container) return;
   const tracks = getOrderedTracksForLeaderboard(dashboardState?.active_track || trackLabel);
   let visibleCount = 25;
 
@@ -1316,7 +1216,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
           </div>
           ${tracks.length > 1 ? `
           <div class="flex flex-wrap items-center gap-1.5">
-            ${tracks.map(t => {
+            ${tracks.map((t) => {
               const active = t === trackLabel;
               const isPrimary = t === (dashboardState?.active_track || "Masterclass 5");
               return `<button type="button" data-lb-track="${escapeHtml(t)}" class="lb-track-pill px-2.5 py-1 rounded-lg text-xs font-bold transition ${
@@ -1331,41 +1231,44 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
         <div class="divide-y divide-slate-100 dark:divide-slate-800">
           ${slice.length === 0
             ? `<p class="text-xs text-slate-500 py-6 text-center">No public standings recorded for ${escapeHtml(trackLabel)} yet.</p>`
-            : slice.map(row => `
-                <div class="py-3 px-2 flex items-center justify-between gap-2 ${row.is_me ? "bg-amber-50/70 dark:bg-amber-950/30 rounded-lg" : ""}">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
-                    ${row.avatar_url
-                      ? `<img src="${escapeHtml(row.avatar_url)}" alt="" width="28" height="28" loading="lazy" decoding="async" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
-                      : `<span class="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold flex items-center justify-center shrink-0">${escapeHtml((row.alias || "?").slice(0, 1).toUpperCase())}</span>`
-                    }
-                    ${row.logo_url
-                      ? `<img src="${escapeHtml(row.logo_url)}" alt="" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 p-0.5 shrink-0" />`
-                      : ""
-                    }
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-sm font-bold truncate">${escapeHtml(row.alias)}</span>
-                        ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
-                        ${row.enrollment_status === "graduated" ? '<span class="text-[10px] bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 px-2 py-0.5 rounded-full shrink-0">Graduated</span>' : ""}
+            : slice.map((row) => {
+                const cleanRowAlias = String(row.alias || "").replace(/^@+/, "");
+                return `
+                  <div class="py-3 px-2 flex items-center justify-between gap-2 ${row.is_me ? "bg-amber-50/70 dark:bg-amber-950/30 rounded-lg" : ""}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
+                      ${row.avatar_url
+                        ? `<img src="${escapeHtml(row.avatar_url)}" alt="" width="28" height="28" loading="lazy" decoding="async" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+                        : `<span class="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold flex items-center justify-center shrink-0">${escapeHtml((cleanRowAlias || "?").slice(0, 1).toUpperCase())}</span>`
+                      }
+                      ${row.logo_url
+                        ? `<img src="${escapeHtml(row.logo_url)}" alt="" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 p-0.5 shrink-0" />`
+                        : ""
+                      }
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-sm font-bold truncate">${escapeHtml(cleanRowAlias)}</span>
+                          ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
+                          ${row.enrollment_status === "graduated" ? '<span class="text-[10px] bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 px-2 py-0.5 rounded-full shrink-0">Graduated</span>' : ""}
+                        </div>
+                        ${row.company_name ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
                       </div>
-                      ${row.company_name ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
+                      ${row.is_checked_in_live
+                        ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>'
+                        : ""
+                      }
                     </div>
-                    ${row.is_checked_in_live
-                      ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>'
-                      : ""
-                    }
+                    <span class="text-sm font-extrabold tabular-nums shrink-0">${Number(row.score).toLocaleString()} pts</span>
                   </div>
-                  <span class="text-sm font-extrabold tabular-nums shrink-0">${Number(row.score).toLocaleString()} pts</span>
-                </div>
-              `).join("")
+                `;
+              }).join("")
           }
         </div>
         ${visibleCount < standings.length ? `<div class="pt-2 text-center"><button type="button" id="authLbShowMoreBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Show More (${standings.length - visibleCount} remaining)</button></div>` : ""}
       </div>
     `;
 
-    container.querySelectorAll(".lb-track-pill").forEach(btn => {
+    container.querySelectorAll(".lb-track-pill").forEach((btn) => {
       btn.onclick = () => selectLeaderboardTrack(btn.getAttribute("data-lb-track"));
     });
 
@@ -1378,41 +1281,43 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
   renderPage();
 }
 
-function setupTabsAndModals() {
-  document.querySelectorAll(".dash-tab-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const target = btn.getAttribute("data-tab");
-      document.querySelectorAll(".dash-panel").forEach(p => p.classList.add("hidden"));
-      document.getElementById(target).classList.remove("hidden");
-
-      document.querySelectorAll(".dash-tab-btn").forEach(b => {
-        b.className = "dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:text-brand-charcoal dark:hover:text-white transition";
-      });
-      btn.className = "dash-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition";
-    });
-  });
-
+function setupModalsAndInputs() {
   const grid = document.getElementById("npsButtonGrid");
-  for (let i = 0; i <= 10; i++) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = i;
-    b.className = "nps-score-btn py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold";
-    b.addEventListener("click", () => {
-      document.getElementById("selectedNpsScore").value = i;
-      document.querySelectorAll(".nps-score-btn").forEach(x => x.classList.remove("bg-amber-600", "text-white"));
-      b.classList.add("bg-amber-600", "text-white");
-      validateSurveyForm();
-    });
-    grid.appendChild(b);
+  if (grid && grid.children.length === 0) {
+    for (let i = 0; i <= 10; i++) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = i;
+      b.className = "nps-score-btn py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold";
+      b.addEventListener("click", () => {
+        document.getElementById("selectedNpsScore").value = i;
+        document.querySelectorAll(".nps-score-btn").forEach((x) => x.classList.remove("bg-amber-600", "text-white"));
+        b.classList.add("bg-amber-600", "text-white");
+        validateSurveyForm();
+      });
+      grid.appendChild(b);
+    }
   }
 
-  document.getElementById("surveyCommentInput").addEventListener("input", debounce(validateSurveyForm, 100));
-  document.getElementById("attendanceConfirmCheck").addEventListener("change", validateSurveyForm);
-  document.getElementById("closeSurveyModalBtn").addEventListener("click", () => document.getElementById("surveyModal").classList.add("hidden"));
-  document.getElementById("cancelSurveyBtn").addEventListener("click", () => document.getElementById("surveyModal").classList.add("hidden"));
+  document.getElementById("surveyCommentInput")?.addEventListener("input", debounce(validateSurveyForm, 100));
+  document.getElementById("attendanceConfirmCheck")?.addEventListener("change", validateSurveyForm);
+  document.getElementById("closeSurveyModalBtn")?.addEventListener("click", () => document.getElementById("surveyModal").classList.add("hidden"));
+  document.getElementById("cancelSurveyBtn")?.addEventListener("click", () => document.getElementById("surveyModal").classList.add("hidden"));
 
-  document.getElementById("surveySubmitForm").addEventListener("submit", async (e) => {
+  // Program Rules & Survey Methodology Modals
+  const rulesModal = document.getElementById("programRulesModal");
+  const closeRules = () => rulesModal?.classList.add("hidden");
+  document.getElementById("openProgramRulesBtn")?.addEventListener("click", () => rulesModal?.classList.remove("hidden"));
+  document.getElementById("closeProgramRulesBtn")?.addEventListener("click", closeRules);
+  document.getElementById("doneProgramRulesBtn")?.addEventListener("click", closeRules);
+
+  const methModal = document.getElementById("surveyMethodologyModal");
+  const closeMeth = () => methModal?.classList.add("hidden");
+  document.getElementById("openSurveyMethodologyBtn")?.addEventListener("click", () => methModal?.classList.remove("hidden"));
+  document.getElementById("closeMethodologyModalBtn")?.addEventListener("click", closeMeth);
+  document.getElementById("doneMethodologyModalBtn")?.addEventListener("click", closeMeth);
+
+  document.getElementById("surveySubmitForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const surveyErr = document.getElementById("surveyInlineError");
     clearInlineError(surveyErr);
@@ -1429,7 +1334,8 @@ function setupTabsAndModals() {
         return;
       }
     }
-    const { data, error } = await supabase.rpc("submit_attendance_checkin", {
+    const sb = await ensureSupabase();
+    const { data, error } = await sb.rpc("submit_attendance_checkin", {
       p_session_id: sessionId,
       p_nps_score: Number(document.getElementById("selectedNpsScore").value),
       p_feedback_text: document.getElementById("surveyCommentInput").value.trim(),
@@ -1449,7 +1355,7 @@ function setupTabsAndModals() {
   const fileLabel = document.getElementById("swFileLabel");
   const clearBtn = document.getElementById("clearSwFileBtn");
 
-  fileInput.addEventListener("change", () => {
+  fileInput?.addEventListener("change", () => {
     const f = fileInput.files?.[0];
     if (!f) return;
     if (f.size > 10 * 1024 * 1024) {
@@ -1461,16 +1367,16 @@ function setupTabsAndModals() {
     clearBtn.classList.remove("hidden");
   });
 
-  clearBtn.addEventListener("click", () => {
+  clearBtn?.addEventListener("click", () => {
     fileInput.value = "";
     fileLabel.textContent = "Choose PDF, Excel, Slides, Doc, or Image...";
     clearBtn.classList.add("hidden");
   });
 
-  document.getElementById("closeSwModalBtn").addEventListener("click", () => document.getElementById("successWorkModal").classList.add("hidden"));
-  document.getElementById("cancelSwBtn").addEventListener("click", () => document.getElementById("successWorkModal").classList.add("hidden"));
+  document.getElementById("closeSwModalBtn")?.addEventListener("click", () => document.getElementById("successWorkModal").classList.add("hidden"));
+  document.getElementById("cancelSwBtn")?.addEventListener("click", () => document.getElementById("successWorkModal").classList.add("hidden"));
 
-  document.getElementById("successWorkSubmitForm").addEventListener("submit", async (e) => {
+  document.getElementById("successWorkSubmitForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const swErr = document.getElementById("swInlineError");
     clearInlineError(swErr);
@@ -1503,19 +1409,20 @@ function setupTabsAndModals() {
       return;
     }
 
+    const sb = await ensureSupabase();
     let storagePath = null;
     if (file) {
-      const { data: u } = await supabase.auth.getUser();
+      const { data: u } = await sb.auth.getUser();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       storagePath = `${u.user.id}/${sessionId}-${Date.now()}-${safeName}`;
-      const { error: upErr } = await supabase.storage.from("cohort-successwork").upload(storagePath, file);
+      const { error: upErr } = await sb.storage.from("cohort-successwork").upload(storagePath, file);
       if (upErr) {
         showInlineError(swErr, upErr.message);
         return;
       }
     }
 
-    const { data, error } = await supabase.rpc("submit_successwork_entry", {
+    const { data, error } = await sb.rpc("submit_successwork_entry", {
       p_session_id: sessionId,
       p_notes_text: notesText || null,
       p_storage_path: storagePath,
@@ -1545,11 +1452,11 @@ async function ensureKnowledgeLoaded() {
     const res = await fetch("./knowledge.txt");
     if (res.ok) {
       const raw = await res.text();
-      knowledgeEntries = raw.split("===").map(b => b.trim()).filter(Boolean).map(b => {
+      knowledgeEntries = raw.split("===").map((b) => b.trim()).filter(Boolean).map((b) => {
         const aMatch = b.match(/A:\s*([\s\S]+)$/);
         const kMatch = b.match(/^KEYWORDS:\s*(.+)$/m);
         return {
-          keywords: kMatch ? kMatch[1].toLowerCase().split(",").map(s => s.trim()) : [],
+          keywords: kMatch ? kMatch[1].toLowerCase().split(",").map((s) => s.trim()) : [],
           answer: aMatch ? aMatch[1].trim() : ""
         };
       });
@@ -1564,15 +1471,27 @@ function setupKnowledgeChatWidget() {
   const panel = document.getElementById("kbChatPanel");
   const backdrop = document.getElementById("kbChatBackdrop");
   const setChatOpen = async (open) => {
-    panel.classList.toggle("hidden", !open);
+    panel?.classList.toggle("hidden", !open);
     if (backdrop) backdrop.classList.toggle("hidden", !open || window.innerWidth >= 640);
     if (open) await ensureKnowledgeLoaded();
   };
-  document.getElementById("toggleKbChatBtn").addEventListener("click", () => setChatOpen(panel.classList.contains("hidden")));
-  document.getElementById("closeKbChatBtn").addEventListener("click", () => setChatOpen(false));
+  document.getElementById("toggleKbChatBtn")?.addEventListener("click", () => setChatOpen(panel.classList.contains("hidden")));
+  document.getElementById("closeKbChatBtn")?.addEventListener("click", () => setChatOpen(false));
   backdrop?.addEventListener("click", () => setChatOpen(false));
 
-  document.getElementById("kbChatForm").addEventListener("submit", async (e) => {
+  document.querySelectorAll(".concierge-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const q = chip.getAttribute("data-concierge-q");
+      const input = document.getElementById("kbChatInput");
+      const form = document.getElementById("kbChatForm");
+      if (input && form && q) {
+        input.value = q;
+        form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      }
+    });
+  });
+
+  document.getElementById("kbChatForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const inp = document.getElementById("kbChatInput");
     const q = inp.value.trim();
@@ -1580,7 +1499,7 @@ function setupKnowledgeChatWidget() {
     inp.value = "";
     const entries = await ensureKnowledgeLoaded();
     const feed = document.getElementById("kbChatMessages");
-    const match = entries.find(entry => entry.keywords.some(kw => q.toLowerCase().includes(kw)));
+    const match = entries.find((entry) => entry.keywords.some((kw) => q.toLowerCase().includes(kw)));
     feed.innerHTML += `<div class="ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl px-3 py-2">${escapeHtml(q)}</div>`;
     feed.innerHTML += `<div class="mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2">${escapeHtml(match ? match.answer : "Check your cohort guide or contact Program Coordinator Julie Sanchez at jsanchez@f1stcp.com.")}</div>`;
     feed.scrollTop = feed.scrollHeight;
@@ -1637,6 +1556,7 @@ function setupKnowledgeChatWidget() {
 
   let signInRecoveryMode = false;
   let recoveryCodeSent = false;
+  let signUpCodeSent = false;
 
   const signInPinWrap = document.getElementById("signInPinWrap");
   const signInOtpRecoveryWrap = document.getElementById("signInOtpRecoveryWrap");
@@ -1677,13 +1597,14 @@ function setupKnowledgeChatWidget() {
     signInSubmitBtn.disabled = true;
 
     try {
+      const sb = await ensureSupabase();
       if (!signInRecoveryMode) {
         const pin = document.getElementById("signInPin").value.trim();
         if (!/^\d{4}$/.test(pin)) {
           throw new Error("Please enter your 4-digit numeric PIN.");
         }
         signInSubmitBtn.textContent = "Signing In...";
-        const { error } = await supabase.auth.signInWithPassword({
+        const { error } = await sb.auth.signInWithPassword({
           email,
           password: formatPinForAuth(pin)
         });
@@ -1697,7 +1618,7 @@ function setupKnowledgeChatWidget() {
         showToast("Welcome back!");
       } else if (!recoveryCodeSent) {
         signInSubmitBtn.textContent = "Sending Code...";
-        const { error } = await supabase.auth.signInWithOtp({
+        const { error } = await sb.auth.signInWithOtp({
           email,
           options: { shouldCreateUser: false }
         });
@@ -1713,7 +1634,7 @@ function setupKnowledgeChatWidget() {
           throw new Error("Please enter the 8-digit code from your email.");
         }
         signInSubmitBtn.textContent = "Verifying...";
-        const { error } = await supabase.auth.verifyOtp({
+        const { error } = await sb.auth.verifyOtp({
           email,
           token,
           type: "email"
@@ -1732,8 +1653,9 @@ function setupKnowledgeChatWidget() {
   });
 
   attachResend(document.getElementById("resendSignInCodeBtn"), async () => {
+    const sb = await ensureSupabase();
     const email = document.getElementById("signInEmail").value.trim().toLowerCase();
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
     if (error) throw error;
   }, document.getElementById("signInOtpError"));
 
@@ -1742,14 +1664,16 @@ function setupKnowledgeChatWidget() {
     const email = document.getElementById("signInEmail").value.trim().toLowerCase();
     btn.disabled = true;
     try {
-      const { error } = await supabase.auth.resend({ type: "signup", email });
+      const sb = await ensureSupabase();
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
       if (error) throw error;
       signUpCodeSent = true;
+      document.getElementById("signUpEmail").value = email;
       document.getElementById("signUpVerifyCodeBox").classList.remove("hidden");
       document.getElementById("signUpSubmitBtn").textContent = "Verify Code & Finish Creating Account";
       document.getElementById("tabSignUpBtn").click();
       document.getElementById("signUpOtpCode")?.focus();
-      showToast(`Verification code resent to ${email}!`);
+      showToast(`Verification code sent to ${email}!`);
       startResendCooldown(btn, 60);
     } catch (err) {
       showInlineError(document.getElementById("signInFormError"), friendlyCodeError(err));
@@ -1757,7 +1681,6 @@ function setupKnowledgeChatWidget() {
     }
   });
 
-  let signUpCodeSent = false;
   const signUpSubmitBtn = document.getElementById("signUpSubmitBtn");
 
   signUpForm.addEventListener("submit", async (e) => {
@@ -1783,9 +1706,10 @@ function setupKnowledgeChatWidget() {
     signUpSubmitBtn.disabled = true;
 
     try {
+      const sb = await ensureSupabase();
       if (!signUpCodeSent) {
         signUpSubmitBtn.textContent = "Checking Email...";
-        const { data: alreadyExists, error: checkErr } = await supabase.rpc("check_email_exists", {
+        const { data: alreadyExists, error: checkErr } = await sb.rpc("check_email_exists", {
           p_email: email
         });
         if (!checkErr && alreadyExists === true) {
@@ -1793,7 +1717,7 @@ function setupKnowledgeChatWidget() {
         }
 
         signUpSubmitBtn.textContent = "Sending Verification Code...";
-        const { error } = await supabase.auth.signInWithOtp({
+        const { error } = await sb.auth.signInWithOtp({
           email,
           options: {
             shouldCreateUser: true,
@@ -1816,7 +1740,7 @@ function setupKnowledgeChatWidget() {
           return;
         }
         signUpSubmitBtn.textContent = "Activating Account & PIN...";
-        const { error: verifyErr } = await supabase.auth.verifyOtp({
+        const { error: verifyErr } = await sb.auth.verifyOtp({
           email,
           token,
           type: "email"
@@ -1827,7 +1751,7 @@ function setupKnowledgeChatWidget() {
           return;
         }
 
-        const { error: pinErr } = await supabase.auth.updateUser({
+        const { error: pinErr } = await sb.auth.updateUser({
           password: formatPinForAuth(chosenPin)
         });
         if (pinErr) throw pinErr;
@@ -1846,15 +1770,16 @@ function setupKnowledgeChatWidget() {
   });
 
   attachResend(document.getElementById("resendSignUpCodeBtn"), async () => {
+    const sb = await ensureSupabase();
     const email = document.getElementById("signUpEmail").value.trim().toLowerCase();
-    const { error } = await supabase.auth.resend({ type: "signup", email });
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
     if (error) throw error;
   }, document.getElementById("signUpOtpError"));
 })();
 
 function ensureMemberPinCard() {
   const settingsPanel = document.getElementById("settingsPanel");
-  if (!settingsPanel || document.getElementById("memberPinSettingsCard")) return;
+  if (!settingsPanel || document.getElementById("memberPinSettingsCard") || settingsPanel.querySelector("[data-accordion-key='pin']")) return;
   const pinCard = document.createElement("div");
   pinCard.id = "memberPinSettingsCard";
   pinCard.className = "mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3";
@@ -1873,10 +1798,11 @@ function ensureMemberPinCard() {
     e.preventDefault();
     const newPin = document.getElementById("newMemberPinInput").value.trim();
     if (!/^\d{4}$/.test(newPin)) {
-      showToast("Please enter exactly 6 numeric digits.", true);
+      showToast("Please enter exactly 4 numeric digits.", true);
       return;
     }
-    const { error } = await supabase.auth.updateUser({ password: formatPinForAuth(newPin) });
+    const sb = await ensureSupabase();
+    const { error } = await sb.auth.updateUser({ password: formatPinForAuth(newPin) });
     if (error) showToast(error.message, true);
     else {
       document.getElementById("newMemberPinInput").value = "";
@@ -1924,7 +1850,7 @@ function renderBadgesShowcase(data) {
   const catalog = [
     {
       id: "first-checkin",
-      icon: "🎟️",
+      code: "01",
       title: "First Stamp",
       tag: "Onboarding",
       desc: "Check in to your very first Masterclass session.",
@@ -1932,7 +1858,7 @@ function renderBadgesShowcase(data) {
     },
     {
       id: "century-club",
-      icon: "💯",
+      code: "100",
       title: "100-Point Club",
       tag: "Milestone",
       desc: "Reach 100 cumulative points in the current Masterclass.",
@@ -1940,7 +1866,7 @@ function renderBadgesShowcase(data) {
     },
     {
       id: "successwork-pro",
-      icon: "⚡",
+      code: "SW",
       title: "SuccessWork Executor",
       tag: "100–150 pts / wk",
       desc: "Submit SuccessWork to earn execution points (and capture +50 bonus pts when on time).",
@@ -1948,7 +1874,7 @@ function renderBadgesShowcase(data) {
     },
     {
       id: "momentum-3week",
-      icon: "🔥",
+      code: "3W",
       title: "3-Week Momentum",
       tag: "Consistency",
       desc: "Attend and check in for 3 consecutive Masterclass sessions.",
@@ -1956,7 +1882,7 @@ function renderBadgesShowcase(data) {
     },
     {
       id: "weekly-top-executor",
-      icon: "🏅",
+      code: "WK",
       title: "Weekly Top Executor",
       tag: "Workshop Spotlight",
       desc: "Recognized at a workshop for leading weekly execution points.",
@@ -1965,7 +1891,7 @@ function renderBadgesShowcase(data) {
     },
     {
       id: "most-improved",
-      icon: "🚀",
+      code: "2H",
       title: "Most Improved (Weeks 5–8)",
       tag: "Comeback Award",
       desc: "Biggest second-half surge in attendance and SuccessWork.",
@@ -1974,7 +1900,7 @@ function renderBadgesShowcase(data) {
     },
     {
       id: "breakout-champion",
-      icon: "🤝",
+      code: "BG",
       title: "Top Breakout Group",
       tag: "Team Award",
       desc: "Member of the highest-executing peer breakout group.",
@@ -1983,7 +1909,7 @@ function renderBadgesShowcase(data) {
     },
     {
       id: "golden-passport",
-      icon: "🏆",
+      code: "GP",
       title: "Golden Passport",
       tag: "Grand Finale",
       desc: "Masterclass finale winner—awarded at the end of the cohort.",
@@ -1992,10 +1918,10 @@ function renderBadgesShowcase(data) {
     }
   ];
 
-  const unlockedCount = catalog.filter(b => b.unlocked).length;
+  const unlockedCount = catalog.filter((b) => b.unlocked).length;
   if (counter) counter.textContent = `${unlockedCount} / ${catalog.length} Unlocked`;
 
-  grid.innerHTML = catalog.map(b => `
+  grid.innerHTML = catalog.map((b) => `
     <div class="rounded-2xl border p-4 flex flex-col justify-between transition ${
       b.unlocked
         ? "border-amber-300 bg-amber-50/50 dark:border-amber-700/60 dark:bg-amber-950/20 shadow-sm"
@@ -2003,17 +1929,19 @@ function renderBadgesShowcase(data) {
     }">
       <div>
         <div class="flex items-center justify-between gap-2 mb-3">
-          <div class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl ${
-            b.unlocked ? "bg-amber-100 dark:bg-amber-900/50" : "bg-slate-200/70 dark:bg-slate-800 grayscale"
-          }">${b.icon}</div>
+          <div class="w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-xs tracking-wider ${
+            b.unlocked
+              ? "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200"
+              : "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+          }">${escapeHtml(b.code)}</div>
           <span class="text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-full ${
             b.unlocked
               ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
               : "bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
           }">${b.unlocked ? "Unlocked" : b.tag}</span>
         </div>
-        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">${b.title}</h3>
-        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">${b.desc}</p>
+        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(b.title)}</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">${escapeHtml(b.desc)}</p>
       </div>
       <div class="mt-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold ${
         b.unlocked ? "text-amber-700 dark:text-amber-400" : "text-slate-400"
@@ -2051,7 +1979,7 @@ async function compressImageToBlob(file, maxDim = 256) {
 
 function ensureBrandingCard() {
   const settingsPanel = document.getElementById("settingsPanel");
-  if (!settingsPanel || document.getElementById("memberBrandingCard")) return;
+  if (!settingsPanel || document.getElementById("memberBrandingCard") || settingsPanel.querySelector("[data-accordion-key='branding']")) return;
 
   const card = document.createElement("div");
   card.id = "memberBrandingCard";
@@ -2084,7 +2012,8 @@ function ensureBrandingCard() {
 
   document.getElementById("saveBrandingBtn")?.addEventListener("click", async () => {
     const btn = document.getElementById("saveBrandingBtn");
-    const { data: { user } } = await supabase.auth.getUser();
+    const sb = await ensureSupabase();
+    const { data: { user } } = await sb.auth.getUser();
     const uid = user?.id || window.currentUserProfile?.id;
     if (!uid) {
       showToast("Please sign in again to upload images.", true);
@@ -2101,9 +2030,9 @@ function ensureBrandingCard() {
       if (avatarFile) {
         const compressed = await compressImageToBlob(avatarFile, 256);
         const path = `headshots/${uid}-${Date.now()}.webp`;
-        const { error: upErr } = await supabase.storage.from("member-branding").upload(path, compressed, { contentType: "image/webp", upsert: true });
+        const { error: upErr } = await sb.storage.from("member-branding").upload(path, compressed, { contentType: "image/webp", upsert: true });
         if (upErr) throw upErr;
-        avatarUrl = supabase.storage.from("member-branding").getPublicUrl(path).data.publicUrl;
+        avatarUrl = sb.storage.from("member-branding").getPublicUrl(path).data.publicUrl;
         const prev = document.getElementById("previewAvatarImg");
         if (prev) { prev.src = avatarUrl; prev.classList.remove("hidden"); }
       }
@@ -2112,15 +2041,15 @@ function ensureBrandingCard() {
       if (logoFile) {
         const compressed = await compressImageToBlob(logoFile, 256);
         const path = `logos/${uid}-${Date.now()}.webp`;
-        const { error: upErr } = await supabase.storage.from("member-branding").upload(path, compressed, { contentType: "image/webp", upsert: true });
+        const { error: upErr } = await sb.storage.from("member-branding").upload(path, compressed, { contentType: "image/webp", upsert: true });
         if (upErr) throw upErr;
-        logoUrl = supabase.storage.from("member-branding").getPublicUrl(path).data.publicUrl;
+        logoUrl = sb.storage.from("member-branding").getPublicUrl(path).data.publicUrl;
         const prev = document.getElementById("previewLogoImg");
         if (prev) { prev.src = logoUrl; prev.classList.remove("hidden"); }
       }
 
       const companyName = document.getElementById("brandingCompanyInput")?.value || null;
-      const { error: rpcErr } = await supabase.rpc("update_member_branding", {
+      const { error: rpcErr } = await sb.rpc("update_member_branding", {
         p_user_id: uid,
         p_avatar_url: avatarUrl,
         p_logo_url: logoUrl,
@@ -2139,48 +2068,22 @@ function ensureBrandingCard() {
   });
 }
 
-// Auto-wire Profile tab accordions whenever settingsPanel becomes visible or receives new cards
-(function wireProfileAccordionsAuto() {
-  const attach = () => {
-    const panel = document.getElementById("settingsPanel");
-    if (!panel) return;
-    if (typeof organizeProfileTabAccordions === "function") {
-      organizeProfileTabAccordions();
-    }
-    const visObs = new MutationObserver(() => {
-      if (!panel.classList.contains("hidden") && typeof organizeProfileTabAccordions === "function") {
-        organizeProfileTabAccordions();
-      }
-    });
-    visObs.observe(panel, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
-  };
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", attach);
-  } else {
-    attach();
-  }
-})();
-
-// Render saved-state summary + "Update" button for Profile Branding and 4-Digit PIN
 function enhanceProfileSavedStates() {
-  const profile = window.currentUserProfile || {};
+  const meRow = (dashboardState?.standings || []).find((s) => s.is_me) || {};
   const brandingInput = document.getElementById("brandingCompanyInput");
   const saveBrandingBtn = document.getElementById("saveBrandingBtn");
-  const avatarUrl = profile.avatar_url || "";
-  const logoUrl = profile.company_logo_url || profile.logo_url || "";
-  const navAlias = (document.getElementById("navAliasBadge")?.textContent || "").replace(/^@/, "").trim(); const companyName = (profile.public_alias || profile.company_name || brandingInput?.value || navAlias || "").trim();
+  const avatarUrl = meRow.avatar_url || "";
+  const logoUrl = meRow.logo_url || "";
+  const companyName = (dashboardState?.alias || meRow.company_name || brandingInput?.value || "").replace(/^@+/, "").trim();
 
-  // Pre-fill Company Name input if currently empty
   if (brandingInput && companyName && !brandingInput.value) {
     brandingInput.value = companyName;
   }
 
-  // 1) Branding Saved Summary + Update toggle
   if (saveBrandingBtn) {
-    const brandingBody = saveBrandingBtn.closest("[data-accordion-key='branding'] > div, .space-y-4");
+    const brandingBody = saveBrandingBtn.closest("[data-accordion-key='branding'] > div");
     const hasSavedBranding = Boolean(avatarUrl || logoUrl || (companyName && companyName !== "Member"));
 
-    // Update accordion pill badge if saved
     const brandingAcc = document.querySelector("[data-accordion-key='branding']");
     if (brandingAcc && hasSavedBranding) {
       const pill = brandingAcc.querySelector(".profile-accordion-header span.rounded-full");
@@ -2193,10 +2096,9 @@ function enhanceProfileSavedStates() {
     if (brandingBody && hasSavedBranding && !brandingBody.dataset.savedViewInit) {
       brandingBody.dataset.savedViewInit = "1";
 
-      // Wrap existing edit controls in a toggleable container
       const editWrap = document.createElement("div");
       editWrap.className = "branding-edit-fields hidden space-y-4";
-      Array.from(brandingBody.children).forEach(ch => editWrap.appendChild(ch));
+      Array.from(brandingBody.children).forEach((ch) => editWrap.appendChild(ch));
 
       const summaryWrap = document.createElement("div");
       summaryWrap.className = "branding-saved-summary space-y-4";
@@ -2233,7 +2135,6 @@ function enhanceProfileSavedStates() {
     }
   }
 
-  // 2) 4-Digit PIN Active Summary + "Update PIN" toggle
   const pinAcc = document.querySelector("[data-accordion-key='pin']");
   if (pinAcc) {
     const pill = pinAcc.querySelector(".profile-accordion-header span.rounded-full");
@@ -2242,7 +2143,7 @@ function enhanceProfileSavedStates() {
       pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
     }
     const pinBody = pinAcc.querySelector("[data-accordion-wrapped='1']");
-    const pinForm = pinBody?.querySelector("form, div");
+    const pinForm = pinBody?.querySelector("form");
     if (pinBody && pinForm && !pinBody.dataset.pinSavedInit) {
       pinBody.dataset.pinSavedInit = "1";
       pinForm.classList.add("hidden");
@@ -2267,38 +2168,15 @@ function enhanceProfileSavedStates() {
   }
 }
 
-function syncProgramMessagesCollapse() {
-  const msgAcc = document.querySelector("[data-accordion-key='messages']");
-  if (!msgAcc) return;
-  const headerBtn = msgAcc.querySelector(".profile-accordion-header");
-  const bodyEl = msgAcc.querySelector("[data-accordion-wrapped='1']");
-  if (!headerBtn || !bodyEl) return;
-
-  const enforce = () => {
-    const isExpanded = headerBtn.getAttribute("aria-expanded") === "true";
-    if (!isExpanded && !bodyEl.classList.contains("hidden")) {
-      bodyEl.classList.add("hidden");
-    }
-    Array.from(bodyEl.querySelectorAll("div")).forEach(d => {
-      if (d.classList.contains("rounded-2xl") || d.classList.contains("border")) {
-        d.classList.remove("border", "border-slate-200", "dark:border-slate-800", "bg-white", "dark:bg-slate-900", "p-5", "sm:p-6");
-      }
-    });
-  };
-
-  enforce();
-  if (!bodyEl.dataset.collapseGuard) {
-    bodyEl.dataset.collapseGuard = "1";
-    new MutationObserver(enforce).observe(bodyEl, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
-  }
-}
-
-// Sync SMS On/Off pill with #prefSmsOptIn state (async load, checkbox toggle, and form submit)
 function syncSmsStatusBadge() {
   const smsAcc = document.querySelector("[data-accordion-key='sms']");
   const optIn = document.getElementById("prefSmsOptIn");
   const phoneInput = document.getElementById("prefPhone");
   if (!smsAcc || !optIn) return;
+  if (!optIn.dataset.smsWired) {
+    optIn.dataset.smsWired = "1";
+    optIn.addEventListener("change", syncSmsStatusBadge);
+  }
   const pill = smsAcc.querySelector(".profile-accordion-header span.rounded-full");
   if (!pill) return;
   const isOn = Boolean(optIn.checked);
@@ -2310,106 +2188,6 @@ function syncSmsStatusBadge() {
     pill.textContent = "SMS Off";
     pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400";
   }
-}
-
-// Remember active dashboard tab across window minimize / token refresh / dashboard reloads
-(function initPersistentDashboardTab() {
-  const STORAGE_KEY = "ff_active_dash_tab";
-
-  const activateTabById = (tabId) => {
-    if (!tabId) return;
-    const targetBtn = document.querySelector(`.dash-tab-btn[data-tab="${tabId}"]`);
-    const targetPanel = document.getElementById(tabId);
-    if (!targetBtn || !targetPanel) return;
-
-    document.querySelectorAll(".dash-tab-btn").forEach(b => {
-      const active = b.dataset.tab === tabId;
-      b.classList.toggle("bg-brand-charcoal", active);
-      b.classList.toggle("dark:bg-amber-600", active);
-      b.classList.toggle("text-white", active);
-      b.classList.toggle("font-bold", active);
-      b.classList.toggle("shadow-sm", active);
-      b.classList.toggle("bg-white", !active);
-      b.classList.toggle("dark:bg-slate-900", !active);
-      b.classList.toggle("text-slate-600", !active);
-      b.classList.toggle("dark:text-slate-300", !active);
-      b.classList.toggle("font-semibold", !active);
-      b.classList.toggle("border", !active);
-      b.classList.toggle("border-slate-200", !active);
-      b.classList.toggle("dark:border-slate-800", !active);
-    });
-
-    document.querySelectorAll(".dash-panel").forEach(p => {
-      p.classList.toggle("hidden", p.id !== tabId);
-    });
-  };
-
-  const wire = () => {
-    // Save tab whenever user clicks any nav tab button
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest(".dash-tab-btn");
-      if (btn && btn.dataset.tab) {
-        try { sessionStorage.setItem(STORAGE_KEY, btn.dataset.tab); } catch (_) {}
-      }
-    }, true);
-
-    // Watch dashboardView/panels so if loadAuthenticatedDashboard resets panels to sessionsPanel on window focus, restore saved tab
-    const dashView = document.getElementById("dashboardView");
-    if (dashView) {
-      const tabObs = new MutationObserver(() => {
-        if (dashView.classList.contains("hidden")) return;
-        let savedTab = null;
-        try { savedTab = sessionStorage.getItem(STORAGE_KEY); } catch (_) {}
-        if (!savedTab || savedTab === "sessionsPanel") return;
-        const savedPanel = document.getElementById(savedTab);
-        const sessionsPanel = document.getElementById("sessionsPanel");
-        // Only restore if sessionsPanel was force-shown while savedPanel was hidden by a background reload
-        if (savedPanel && sessionsPanel && !sessionsPanel.classList.contains("hidden") && savedPanel.classList.contains("hidden")) {
-          activateTabById(savedTab);
-        }
-      });
-      tabObs.observe(dashView, { attributes: true, subtree: true, attributeFilter: ["class"] });
-    }
-
-    // Wire SMS checkbox & form submit listeners for instant pill sync
-    const optIn = document.getElementById("prefSmsOptIn");
-    const smsForm = document.getElementById("smsPrefsForm");
-    if (optIn) optIn.addEventListener("change", syncSmsStatusBadge);
-    if (smsForm) {
-      smsForm.addEventListener("submit", () => {
-        setTimeout(syncSmsStatusBadge, 400);
-        setTimeout(syncSmsStatusBadge, 1200);
-      });
-    }
-    syncSmsStatusBadge();
-  };
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", wire);
-  } else {
-    wire();
-  }
-})();
-
-async function loadAuthenticatedDashboard(...args) {
-  let savedView = null;
-  try { savedView = sessionStorage.getItem("ff_active_view_name"); } catch (_) {}
-  const res = await __origLoadAuthenticatedDashboard(...args);
-  try {
-    if (savedView && savedView !== "sessions") {
-      const navBtn = Array.from(document.querySelectorAll("header button, nav button")).find(b => {
-        const t = (b.textContent || "").trim().toLowerCase();
-        const v = (b.dataset.view || "").toLowerCase();
-        return v === savedView ||
-          (savedView === "leaderboard" && t === "leaderboard") ||
-          (savedView === "badges" && t === "badges") ||
-          (savedView === "profile" && t === "profile") ||
-          (savedView === "admin" && t === "admin");
-      });
-      if (navBtn) navBtn.click();
-    }
-  } catch (_) {}
-  return res;
 }
 
 (function wireBadgesAccordion() {
@@ -2430,90 +2208,5 @@ async function loadAuthenticatedDashboard(...args) {
     document.addEventListener("DOMContentLoaded", init);
   } else {
     init();
-  }
-})();
-
-// Executive Polish Enhancements (Safe Debounced Sync - No MutationObserver)
-(function initExecutivePolish() {
-  const EMOJI_TO_MONOGRAM = {
-    "🎟️": "01", "🎟": "01", "💯": "100", "⚡": "SW",
-    "🔥": "3W", "🏅": "WK", "🚀": "2H", "🤝": "BG", "🏆": "GP"
-  };
-
-  let lastSig = "";
-
-  const syncExecutiveUI = () => {
-    const aliasEl = document.getElementById("navAliasBadge");
-    if (aliasEl && aliasEl.textContent.startsWith("@")) {
-      aliasEl.textContent = aliasEl.textContent.replace(/^@+/, "");
-    }
-
-    const badgesGrid = document.getElementById("badgesGrid");
-    if (badgesGrid && !badgesGrid.dataset.monogrammed && badgesGrid.children.length > 0) {
-      badgesGrid.querySelectorAll("div, span").forEach(el => {
-        if (el.children.length === 0) {
-          const raw = (el.textContent || "").trim();
-          if (EMOJI_TO_MONOGRAM[raw]) {
-            el.textContent = EMOJI_TO_MONOGRAM[raw];
-            el.classList.add("font-extrabold", "text-xs", "tracking-wider");
-          }
-        }
-      });
-      badgesGrid.dataset.monogrammed = "1";
-    }
-
-    const sessionsContainer = document.getElementById("sessionsContainer");
-    const progLabel = document.getElementById("statProgressLabel");
-    const progPct = document.getElementById("statProgressPct");
-    const progBar = document.getElementById("statProgressBar");
-    if (sessionsContainer && progLabel && progPct && progBar) {
-      const cards = Array.from(sessionsContainer.children);
-      const total = cards.length || 8;
-      const completed = cards.filter(c => {
-        const txt = (c.textContent || "").toLowerCase();
-        return txt.includes("check-in complete") || txt.includes("survey submitted") || txt.includes("completed ✓");
-      }).length;
-      const sig = `${completed}/${total}`;
-      if (sig !== lastSig) {
-        lastSig = sig;
-        const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-        progLabel.textContent = `${completed} / ${total} Sessions`;
-        progPct.textContent = `${pct}%`;
-        progBar.style.width = `${pct}%`;
-      }
-    }
-  };
-
-  const wire = () => {
-    const rulesModal = document.getElementById("programRulesModal");
-    const openRulesBtn = document.getElementById("openProgramRulesBtn");
-    const closeRulesBtn = document.getElementById("closeProgramRulesBtn");
-    const doneRulesBtn = document.getElementById("doneProgramRulesBtn");
-    const closeRules = () => rulesModal?.classList.add("hidden");
-    openRulesBtn?.addEventListener("click", () => rulesModal?.classList.remove("hidden"));
-    closeRulesBtn?.addEventListener("click", closeRules);
-    doneRulesBtn?.addEventListener("click", closeRules);
-    rulesModal?.addEventListener("click", (e) => { if (e.target === rulesModal) closeRules(); });
-
-    document.querySelectorAll(".concierge-chip").forEach(chip => {
-      chip.addEventListener("click", () => {
-        const q = chip.getAttribute("data-concierge-q");
-        const input = document.getElementById("kbChatInput");
-        const form = document.getElementById("kbChatForm");
-        if (input && form && q) {
-          input.value = q;
-          form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
-        }
-      });
-    });
-
-    syncExecutiveUI();
-    setInterval(syncExecutiveUI, 800);
-  };
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", wire);
-  } else {
-    wire();
   }
 })();
