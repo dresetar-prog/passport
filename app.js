@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=202612160843");
+    adminModulePromise = import("./admin.min.js?v=202612160850");
   }
   return adminModulePromise;
 }
@@ -239,40 +239,33 @@ function showToast(message, isError = false) {
 function updateCurriculumProgressStats(sessions) {
   const progLabel = document.getElementById("statProgressLabel");
   const progPct = document.getElementById("statProgressPct");
-  const progBar = document.getElementById("statProgressBar");
-  if (!progLabel || !progPct || !progBar) return;
+  if (!progLabel || !progPct) return;
 
   const list = Array.isArray(sessions) ? sessions : [];
   const total = list.length || 8;
   const completed = list.filter((s) => Boolean(s.survey_done)).length;
   const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
 
-  progLabel.textContent = `${completed} / ${total} Sessions`;
+  progLabel.textContent = `${completed} / ${total}`;
   progPct.textContent = `${pct}%`;
-  progBar.style.width = `${pct}%`;
 }
 
-// ENTERPRISE BENCHMARK #1: 5-Step Module Completion Tracker Bar in Hero Card
+// ENTERPRISE BENCHMARK #1: Compact Sub-Bar Module Checklist Pill + Drawer
 function renderHeroModuleCompletionTracker(data) {
-  const heroSection = document.querySelector("#dashboardView > section");
-  if (!heroSection) return;
-
-  let tracker = document.getElementById("heroModuleTrackerBar");
-  if (!tracker) {
-    tracker = document.createElement("div");
-    tracker.id = "heroModuleTrackerBar";
-    heroSection.appendChild(tracker);
-  }
+  const pillHost = document.getElementById("heroModuleTrackerWrap");
+  const drawer = document.getElementById("heroModuleDropdown");
+  const drawerInner = document.getElementById("heroModuleDropdownInner");
+  if (!pillHost || !drawer || !drawerInner) return;
 
   const sessions = [...(data?.sessions || [])].sort(
     (a, b) => (a.session_number || 0) - (b.session_number || 0)
   );
   if (!sessions.length) {
-    tracker.className = "hidden";
+    pillHost.innerHTML = "";
+    drawer.classList.add("hidden");
     return;
   }
 
-  // Pick the most relevant focus module: live session -> open incomplete session -> next upcoming session -> latest session
   const focusSession =
     sessions.find((s) => s.checkin_open) ||
     sessions.find((s) => {
@@ -284,55 +277,66 @@ function renderHeroModuleCompletionTracker(data) {
 
   const { steps, completedCount, isFullComplete } = getModuleFiveStepState(focusSession);
   const win = getSessionWindowFor(focusSession);
+  const sessNum = focusSession.session_number || 1;
   const cleanTitle = String(focusSession.title || "").replace(/^Passport Community\s+/i, "");
+  const isOpen = drawer.dataset.open === "1";
 
-  // Determine highest-leverage Next Action button
+  pillHost.innerHTML = `
+    <button type="button" id="toggleHeaderChecklistBtn" aria-expanded="${isOpen ? "true" : "false"}"
+      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition ${
+        isFullComplete
+          ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+          : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+      }">
+      <span>Session ${sessNum}: ${completedCount}/5</span>
+      <span class="text-[9px] opacity-75">${isOpen ? "\u25B2" : "\u25BC"}</span>
+    </button>
+  `;
+
   let nextActionHtml = "";
   if (focusSession.checkin_open && !(focusSession.checked_in || focusSession.checked_in_live)) {
-    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="checkin" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">Check In Now</button>`;
+    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="checkin" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">Check In Now</button>`;
   } else if (win.state === "open" && !focusSession.survey_done) {
-    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="survey" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white shadow-xs transition">Take Survey (+100 pts)</button>`;
+    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="survey" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-brand-charcoal dark:bg-amber-600 text-white transition">Take Survey (+100 pts)</button>`;
   } else if (win.state === "open" && !focusSession.successwork_done) {
-    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="sw" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition">Submit SuccessWork (+100 pts)</button>`;
-  } else if (focusSession.workbook_pdf_url && !steps[2].done) {
-    nextActionHtml = `<a id="heroTrackerWorkbookLink" href="${escapeHtml(focusSession.workbook_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Download Workbook</a>`;
+    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="sw" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition">Submit SuccessWork (+100 pts)</button>`;
+  } else if (focusSession.workbook_pdf_url && win.state === "open" && !steps[2].done) {
+    nextActionHtml = `<a id="heroTrackerWorkbookLink" href="${escapeHtml(focusSession.workbook_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">Download Workbook</a>`;
   } else if (isFullComplete) {
-    nextActionHtml = `<span class="inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Module Complete \u2713</span>`;
+    nextActionHtml = `<span class="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400">Module Complete \u2713</span>`;
   } else {
-    nextActionHtml = `<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Opens ${escapeHtml(formatShortDatePT(focusSession.starts_at))}</span>`;
+    nextActionHtml = `<span class="text-[11px] font-semibold text-slate-500">Opens ${escapeHtml(formatShortDatePT(focusSession.starts_at))}</span>`;
   }
 
-  tracker.className = "rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 p-3.5 sm:p-4 space-y-3";
-  tracker.innerHTML = `
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <div class="min-w-0">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300">
-            Module Completion Checklist (${completedCount}/5)
-          </span>
-          <span class="text-xs font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(cleanTitle)}</span>
-        </div>
+  drawerInner.innerHTML = `
+    <div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(cleanTitle)}</span>
+        <div>${nextActionHtml}</div>
       </div>
-      <div class="shrink-0">${nextActionHtml}</div>
-    </div>
-
-    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-      ${steps.map((st, idx) => `
-        <div class="flex items-center gap-2 px-2.5 py-2 rounded-lg border text-xs ${
-          st.done
-            ? "border-emerald-200 bg-emerald-50/80 text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300 font-bold"
-            : "border-slate-200/80 bg-white dark:border-slate-700/80 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 font-semibold"
-        }">
-          <span class="w-4 h-4 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 ${
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        ${steps.map((st, idx) => `
+          <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs ${
             st.done
-              ? "bg-emerald-600 text-white"
-              : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-          }">${st.done ? "\u2713" : idx + 1}</span>
-          <span class="truncate">${escapeHtml(st.label)}</span>
-        </div>
-      `).join("")}
+              ? "border-emerald-200 bg-emerald-50/80 text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300 font-bold"
+              : "border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold"
+          }">
+            <span class="w-4 h-4 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 ${
+              st.done ? "bg-emerald-600 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+            }">${st.done ? "\u2713" : idx + 1}</span>
+            <span class="truncate">${escapeHtml(st.label)}</span>
+          </div>
+        `).join("")}
+      </div>
     </div>
   `;
+
+  document.getElementById("toggleHeaderChecklistBtn")?.addEventListener("click", () => {
+    const nextOpen = drawer.classList.contains("hidden");
+    drawer.classList.toggle("hidden", !nextOpen);
+    drawer.dataset.open = nextOpen ? "1" : "0";
+    renderHeroModuleCompletionTracker(dashboardState);
+  });
 
   document.getElementById("heroTrackerActionBtn")?.addEventListener("click", (e) => {
     const act = e.currentTarget.getAttribute("data-action");
@@ -347,7 +351,6 @@ function renderHeroModuleCompletionTracker(data) {
     renderSessions(dashboardState?.sessions || []);
   });
 }
-
 // ENTERPRISE BENCHMARK #3: Private Weekly Cash and Hiring Log (Profile Accordion)
 function renderFounderMomentumCard(data) {
   // Remove any legacy placement under sessionsPanel
@@ -856,9 +859,9 @@ async function loadAuthenticatedDashboard() {
 
   document.getElementById("navPointsBadge").textContent = `${myScore} pts`;
   document.getElementById("navAliasBadge").textContent = cleanAlias;
-  document.getElementById("navUserControls").classList.remove("hidden");
+  document.getElementById("navUserControls").classList.remove("hidden"); document.getElementById("headerSubBar")?.classList.remove("hidden");
   document.getElementById("heroTrackLabel").textContent = data.active_track;
-  document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${cleanAlias}`;
+  if (document.getElementById("dashWelcomeTitle")) document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${cleanAlias}`;
   document.getElementById("statCurrentRank").textContent = myRank;
   document.getElementById("statTotalPoints").textContent = myScore;
 
@@ -878,8 +881,8 @@ async function loadAuthenticatedDashboard() {
     zoomBtn.removeAttribute("href");
     zoomBtn.setAttribute("aria-disabled", "true");
     zoomBtn.onclick = null;
-    zoomBtn.className = "inline-flex items-center justify-center gap-2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold text-sm px-6 py-3 rounded-xl cursor-not-allowed";
-    zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>Zoom Link Pending</span>`;
+    zoomBtn.className = "inline-flex items-center gap-1.5 bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold text-[11px] px-2.5 py-1 rounded-lg cursor-not-allowed";
+    zoomBtn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span><span>Zoom Pending</span>`;
     document.getElementById("statNextClass").textContent = data.next_session?.starts_at
       ? formatSessionStartPT(data.next_session.starts_at)
       : `${data.active_track} Concluded`;
@@ -897,8 +900,8 @@ async function loadAuthenticatedDashboard() {
         handleLiveCheckIn(data.live_session.id, true);
       }
     };
-    zoomBtn.className = "inline-flex items-center justify-center gap-2.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 text-white font-extrabold text-sm px-6 py-3 rounded-xl shadow-sm transition";
-    zoomBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Join Zoom Session</span>`;
+    zoomBtn.className = "inline-flex items-center gap-1.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 text-white font-extrabold text-[11px] px-3 py-1 rounded-lg shadow-xs transition";
+    zoomBtn.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Join Zoom</span>`;
     document.getElementById("statNextClass").textContent = formatSessionStartPT(data.next_session.starts_at);
   }
 
@@ -1402,13 +1405,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 function renderLiveWorkshopBanner(liveSession, sessions) {
-  let banner = document.getElementById("liveWorkshopCallout");
-  if (!banner) {
-    banner = document.createElement("div");
-    banner.id = "liveWorkshopCallout";
-    const heroSection = document.querySelector("#dashboardView > section");
-    heroSection?.appendChild(banner);
-  }
+  const banner = document.getElementById("liveWorkshopCallout");
   if (!banner) return;
 
   if (!liveSession) {
@@ -1420,7 +1417,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
   const fullSession = sessions.find((x) => x.id === liveSession.id) || liveSession;
   const dueText = getSuccessWorkDueLabel(fullSession);
 
-  banner.className = "mt-4 rounded-xl border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-600 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
+  banner.className = "rounded-xl border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-600 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
   banner.innerHTML = `
     <div class="space-y-1">
       <div class="flex flex-wrap items-center gap-2">
