@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js");
+    adminModulePromise = import("./admin.min.js?v=202612160805");
   }
   return adminModulePromise;
 }
@@ -669,7 +669,7 @@ async function loadAuthenticatedDashboard() {
 
   if (!window.__signInLoggedThisTab) {
     window.__signInLoggedThisTab = true;
-    Promise.resolve(sb.rpc("log_user_sign_in", { p_metadata: { user_agent: navigator.userAgent } })).catch(() => {});
+    (async () => { try { await sb.rpc("log_user_sign_in", { p_metadata: { user_agent: navigator.userAgent } }); } catch (_e) {} })();
   }
 
   const { data, error } = await sb.rpc("get_member_dashboard");
