@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=202612160819");
+    adminModulePromise = import("./admin.min.js?v=202612160824");
   }
   return adminModulePromise;
 }
@@ -919,7 +919,7 @@ async function loadAuthenticatedDashboard() {
     savedView = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY) || "sessions";
   } catch (_e) {}
   if (savedView === "admin" && !data.is_admin) savedView = "sessions";
-  switchMainView(savedView, data); if (savedView === "sessions") { renderSessions(data.sessions || []); }
+  switchMainView(savedView, data); if (savedView === "sessions") { renderSessions(data.sessions || []); } if (savedView === "sessions") { renderSessions(data.sessions || []); }
 }
 
 function renderMemberMessages(messages) {
