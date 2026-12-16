@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=202612160811");
+    adminModulePromise = import("./admin.min.js?v=202612160819");
   }
   return adminModulePromise;
 }
@@ -504,173 +504,328 @@ async function handleLiveCheckIn(sessionId, silent = false) {
   }
 }
 
-function organizeProfileTabAccordions() {
-  const smsForm = document.getElementById("smsPrefsForm");
-  const panel = document.getElementById("settingsPanel");
-  if (!panel || panel.dataset.organizing === "1") return;
+function buildProfileAccordionItem({ key, title, subtitle, badgeText, badgeClass, bodyEl }) {
+  const acc = document.createElement("div");
+  acc.dataset.accordionKey = key;
+  acc.className = "profile-accordion-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition";
 
-  let wrapper = panel.querySelector(":scope > .profile-accordions-wrap");
+  const headerBtn = document.createElement("button");
+  headerBtn.type = "button";
+  headerBtn.setAttribute("aria-expanded", "false");
+  headerBtn.className = "profile-accordion-header w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition";
+  headerBtn.innerHTML = `
+    <div class="min-w-0 space-y-0.5">
+      <div class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(title)}</div>
+      <div class="text-xs text-slate-600 dark:text-slate-400">${escapeHtml(subtitle)}</div>
+    </div>
+    <div class="flex items-center gap-2.5 shrink-0">
+      <span class="profile-pill text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 ${badgeClass}">${escapeHtml(badgeText)}</span>
+      <span class="profile-chev text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">Open \u25BC</span>
+    </div>
+  `;
 
-  const candidateCards = Array.from(panel.children).filter((el) => {
-    if (
-      el.tagName !== "DIV" ||
-      el.classList.contains("profile-accordions-wrap") ||
-      el.classList.contains("profile-accordion-item") ||
-      el.dataset.accordionWrapped === "1"
-    ) {
-      return false;
-    }
-    const h = el.querySelector("h3");
-    if (!h) return false;
-    const t = (h.textContent || "").toLowerCase();
-    return (
-      t.includes("program messages") ||
-      t.includes("sms notification") ||
-      t.includes("pin settings") ||
-      t.includes("profile photo") || t.includes("weekly cash and hiring")
-    );
+  bodyEl.classList.add("hidden");
+  bodyEl.classList.add("p-5", "pt-4", "border-t", "border-slate-100", "dark:border-slate-800");
+
+  const chev = headerBtn.querySelector(".profile-chev");
+  headerBtn.addEventListener("click", () => {
+    const willOpen = bodyEl.classList.contains("hidden");
+    bodyEl.classList.toggle("hidden", !willOpen);
+    headerBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    if (chev) chev.textContent = willOpen ? "Hide \u25B2" : "Open \u25BC";
   });
 
-  if (candidateCards.length === 0) {
-    enhanceProfileSavedStates();
-    syncSmsStatusBadge();
-    return;
-  }
-
-  panel.dataset.organizing = "1";
-  try {
-    if (!wrapper) {
-      wrapper = document.createElement("div");
-      wrapper.className = "profile-accordions-wrap space-y-3";
-      panel.prepend(wrapper);
-    }
-
-    const getCardMeta = (cardEl) => {
-      const hText = (cardEl.querySelector("h3")?.textContent || "").toLowerCase();
-      if (hText.includes("sms notification") || (smsForm && cardEl.contains(smsForm))) {
-        const isOn = document.getElementById("prefSmsOptIn")?.checked;
-        return {
-          key: "sms",
-          order: 3,
-          title: "SMS Session Reminders",
-          subtitle: "Manage text alerts for classes and deadlines.",
-          badge: isOn ? "SMS On" : "SMS Off",
-          badgeClass: isOn
-            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-        };
-      }
-      if (hText.includes("program messages")) {
-        const hasNone = (cardEl.textContent || "").toLowerCase().includes("no direct messages");
-        return {
-          key: "messages",
-          order: 1,
-          title: "Program Messages",
-          subtitle: "View coordinator notes and cohort announcements.",
-          badge: hasNone ? "No Messages" : "New Messages",
-          badgeClass: hasNone
-            ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-            : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-        };
-      }
-      if (hText.includes("profile photo") || t.includes("weekly cash and hiring") || hText.includes("company logo")) {
-        return {
-          key: "branding",
-          order: 2,
-          title: "Leaderboard Profile",
-          subtitle: "Manage your company name, headshot, and logo.",
-          badge: "Public Standings",
-          badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
-        };
-      }
-      if (hText.includes("weekly cash and hiring")) {
-        return {
-          key: "cashlog",
-          order: 5,
-          title: "Weekly Cash and Hiring Log",
-          subtitle: "Private log of the weekly cash and full-time hires you enter in session surveys.",
-          badge: "Only You",
-          badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-        };
-      }
-      return {
-        key: "pin",
-        order: 4,
-        title: "Sign-In PIN and Security",
-        subtitle: "Update your 4-digit sign-in PIN.",
-        badge: "4-Digit PIN",
-        badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-      };
-    };
-
-    candidateCards.forEach((el) => {
-      const meta = getCardMeta(el);
-      const existingAcc = wrapper.querySelector(`[data-accordion-key="${meta.key}"]`);
-      if (existingAcc) {
-        el.remove();
-        return;
-      }
-
-      el.dataset.accordionWrapped = "1";
-
-      const accordion = document.createElement("div");
-      accordion.dataset.accordionKey = meta.key;
-      accordion.dataset.sortOrder = String(meta.order);
-      accordion.className = "profile-accordion-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition";
-
-      const innerHeading = el.querySelector("h3");
-      if (innerHeading) innerHeading.remove();
-
-      el.className = "hidden p-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4";
-      Array.from(el.querySelectorAll("div")).forEach((d) => {
-        if (d.classList.contains("rounded-2xl") || d.classList.contains("border")) {
-          d.classList.remove("border", "border-slate-200", "dark:border-slate-800", "bg-white", "dark:bg-slate-900", "p-5", "sm:p-6");
-        }
-      });
-
-      const badgeHtml = meta.badge
-        ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 ${meta.badgeClass}">${escapeHtml(meta.badge)}</span>`
-        : "";
-
-      const headerBtn = document.createElement("button");
-      headerBtn.type = "button";
-      headerBtn.setAttribute("aria-expanded", "false");
-      headerBtn.className = "profile-accordion-header w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition";
-      headerBtn.innerHTML = `
-        <div class="min-w-0 space-y-0.5">
-          <div class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(meta.title)}</div>
-          <div class="text-xs text-slate-600 dark:text-slate-400">${escapeHtml(meta.subtitle)}</div>
-        </div>
-        <div class="flex items-center gap-2.5 shrink-0">
-          ${badgeHtml}
-          <span class="profile-chev text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">Open \u25BC</span>
-        </div>
-      `;
-
-      const chev = headerBtn.querySelector(".profile-chev");
-      headerBtn.addEventListener("click", () => {
-        const willOpen = el.classList.contains("hidden");
-        el.classList.toggle("hidden", !willOpen);
-        headerBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-        if (chev) chev.textContent = willOpen ? "Hide \u25B2" : "Open \u25BC";
-      });
-
-      accordion.appendChild(headerBtn);
-      accordion.appendChild(el);
-      wrapper.appendChild(accordion);
-    });
-
-    const sortedAccordions = Array.from(wrapper.children).sort(
-      (a, b) => Number(a.dataset.sortOrder || 9) - Number(b.dataset.sortOrder || 9)
-    );
-    sortedAccordions.forEach((node) => wrapper.appendChild(node));
-  } finally {
-    delete panel.dataset.organizing;
-    enhanceProfileSavedStates();
-    syncSmsStatusBadge();
-  }
+  acc.appendChild(headerBtn);
+  acc.appendChild(bodyEl);
+  return acc;
 }
 
+function renderAllProfileAccordions(data) {
+  const panel = document.getElementById("settingsPanel");
+  if (!panel) return;
+
+  // Capture existing SMS form once before rebuilding clean container
+  const existingSmsForm = document.getElementById("smsPrefsForm");
+  if (!existingSmsForm) return;
+
+  let wrap = panel.querySelector(":scope > .profile-accordions-wrap");
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.className = "profile-accordions-wrap space-y-3";
+    // Move existingSmsForm out safely before clearing static wrapper
+    const staticSmsCard = existingSmsForm.closest("div");
+    panel.innerHTML = "";
+    panel.appendChild(wrap);
+    if (staticSmsCard) staticSmsCard.remove();
+  } else {
+    wrap.innerHTML = "";
+  }
+
+  // 1. Program Messages (Collapsed)
+  const messages = data?.messages || [];
+  const msgBody = document.createElement("div");
+  msgBody.className = "space-y-3";
+  if (!messages.length) {
+    msgBody.innerHTML = `<p class="text-xs text-slate-600 dark:text-slate-400">No messages from coordinators yet.</p>`;
+  } else {
+    msgBody.innerHTML = `
+      <div class="divide-y divide-slate-100 dark:divide-slate-800">
+        ${messages.map((m) => `
+          <div class="py-3 space-y-1 ${m.is_read ? "" : "bg-amber-50/60 dark:bg-amber-950/20 px-3 rounded-xl"}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold">${escapeHtml(m.subject)}</span>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="text-[11px] text-slate-400">${new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} \u2022 ${escapeHtml(m.sender_alias)}</span>
+                <button type="button" data-delete-msg-id="${escapeHtml(m.id)}" class="delete-direct-msg-btn text-[11px] font-bold text-red-600 hover:underline">Delete</button>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">${escapeHtml(m.body)}</p>
+          </div>
+        `).join("")}
+      </div>
+    `;
+    msgBody.querySelectorAll(".delete-direct-msg-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const msgId = btn.dataset.deleteMsgId;
+        if (!msgId) return;
+        btn.disabled = true;
+        btn.textContent = "Deleting...";
+        const sb = await ensureSupabase();
+        const { data: { user: curUser } } = await sb.auth.getUser();
+        const { error } = await sb.rpc("delete_my_direct_message", {
+          p_message_id: msgId,
+          p_user_id: curUser?.id || null
+        });
+        if (error) {
+          showToast(error.message || "Could not delete message.", true);
+          btn.disabled = false;
+          btn.textContent = "Delete";
+          return;
+        }
+        showToast("Message deleted.");
+        await loadAuthenticatedDashboard();
+      });
+    });
+  }
+  wrap.appendChild(buildProfileAccordionItem({
+    key: "messages",
+    title: "Program Messages",
+    subtitle: "Read notes from program coordinators.",
+    badgeText: messages.length ? `${messages.length} New` : "None",
+    badgeClass: messages.length
+      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
+    bodyEl: msgBody
+  }));
+
+  // 2. Leaderboard Profile (Collapsed)
+  const meRow = (data?.standings || []).find((s) => s.is_me) || {};
+  const companyName = String(data?.alias || meRow.company_name || "").replace(/^@+/, "").trim();
+  const brandBody = document.createElement("div");
+  brandBody.className = "space-y-4";
+  brandBody.innerHTML = `
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="text-xs font-extrabold">Founder Headshot</div>
+        <img id="previewAvatarImg" src="${escapeHtml(meRow.avatar_url || "")}" alt="Headshot preview" class="${meRow.avatar_url ? "" : "hidden "}w-14 h-14 rounded-full object-cover border border-slate-300" />
+        <input type="file" id="uploadAvatarInput" accept="image/*" class="block w-full text-xs text-slate-600 dark:text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
+      </div>
+      <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="text-xs font-extrabold">Company Logo</div>
+        <img id="previewLogoImg" src="${escapeHtml(meRow.logo_url || "")}" alt="Logo preview" class="${meRow.logo_url ? "" : "hidden "}w-14 h-14 rounded-lg object-contain bg-white border border-slate-300 p-1" />
+        <input type="file" id="uploadLogoInput" accept="image/*" class="block w-full text-xs text-slate-600 dark:text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-bold mb-1">Company Name</label>
+      <input type="text" id="brandingCompanyInput" value="${escapeHtml(companyName)}" placeholder="Acme Solutions LLC" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+    </div>
+    <button type="button" id="saveBrandingBtn" class="px-4 py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold hover:opacity-95 transition">Save Profile</button>
+  `;
+  brandBody.querySelector("#saveBrandingBtn")?.addEventListener("click", async () => {
+    const btn = brandBody.querySelector("#saveBrandingBtn");
+    const sb = await ensureSupabase();
+    const { data: { user } } = await sb.auth.getUser();
+    const uid = user?.id;
+    if (!uid) {
+      showToast("Please sign in again.", true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Saving...";
+    try {
+      let avatarUrl = null;
+      let logoUrl = null;
+      const avatarFile = document.getElementById("uploadAvatarInput")?.files?.[0];
+      if (avatarFile) {
+        const compressed = await compressImageToBlob(avatarFile, 256);
+        const path = `headshots/${uid}-${Date.now()}.webp`;
+        const { error: upErr } = await sb.storage.from("member-branding").upload(path, compressed, { contentType: "image/webp", upsert: true });
+        if (upErr) throw upErr;
+        avatarUrl = sb.storage.from("member-branding").getPublicUrl(path).data.publicUrl;
+      }
+      const logoFile = document.getElementById("uploadLogoInput")?.files?.[0];
+      if (logoFile) {
+        const compressed = await compressImageToBlob(logoFile, 256);
+        const path = `logos/${uid}-${Date.now()}.webp`;
+        const { error: upErr } = await sb.storage.from("member-branding").upload(path, compressed, { contentType: "image/webp", upsert: true });
+        if (upErr) throw upErr;
+        logoUrl = sb.storage.from("member-branding").getPublicUrl(path).data.publicUrl;
+      }
+      const nextCompany = document.getElementById("brandingCompanyInput")?.value || null;
+      const { error: rpcErr } = await sb.rpc("update_member_branding", {
+        p_user_id: uid,
+        p_avatar_url: avatarUrl,
+        p_logo_url: logoUrl,
+        p_company_name: nextCompany
+      });
+      if (rpcErr) throw rpcErr;
+      showToast("Profile updated!");
+      await loadAuthenticatedDashboard();
+    } catch (err) {
+      showToast(err.message || "Could not save profile.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Save Profile";
+    }
+  });
+  wrap.appendChild(buildProfileAccordionItem({
+    key: "branding",
+    title: "Leaderboard Profile",
+    subtitle: "Edit your company name, headshot, and logo.",
+    badgeText: companyName ? "Saved" : "Set Up",
+    badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+    bodyEl: brandBody
+  }));
+
+  // 3. SMS Session Reminders (Collapsed)
+  const smsBody = document.createElement("div");
+  smsBody.className = "space-y-4 max-w-xl";
+  const smsIntro = document.createElement("p");
+  smsIntro.className = "text-xs text-slate-600 dark:text-slate-400";
+  smsIntro.textContent = "Get text alerts from (504) 408-6299 before sessions.";
+  smsBody.appendChild(smsIntro);
+  smsBody.appendChild(existingSmsForm);
+  const isSmsOn = Boolean(data?.sms_opt_in);
+  wrap.appendChild(buildProfileAccordionItem({
+    key: "sms",
+    title: "SMS Text Reminders",
+    subtitle: "Turn text reminders on or off.",
+    badgeText: isSmsOn ? "SMS On" : "SMS Off",
+    badgeClass: isSmsOn
+      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
+    bodyEl: smsBody
+  }));
+
+  // 4. Sign-In PIN (Collapsed)
+  const pinBody = document.createElement("div");
+  pinBody.className = "space-y-3";
+  pinBody.innerHTML = `
+    <p class="text-xs text-slate-600 dark:text-slate-400">Change your 4-digit sign-in PIN.</p>
+    <form id="updatePinForm" class="flex flex-wrap items-center gap-2">
+      <input id="newMemberPinInput" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password" placeholder="New 4-Digit PIN" class="text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest" />
+      <button type="submit" class="text-xs font-extrabold px-4 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-95">Save PIN</button>
+    </form>
+  `;
+  pinBody.querySelector("#updatePinForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const newPin = document.getElementById("newMemberPinInput").value.trim();
+    if (!/^\d{4}$/.test(newPin)) {
+      showToast("Enter 4 numbers.", true);
+      return;
+    }
+    const sb = await ensureSupabase();
+    const { error } = await sb.auth.updateUser({ password: formatPinForAuth(newPin) });
+    if (error) showToast(error.message, true);
+    else {
+      document.getElementById("newMemberPinInput").value = "";
+      showToast("4-Digit PIN updated!");
+    }
+  });
+  wrap.appendChild(buildProfileAccordionItem({
+    key: "pin",
+    title: "Sign-In PIN",
+    subtitle: "Update your 4-digit login PIN.",
+    badgeText: "Active",
+    badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+    bodyEl: pinBody
+  }));
+
+  // 5. Weekly Cash and Hiring Log (Collapsed)
+  const sessions = [...(data?.sessions || [])].sort(
+    (a, b) => (a.session_number || 0) - (b.session_number || 0)
+  );
+  const momentumMap = getPrivateMomentumMap();
+  let cashUpWeeks = 0;
+  let totalNewHires = 0;
+
+  const sessionBars = sessions.map((s, idx) => {
+    const m = momentumMap[s.id] || null;
+    const pts = (s.survey_done ? 100 : 0) + (s.successwork_done ? 100 : 0);
+    if (m?.cash_trend === "higher") cashUpWeeks += 1;
+    if (m?.new_hires > 0) totalNewHires += Number(m.new_hires);
+
+    const barHeight = pts >= 200 ? "h-12" : pts >= 100 ? "h-7" : "h-2.5";
+    const barColor =
+      m?.cash_trend === "higher"
+        ? "bg-emerald-500"
+        : pts >= 100
+          ? "bg-amber-500"
+          : "bg-slate-200 dark:bg-slate-700";
+
+    const statusLabel =
+      m?.cash_trend === "higher"
+        ? "Cash Up"
+        : m?.cash_trend === "same"
+          ? "Cash Same"
+          : m?.cash_trend === "lower"
+            ? "Cash Down"
+            : m?.cash_trend === "none"
+              ? "No Cash"
+              : s.survey_done
+                ? "Survey Done"
+                : "Not Reported";
+
+    const sessNum = s.session_number || idx + 1;
+    return `
+      <div class="flex flex-col items-center gap-1 min-w-0">
+        <div class="w-full h-14 flex items-end justify-center bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5">
+          <div class="w-full max-w-[28px] ${barHeight} ${barColor} rounded-md transition-all" title="Session ${sessNum}: ${statusLabel}"></div>
+        </div>
+        <span class="text-[10px] font-extrabold text-slate-700 dark:text-slate-300">Session ${sessNum}</span>
+        <span class="text-[9px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">${escapeHtml(statusLabel)}</span>
+      </div>
+    `;
+  }).join("");
+
+  const cashBody = document.createElement("div");
+  cashBody.className = "space-y-4";
+  cashBody.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <p class="text-xs text-slate-600 dark:text-slate-400">Updates automatically when you submit each session's check-in survey.</p>
+      <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
+        <span class="px-2.5 py-1 rounded-lg font-extrabold bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+          ${cashUpWeeks} Week${cashUpWeeks === 1 ? "" : "s"} Cash Up
+        </span>
+        <span class="px-2.5 py-1 rounded-lg font-extrabold bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+          ${totalNewHires} Full-Time Hire${totalNewHires === 1 ? "" : "s"}
+        </span>
+      </div>
+    </div>
+    <div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+      ${sessionBars}
+    </div>
+  `;
+  wrap.appendChild(buildProfileAccordionItem({
+    key: "cashlog",
+    title: "Weekly Cash and Hiring Log",
+    subtitle: "Private log of the weekly cash and hires you report in surveys.",
+    badgeText: "Only You",
+    badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    bodyEl: cashBody
+  }));
+}
 async function loadAuthenticatedDashboard() {
   const sb = await ensureSupabase();
   if (!currentUserId) {
@@ -746,17 +901,17 @@ async function loadAuthenticatedDashboard() {
   }
 
   setupTopNavigationAndAdmin(data);
-  renderMemberMessages(data.messages || []);
-  ensureMemberPinCard();
-  ensureBrandingCard();
-  renderFounderMomentumCard(data);
-  organizeProfileTabAccordions();
+  renderAllProfileAccordions(data);
 
   renderHeroModuleCompletionTracker(data);
   renderLiveWorkshopBanner(data.live_session, data.sessions || []);
   renderSessions(data.sessions || []);
   updateCurriculumProgressStats(data.sessions || []);
-  renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
+  if (standings.length > 0) {
+    renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
+  } else {
+    selectLeaderboardTrack(data.active_track || "Masterclass 5");
+  }
   renderBadgesShowcase(data);
 
   let savedView = "sessions";
@@ -764,7 +919,7 @@ async function loadAuthenticatedDashboard() {
     savedView = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY) || "sessions";
   } catch (_e) {}
   if (savedView === "admin" && !data.is_admin) savedView = "sessions";
-  switchMainView(savedView, data);
+  switchMainView(savedView, data); if (savedView === "sessions") { renderSessions(data.sessions || []); }
 }
 
 function renderMemberMessages(messages) {
@@ -1544,12 +1699,13 @@ async function selectLeaderboardTrack(trackLabel) {
   renderLeaderboard(data.standings || [], data.track_label || trackLabel, Boolean(data.is_locked));
 }
 
-// ENTERPRISE BENCHMARK #2: Top-3 Podium + Points-to-Next-Rank Delta Banner
+// ENTERPRISE BENCHMARK #2: Minimalist Interactive Leaderboard with Founder Progress Card
 function renderLeaderboard(standings, trackLabel, isLocked) {
   const container = document.getElementById("leaderboardContainer");
   if (!container) return;
   const tracks = getOrderedTracksForLeaderboard(dashboardState?.active_track || trackLabel);
   let visibleCount = 25;
+  let selectedAlias = null;
 
   const meIdx = standings.findIndex((r) => r.is_me);
   const meRow = meIdx >= 0 ? standings[meIdx] : null;
@@ -1560,68 +1716,60 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
     const gap = Math.max(0, Number(nextAboveRow.score) - Number(meRow.score));
     const cleanNextAlias = String(nextAboveRow.alias || "").replace(/^@+/, "");
     gapBannerHtml = `
-      <div class="rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-        <div class="font-bold text-brand-charcoal dark:text-white">
-          Your Rank: <span class="text-amber-700 dark:text-amber-400 font-extrabold">#${Number(meRow.rank)}</span> (${Number(meRow.score).toLocaleString()} pts)
-        </div>
-        <div class="font-semibold text-slate-700 dark:text-slate-300">
+      <div class="rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
+        <span class="font-extrabold text-brand-charcoal dark:text-white">Your Rank: #${Number(meRow.rank)} (${Number(meRow.score).toLocaleString()} pts)</span>
+        <span class="font-semibold text-slate-700 dark:text-slate-300">
           ${gap === 0
-            ? `Tied on points with <strong>#${Number(nextAboveRow.rank)} ${escapeHtml(cleanNextAlias)}</strong>!`
-            : `<strong>${gap.toLocaleString()} pts</strong> behind <strong>#${Number(nextAboveRow.rank)} ${escapeHtml(cleanNextAlias)}</strong>`}
-        </div>
-      </div>
-    `;
-  } else if (meRow && meIdx === 0 && standings.length > 1) {
-    const lead = Math.max(0, Number(meRow.score) - Number(standings[1].score));
-    gapBannerHtml = `
-      <div class="rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-        <div class="font-extrabold text-emerald-800 dark:text-emerald-300">You are currently #1 in ${escapeHtml(trackLabel)}!</div>
-        <div class="font-semibold text-emerald-700 dark:text-emerald-400">${lead > 0 ? `Leading #2 by ${lead.toLocaleString()} pts` : "Tied for #1"}</div>
+            ? `Tied with #${Number(nextAboveRow.rank)} ${escapeHtml(cleanNextAlias)}`
+            : `${gap.toLocaleString()} pts behind #${Number(nextAboveRow.rank)} ${escapeHtml(cleanNextAlias)}`}
+        </span>
       </div>
     `;
   }
 
-  const topThree = standings.slice(0, 3);
-  const podiumHtml = topThree.length >= 2 ? `
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      ${topThree.map((p, idx) => {
-        const cleanPodiumAlias = String(p.alias || "").replace(/^@+/, "");
-        const tierStyles = idx === 0
-          ? "border-amber-400 bg-amber-50/60 dark:border-amber-600 dark:bg-amber-950/30"
-          : idx === 1
-            ? "border-slate-300 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-800/50"
-            : "border-orange-200 bg-orange-50/50 dark:border-slate-800 dark:bg-slate-900/60";
-        const rankBadge = idx === 0 ? "1st Place" : idx === 1 ? "2nd Place" : "3rd Place";
-        return `
-          <div class="rounded-xl border ${tierStyles} p-3.5 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 min-w-0">
-              ${p.avatar_url
-                ? `<img src="${escapeHtml(p.avatar_url)}" alt="" width="36" height="36" class="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
-                : `<span class="w-9 h-9 rounded-full bg-brand-charcoal text-white text-xs font-extrabold flex items-center justify-center shrink-0">${escapeHtml((cleanPodiumAlias || "?").slice(0, 1).toUpperCase())}</span>`
-              }
-              <div class="min-w-0">
-                <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">${rankBadge}</div>
-                <div class="text-xs sm:text-sm font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(cleanPodiumAlias)}</div>
-              </div>
-            </div>
-            <span class="text-xs sm:text-sm font-extrabold tabular-nums text-brand-charcoal dark:text-white shrink-0">${Number(p.score).toLocaleString()} pts</span>
-          </div>
-        `;
-      }).join("")}
-    </div>
-  ` : "";
-
   const renderPage = () => {
     const slice = standings.slice(0, visibleCount);
+    const activeDetailRow = selectedAlias
+      ? standings.find((r) => String(r.alias || "").replace(/^@+/, "") === selectedAlias)
+      : null;
+
+    let detailDrawerHtml = "";
+    if (activeDetailRow) {
+      const cleanD = String(activeDetailRow.alias || "").replace(/^@+/, "");
+      const scoreVal = Number(activeDetailRow.score || 50);
+      const estSessions = Math.max(0, Math.min(8, Math.floor((scoreVal - 50) / 100)));
+      const tierLabel = scoreVal >= 850 ? "Gold Cohort Leader" : scoreVal >= 450 ? "Momentum Builder" : scoreVal >= 150 ? "Active Executor" : "Cohort Member";
+      detailDrawerHtml = `
+        <div class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            ${activeDetailRow.avatar_url
+              ? `<img src="${escapeHtml(activeDetailRow.avatar_url)}" alt="" width="44" height="44" class="w-11 h-11 rounded-full object-cover border border-slate-300 shrink-0" />`
+              : `<span class="w-11 h-11 rounded-full bg-brand-charcoal text-white text-sm font-extrabold flex items-center justify-center shrink-0">${escapeHtml((cleanD || "?").slice(0, 1).toUpperCase())}</span>`
+            }
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(cleanD)}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">Rank #${Number(activeDetailRow.rank)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${tierLabel}</span>
+              </div>
+              <div class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                ${scoreVal.toLocaleString()} total pts \u2022 ~${estSessions} completed activities in ${escapeHtml(trackLabel)}
+              </div>
+            </div>
+          </div>
+          <button type="button" id="closeLbDetailBtn" class="self-start sm:self-center text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">Close</button>
+        </div>
+      `;
+    }
+
     container.innerHTML = `
       <div class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div class="flex items-center gap-2">
-            <h3 class="text-lg font-extrabold">${isLocked ? "Final Standings" : "Live Standings"} \u2022 ${escapeHtml(trackLabel)}</h3>
-            ${isLocked
-              ? `<span class="text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 px-2.5 py-1 rounded-full">Official Final</span>`
-              : `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-1 rounded-full">Active Cohort</span>`
-            }
+            <h3 class="text-base sm:text-lg font-extrabold">${isLocked ? "Final Standings" : "Cohort Standings"} \u2022 ${escapeHtml(trackLabel)}</h3>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isLocked ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"}">
+              ${isLocked ? "Final" : "Live"}
+            </span>
           </div>
           ${tracks.length > 1 ? `
           <div class="flex flex-wrap items-center gap-1.5">
@@ -1638,19 +1786,30 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
         </div>
 
         ${gapBannerHtml}
-        ${podiumHtml}
+        ${detailDrawerHtml}
+
+        <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-2">
+          <span>Select any company to view progress details.</span>
+          <span>${standings.length} Member${standings.length === 1 ? "" : "s"}</span>
+        </div>
 
         <div class="divide-y divide-slate-100 dark:divide-slate-800">
           ${slice.length === 0
-            ? `<p class="text-xs text-slate-500 py-6 text-center">No public standings recorded for ${escapeHtml(trackLabel)} yet.</p>`
+            ? `<p class="text-xs text-slate-500 py-6 text-center">No standings posted for ${escapeHtml(trackLabel)} yet.</p>`
             : slice.map((row) => {
                 const cleanRowAlias = String(row.alias || "").replace(/^@+/, "");
+                const isSelected = selectedAlias === cleanRowAlias;
+                const rankNum = Number(row.rank);
+                const rankBadge = rankNum === 1 ? "1st" : rankNum === 2 ? "2nd" : rankNum === 3 ? "3rd" : `#${rankNum}`;
                 return `
-                  <div class="py-3 px-2 flex items-center justify-between gap-2 ${row.is_me ? "bg-amber-50/70 dark:bg-amber-950/30 rounded-lg" : ""}">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <span class="text-xs font-extrabold text-slate-400 w-6 shrink-0">#${Number(row.rank)}</span>
+                  <button type="button" data-lb-alias="${escapeHtml(cleanRowAlias)}"
+                    class="lb-member-row w-full text-left py-3 px-2.5 flex items-center justify-between gap-2 rounded-xl transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${
+                      isSelected ? "ring-1 ring-amber-400 bg-amber-50/50 dark:bg-amber-950/20" : row.is_me ? "bg-amber-50/40 dark:bg-amber-950/20" : ""
+                    }">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="text-xs font-extrabold w-7 shrink-0 ${rankNum <= 3 ? "text-amber-700 dark:text-amber-400" : "text-slate-400"}">${rankBadge}</span>
                       ${row.avatar_url
-                        ? `<img src="${escapeHtml(row.avatar_url)}" alt="" width="28" height="28" loading="lazy" decoding="async" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+                        ? `<img src="${escapeHtml(row.avatar_url)}" alt="" width="30" height="30" loading="lazy" decoding="async" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
                         : `<span class="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold flex items-center justify-center shrink-0">${escapeHtml((cleanRowAlias || "?").slice(0, 1).toUpperCase())}</span>`
                       }
                       ${row.logo_url
@@ -1659,19 +1818,21 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                       }
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
-                          <span class="text-sm font-bold truncate">${escapeHtml(cleanRowAlias)}</span>
-                          ${row.is_me ? '<span class="text-[10px] bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
-                          ${row.enrollment_status === "graduated" ? '<span class="text-[10px] bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 px-2 py-0.5 rounded-full shrink-0">Graduated</span>' : ""}
+                          <span class="text-sm font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(cleanRowAlias)}</span>
+                          ${row.is_me ? '<span class="text-[10px] font-extrabold bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
                         </div>
-                        ${row.company_name ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
+                        ${row.company_name && row.company_name !== cleanRowAlias ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
                       </div>
                       ${row.is_checked_in_live
-                        ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In \u2022 Live</span>'
+                        ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Live</span>'
                         : ""
                       }
                     </div>
-                    <span class="text-sm font-extrabold tabular-nums shrink-0">${Number(row.score).toLocaleString()} pts</span>
-                  </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="text-sm font-extrabold tabular-nums text-brand-charcoal dark:text-white">${Number(row.score).toLocaleString()} pts</span>
+                      <span class="text-[11px] text-slate-400">\u203A</span>
+                    </div>
+                  </button>
                 `;
               }).join("")
           }
@@ -1684,6 +1845,19 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
       btn.onclick = () => selectLeaderboardTrack(btn.getAttribute("data-lb-track"));
     });
 
+    container.querySelectorAll(".lb-member-row").forEach((btn) => {
+      btn.onclick = () => {
+        const clicked = btn.getAttribute("data-lb-alias");
+        selectedAlias = selectedAlias === clicked ? null : clicked;
+        renderPage();
+      };
+    });
+
+    document.getElementById("closeLbDetailBtn")?.addEventListener("click", () => {
+      selectedAlias = null;
+      renderPage();
+    });
+
     document.getElementById("authLbShowMoreBtn")?.addEventListener("click", () => {
       visibleCount += 25;
       renderPage();
@@ -1692,7 +1866,6 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
 
   renderPage();
 }
-
 function setupModalsAndInputs() {
   const grid = document.getElementById("npsButtonGrid");
   if (grid && grid.children.length === 0) {
