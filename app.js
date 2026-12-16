@@ -19,6 +19,7 @@ const PROGRAM_SMS_DIGITS = "5044086299";
 let supabase = null;
 let supabaseInitPromise = null;
 let dashboardState = null;
+let currentUserId = null;
 let adminShowAll = false;
 let adminTrackFilter = "ALL";
 let knowledgeEntries = null;
@@ -62,6 +63,69 @@ function getUserTimezone() {
   } catch (_e) {
     return "America/Los_Angeles";
   }
+}
+
+// Local engagement & private founder momentum store (keyed per user ID)
+function getLocalEngagementMap() {
+  if (!currentUserId) return {};
+  try {
+    return JSON.parse(localStorage.getItem(`ff_engagement_${currentUserId}`) || "{}");
+  } catch (_e) {
+    return {};
+  }
+}
+
+function recordLocalEngagement(sessionId, eventKey) {
+  if (!currentUserId || !sessionId) return;
+  try {
+    const map = getLocalEngagementMap();
+    if (!map[sessionId]) map[sessionId] = {};
+    if (!map[sessionId][eventKey]) {
+      map[sessionId][eventKey] = new Date().toISOString();
+      localStorage.setItem(`ff_engagement_${currentUserId}`, JSON.stringify(map));
+    }
+  } catch (_e) {}
+}
+
+function getPrivateMomentumMap() {
+  if (!currentUserId) return {};
+  try {
+    return JSON.parse(localStorage.getItem(`ff_momentum_${currentUserId}`) || "{}");
+  } catch (_e) {
+    return {};
+  }
+}
+
+function savePrivateMomentumEntry(sessionId, cashTrend, newHires) {
+  if (!currentUserId || !sessionId) return;
+  try {
+    const map = getPrivateMomentumMap();
+    map[sessionId] = {
+      cash_trend: cashTrend || "unsure",
+      new_hires: Number(newHires || 0),
+      recorded_at: new Date().toISOString()
+    };
+    localStorage.setItem(`ff_momentum_${currentUserId}`, JSON.stringify(map));
+  } catch (_e) {}
+}
+
+function getModuleFiveStepState(session) {
+  const eng = getLocalEngagementMap()[session.id] || {};
+  const zoomDone = Boolean(session.zoom_joined || eng.zoom_joined || session.checked_in || session.checked_in_live);
+  const checkInDone = Boolean(session.checked_in || session.checked_in_live);
+  const workbookDone = Boolean(session.workbook_downloaded || eng.workbook_downloaded);
+  const surveyDone = Boolean(session.survey_done);
+  const swDone = Boolean(session.successwork_done);
+
+  const steps = [
+    { key: "zoom", label: "Zoom", done: zoomDone },
+    { key: "checkin", label: "Check-In", done: checkInDone },
+    { key: "workbook", label: "Workbook", done: workbookDone },
+    { key: "survey", label: "Survey", done: surveyDone },
+    { key: "successwork", label: "SuccessWork", done: swDone }
+  ];
+  const completedCount = steps.filter((st) => st.done).length;
+  return { steps, completedCount, isFullComplete: completedCount === 5 };
 }
 
 function getSuccessWorkDueLabel(session) {
@@ -154,6 +218,190 @@ function updateCurriculumProgressStats(sessions) {
   progBar.style.width = `${pct}%`;
 }
 
+// ENTERPRISE BENCHMARK #1: 5-Step Module Completion Tracker Bar in Hero Card
+function renderHeroModuleCompletionTracker(data) {
+  const heroSection = document.querySelector("#dashboardView > section");
+  if (!heroSection) return;
+
+  let tracker = document.getElementById("heroModuleTrackerBar");
+  if (!tracker) {
+    tracker = document.createElement("div");
+    tracker.id = "heroModuleTrackerBar";
+    heroSection.appendChild(tracker);
+  }
+
+  const sessions = [...(data?.sessions || [])].sort(
+    (a, b) => (a.session_number || 0) - (b.session_number || 0)
+  );
+  if (!sessions.length) {
+    tracker.className = "hidden";
+    return;
+  }
+
+  // Pick the most relevant focus module: live session -> open incomplete session -> next upcoming session -> latest session
+  const focusSession =
+    sessions.find((s) => s.checkin_open) ||
+    sessions.find((s) => {
+      const w = getSessionWindowFor(s);
+      return w.state === "open" && (!s.survey_done || !s.successwork_done);
+    }) ||
+    sessions.find((s) => getSessionWindowFor(s).state === "upcoming") ||
+    sessions[sessions.length - 1];
+
+  const { steps, completedCount, isFullComplete } = getModuleFiveStepState(focusSession);
+  const win = getSessionWindowFor(focusSession);
+  const cleanTitle = String(focusSession.title || "").replace(/^Passport Community\s+/i, "");
+
+  // Determine highest-leverage Next Action button
+  let nextActionHtml = "";
+  if (focusSession.checkin_open && !(focusSession.checked_in || focusSession.checked_in_live)) {
+    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="checkin" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">Check In Now</button>`;
+  } else if (win.state === "open" && !focusSession.survey_done) {
+    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="survey" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white shadow-xs transition">Take Survey (+100 pts)</button>`;
+  } else if (win.state === "open" && focusSession.survey_done && !focusSession.successwork_done) {
+    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="sw" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition">Submit SuccessWork (+100 pts)</button>`;
+  } else if (focusSession.workbook_pdf_url && !steps[2].done) {
+    nextActionHtml = `<a id="heroTrackerWorkbookLink" href="${escapeHtml(focusSession.workbook_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Download Workbook</a>`;
+  } else if (isFullComplete) {
+    nextActionHtml = `<span class="inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Module Complete \u2713</span>`;
+  } else {
+    nextActionHtml = `<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Opens ${escapeHtml(formatShortDatePT(focusSession.starts_at))}</span>`;
+  }
+
+  tracker.className = "rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 p-3.5 sm:p-4 space-y-3";
+  tracker.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300">
+            Module Completion Checklist (${completedCount}/5)
+          </span>
+          <span class="text-xs font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(cleanTitle)}</span>
+        </div>
+      </div>
+      <div class="shrink-0">${nextActionHtml}</div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      ${steps.map((st, idx) => `
+        <div class="flex items-center gap-2 px-2.5 py-2 rounded-lg border text-xs ${
+          st.done
+            ? "border-emerald-200 bg-emerald-50/80 text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300 font-bold"
+            : "border-slate-200/80 bg-white dark:border-slate-700/80 dark:bg-slate-900/70 text-slate-500 dark:text-slate-400 font-semibold"
+        }">
+          <span class="w-4 h-4 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 ${
+            st.done
+              ? "bg-emerald-600 text-white"
+              : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+          }">${st.done ? "\u2713" : idx + 1}</span>
+          <span class="truncate">${escapeHtml(st.label)}</span>
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  document.getElementById("heroTrackerActionBtn")?.addEventListener("click", (e) => {
+    const act = e.currentTarget.getAttribute("data-action");
+    if (act === "checkin") handleLiveCheckIn(focusSession.id);
+    else if (act === "survey") openSurveyModal(focusSession);
+    else if (act === "sw") openSuccessWorkModal(focusSession);
+  });
+
+  document.getElementById("heroTrackerWorkbookLink")?.addEventListener("click", () => {
+    recordLocalEngagement(focusSession.id, "workbook_downloaded");
+    renderHeroModuleCompletionTracker(dashboardState);
+    renderSessions(dashboardState?.sessions || []);
+  });
+}
+
+// ENTERPRISE BENCHMARK #3: Private Founder Cash-Receipt & Hiring Momentum Summary
+function renderFounderMomentumCard(data) {
+  const sessionsPanel = document.getElementById("sessionsPanel");
+  if (!sessionsPanel) return;
+
+  let card = document.getElementById("founderMomentumCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "founderMomentumCard";
+    sessionsPanel.appendChild(card);
+  }
+
+  const sessions = [...(data?.sessions || [])].sort(
+    (a, b) => (a.session_number || 0) - (b.session_number || 0)
+  );
+  if (!sessions.length) {
+    card.className = "hidden";
+    return;
+  }
+
+  const momentumMap = getPrivateMomentumMap();
+  let totalPointsEarned = 50; // Base onboarding points
+  let higherWeeks = 0;
+  let totalNewHires = 0;
+
+  const sessionBars = sessions.map((s, idx) => {
+    const m = momentumMap[s.id] || null;
+    const pts = (s.survey_done ? 100 : 0) + (s.successwork_done ? 100 : 0);
+    totalPointsEarned += pts;
+    if (m?.cash_trend === "higher") higherWeeks += 1;
+    if (m?.new_hires > 0) totalNewHires += Number(m.new_hires);
+
+    const barHeight = pts >= 200 ? "h-12" : pts >= 100 ? "h-7" : "h-2.5";
+    const barColor =
+      m?.cash_trend === "higher"
+        ? "bg-emerald-500"
+        : pts >= 100
+          ? "bg-amber-500"
+          : "bg-slate-200 dark:bg-slate-700";
+
+    const trendTag =
+      m?.cash_trend === "higher"
+        ? "Higher Cash"
+        : m?.cash_trend === "same"
+          ? "Steady Cash"
+          : m?.cash_trend === "lower"
+            ? "Lower Cash"
+            : s.survey_done
+              ? "Logged"
+              : "Pending";
+
+    return `
+      <div class="flex flex-col items-center gap-1.5 min-w-0">
+        <div class="w-full h-14 flex items-end justify-center bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5">
+          <div class="w-full max-w-[28px] ${barHeight} ${barColor} rounded-md transition-all" title="Session ${idx + 1}: ${pts} pts (${trendTag})"></div>
+        </div>
+        <span class="text-[10px] font-extrabold text-slate-600 dark:text-slate-300">S${s.session_number || idx + 1}</span>
+        <span class="text-[9px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">${escapeHtml(trendTag)}</span>
+      </div>
+    `;
+  }).join("");
+
+  card.className = "mt-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4";
+  card.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white">Your Private Business &amp; Execution Momentum</h3>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Private to You</span>
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Tracks your weekly cleared cash-receipt trend, W-2 hires, and execution cadence across ${escapeHtml(data.active_track)}.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
+        <span class="px-2.5 py-1 rounded-lg font-extrabold bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+          ${higherWeeks} Wk${higherWeeks === 1 ? "" : "s"} Higher Cash
+        </span>
+        <span class="px-2.5 py-1 rounded-lg font-extrabold bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+          +${totalNewHires} W-2 Hire${totalNewHires === 1 ? "" : "s"}
+        </span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+      ${sessionBars}
+    </div>
+  `;
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   setupModalsAndInputs();
   setupKnowledgeChatWidget();
@@ -201,6 +449,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sb = await ensureSupabase();
   sb.auth.onAuthStateChange(async (_event, session) => {
     if (session?.user) {
+      currentUserId = session.user.id;
       await loadAuthenticatedDashboard();
     }
   });
@@ -349,7 +598,7 @@ function organizeProfileTabAccordions() {
         </div>
         <div class="flex items-center gap-2.5 shrink-0">
           ${badgeHtml}
-          <span class="profile-chev text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">Open ▼</span>
+          <span class="profile-chev text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">Open \u25BC</span>
         </div>
       `;
 
@@ -358,7 +607,7 @@ function organizeProfileTabAccordions() {
         const willOpen = el.classList.contains("hidden");
         el.classList.toggle("hidden", !willOpen);
         headerBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-        if (chev) chev.textContent = willOpen ? "Hide ▲" : "Open ▼";
+        if (chev) chev.textContent = willOpen ? "Hide \u25B2" : "Open \u25BC";
       });
 
       accordion.appendChild(headerBtn);
@@ -379,6 +628,10 @@ function organizeProfileTabAccordions() {
 
 async function loadAuthenticatedDashboard() {
   const sb = await ensureSupabase();
+  if (!currentUserId) {
+    const { data: { user } } = await sb.auth.getUser();
+    currentUserId = user?.id || null;
+  }
 
   if (!window.__signInLoggedThisTab) {
     window.__signInLoggedThisTab = true;
@@ -398,7 +651,7 @@ async function loadAuthenticatedDashboard() {
   const standings = data.standings || [];
   const me = standings.find((s) => s.is_me);
   const myScore = me ? Number(me.score) : 50;
-  const myRank = me ? `#${me.rank} of ${standings.length}` : "—";
+  const myRank = me ? `#${me.rank} of ${standings.length}` : "\u2014";
   const cleanAlias = String(data.alias || "").replace(/^@+/, "");
 
   document.getElementById("navPointsBadge").textContent = `${myScore} pts`;
@@ -432,6 +685,12 @@ async function loadAuthenticatedDashboard() {
     zoomBtn.href = data.next_session.zoom_join_url;
     zoomBtn.removeAttribute("aria-disabled");
     zoomBtn.onclick = () => {
+      const targetSessId = data.live_session?.id || data.next_session?.id;
+      if (targetSessId) {
+        recordLocalEngagement(targetSessId, "zoom_joined");
+        renderHeroModuleCompletionTracker(dashboardState);
+        renderSessions(dashboardState?.sessions || []);
+      }
       if (data.live_session && !data.live_session.checked_in) {
         handleLiveCheckIn(data.live_session.id, true);
       }
@@ -447,8 +706,10 @@ async function loadAuthenticatedDashboard() {
   ensureBrandingCard();
   organizeProfileTabAccordions();
 
+  renderHeroModuleCompletionTracker(data);
   renderLiveWorkshopBanner(data.live_session, data.sessions || []);
   renderSessions(data.sessions || []);
+  renderFounderMomentumCard(data);
   updateCurriculumProgressStats(data.sessions || []);
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
   renderBadgesShowcase(data);
@@ -480,7 +741,7 @@ function renderMemberMessages(messages) {
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-extrabold">${escapeHtml(m.subject)}</span>
               <div class="flex items-center gap-2.5 shrink-0">
-                <span class="text-[11px] text-slate-400">${new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} • From ${escapeHtml(m.sender_alias)}</span>
+                <span class="text-[11px] text-slate-400">${new Date(m.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })} \u2022 From ${escapeHtml(m.sender_alias)}</span>
                 <button type="button" data-delete-msg-id="${escapeHtml(m.id)}" class="delete-direct-msg-btn text-[11px] font-bold text-red-600 hover:text-red-700 hover:underline">Delete</button>
               </div>
             </div>
@@ -636,20 +897,20 @@ function renderAdminSessionsList(data) {
   host.innerHTML = list.map((s) => `
     <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 flex items-center justify-between gap-3">
       <div class="min-w-0">
-        <div class="text-[11px] font-bold text-amber-700 dark:text-amber-400">${escapeHtml(s.track_label)} • ${formatSessionStartPT(s.starts_at)}</div>
+        <div class="text-[11px] font-bold text-amber-700 dark:text-amber-400">${escapeHtml(s.track_label)} \u2022 ${formatSessionStartPT(s.starts_at)}</div>
         <div class="text-xs font-extrabold truncate">${escapeHtml(s.title)}</div>
         <div class="flex flex-wrap items-center gap-1 pt-1">
           ${s.description && !String(s.description).startsWith("Agenda and session details will be posted")
-            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Agenda</span>`
+            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">\u2713 Agenda</span>`
             : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Placeholder Agenda</span>`}
           ${s.slides_pdf_url
-            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Slides PDF</span>`
+            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">\u2713 Slides PDF</span>`
             : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Slides</span>`}
           ${s.workbook_pdf_url
-            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Workbook PDF</span>`
+            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">\u2713 Workbook PDF</span>`
             : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Workbook</span>`}
           ${s.zoom_join_url
-            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">✓ Zoom</span>`
+            ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">\u2713 Zoom</span>`
             : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Zoom Pending</span>`}
         </div>
       </div>
@@ -943,7 +1204,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
     </div>
     <div class="flex flex-wrap items-center gap-2 shrink-0">
       ${liveSession.checked_in
-        ? `<span class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>`
+        ? `<span class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Checked In \u2022 Live</span>`
         : `<button type="button" id="bannerCheckInBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In to Workshop</button>`
       }
       ${liveSession.survey_open && !liveSession.survey_done
@@ -977,7 +1238,7 @@ async function openSuccessWorkModal(s) {
   const dueText = getSuccessWorkDueLabel(s);
   const win = getSessionWindowFor(s);
   document.getElementById("swSessionId").value = s.id;
-  document.getElementById("swModalTitle").textContent = `SuccessWork • ${s.title}`;
+  document.getElementById("swModalTitle").textContent = `SuccessWork \u2022 ${s.title}`;
   const pdfUrl = s.successwork_pdf_url || s.worksheet_pdf_url || "";
   const promptText = s.successwork_prompt || "Complete your session SuccessWork reflection, action steps, or upload your supporting PDF/image below.";
   const promptBox = document.getElementById("swModalPrompt");
@@ -995,7 +1256,7 @@ async function openSuccessWorkModal(s) {
   const notice = document.getElementById("swPrereqNotice");
   const submitBtn = document.getElementById("submitSwBtn");
   if (win.state === "upcoming") {
-    notice.textContent = `SuccessWork for this session opens ${formatSessionStartPT(win.opensAt)} — come back then to submit.`;
+    notice.textContent = `SuccessWork for this session opens ${formatSessionStartPT(win.opensAt)} \u2014 come back then to submit.`;
     submitBtn.disabled = true;
   } else if (win.state === "closed") {
     notice.textContent = `Submissions for this session closed ${formatShortDatePT(win.closesAt)}.`;
@@ -1004,7 +1265,7 @@ async function openSuccessWorkModal(s) {
     notice.textContent = `Complete the Session Survey for this session first to unlock SuccessWork. SuccessWork stays open until ${formatShortDatePT(win.closesAt)}.`;
     submitBtn.disabled = true;
   } else {
-    notice.textContent = `Survey complete — SuccessWork is open until ${formatShortDatePT(win.closesAt)}.`;
+    notice.textContent = `Survey complete \u2014 SuccessWork is open until ${formatShortDatePT(win.closesAt)}.`;
     submitBtn.disabled = false;
   }
   notice.classList.remove("hidden");
@@ -1056,46 +1317,49 @@ function renderSessions(sessions) {
     const isUpcoming = win.state === "upcoming";
     const canSubmit = win.state === "open";
     const isExpanded = window.__expandedSessions.has(s.id) || isLive;
+    const { completedCount, isFullComplete } = getModuleFiveStepState(s);
 
     const card = document.createElement("article");
     card.className = "bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden transition";
 
-    const statusPill = isLive
-      ? `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full shrink-0">Live Now</span>`
-      : isUpcoming
-        ? `<span class="text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-0.5 rounded-full shrink-0">Upcoming</span>`
-        : canSubmit
-          ? `<span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full shrink-0">Submissions Open</span>`
-          : `<span class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full shrink-0">Closed</span>`;
+    const statusPill = isFullComplete
+      ? `<span class="text-[11px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-0.5 rounded-full shrink-0">5/5 Complete \u2713</span>`
+      : isLive
+        ? `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full shrink-0">Live Now \u2022 ${completedCount}/5</span>`
+        : isUpcoming
+          ? `<span class="text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-0.5 rounded-full shrink-0">Upcoming</span>`
+          : canSubmit
+            ? `<span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full shrink-0">Open \u2022 ${completedCount}/5</span>`
+            : `<span class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full shrink-0">Closed \u2022 ${completedCount}/5</span>`;
 
     const startText = formatSessionStartPT(s.starts_at);
     const opensShortText = formatShortDatePT(s.starts_at);
     const cleanShortTitle = String(s.title || "").replace(/^Passport Community\s+/i, "");
 
     const isCheckedIn = Boolean(s.checked_in || s.checked_in_live);
-    const checkInLabel = isCheckedIn ? "Checked In ✓" : "Check In";
+    const checkInLabel = isCheckedIn ? "Checked In \u2713" : "Check In";
     const surveyLabel = s.survey_done
-      ? "Survey Submitted ✓"
+      ? "Survey Submitted \u2713"
       : canSubmit
         ? "Session Survey (+100 pts)"
         : isUpcoming
-          ? `Session Survey — Opens ${opensShortText}`
-          : "Session Survey — Closed";
+          ? `Session Survey \u2014 Opens ${opensShortText}`
+          : "Session Survey \u2014 Closed";
     const swLabel = s.successwork_done
-      ? "SuccessWork Submitted ✓"
+      ? "SuccessWork Submitted \u2713"
       : canSubmit
         ? (!s.survey_done ? "SuccessWork (Complete Survey First)" : "Submit SuccessWork (+100 pts)")
         : isUpcoming
-          ? `SuccessWork — Opens ${opensShortText}`
-          : "SuccessWork — Closed";
+          ? `SuccessWork \u2014 Opens ${opensShortText}`
+          : "SuccessWork \u2014 Closed";
 
     const slidesBtnHtml = s.slides_pdf_url
       ? `<a href="${escapeHtml(s.slides_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Slides (PDF)</a>`
-      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed">Slides (PDF) — Coming Soon</button>`;
+      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed">Slides (PDF) \u2014 Coming Soon</button>`;
 
     const workbookBtnHtml = s.workbook_pdf_url
-      ? `<a href="${escapeHtml(s.workbook_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Workbook (PDF)</a>`
-      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed">Workbook (PDF) — Coming Soon</button>`;
+      ? `<a href="${escapeHtml(s.workbook_pdf_url)}" data-workbook-session="${escapeHtml(s.id)}" target="_blank" rel="noopener noreferrer" download class="workbook-dl-link inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Workbook (PDF)</a>`
+      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed">Workbook (PDF) \u2014 Coming Soon</button>`;
 
     card.innerHTML = `
       <button type="button" data-toggle-session="${escapeHtml(s.id)}" aria-expanded="${isExpanded ? "true" : "false"}"
@@ -1106,7 +1370,7 @@ function renderSessions(sessions) {
         </div>
         <div class="flex items-center gap-2.5 shrink-0">
           ${statusPill}
-          <span class="session-chevron text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">${isExpanded ? "Hide ▲" : "Open ▼"}</span>
+          <span class="session-chevron text-xs font-extrabold text-slate-500 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">${isExpanded ? "Hide \u25B2" : "Open \u25BC"}</span>
         </div>
       </button>
 
@@ -1147,9 +1411,15 @@ function renderSessions(sessions) {
       const nextOpen = bodyEl.classList.contains("hidden");
       bodyEl.classList.toggle("hidden", !nextOpen);
       toggleBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
-      if (chevEl) chevEl.textContent = nextOpen ? "Hide ▲" : "Open ▼";
+      if (chevEl) chevEl.textContent = nextOpen ? "Hide \u25B2" : "Open \u25BC";
       if (nextOpen) window.__expandedSessions.add(s.id);
       else window.__expandedSessions.delete(s.id);
+    });
+
+    card.querySelector(".workbook-dl-link")?.addEventListener("click", () => {
+      recordLocalEngagement(s.id, "workbook_downloaded");
+      renderHeroModuleCompletionTracker(dashboardState);
+      renderSessions(dashboardState?.sessions || []);
     });
 
     card.querySelector('[data-action="checkin"]')?.addEventListener("click", () => handleLiveCheckIn(s.id));
@@ -1196,11 +1466,72 @@ async function selectLeaderboardTrack(trackLabel) {
   renderLeaderboard(data.standings || [], data.track_label || trackLabel, Boolean(data.is_locked));
 }
 
+// ENTERPRISE BENCHMARK #2: Top-3 Podium + Points-to-Next-Rank Delta Banner
 function renderLeaderboard(standings, trackLabel, isLocked) {
   const container = document.getElementById("leaderboardContainer");
   if (!container) return;
   const tracks = getOrderedTracksForLeaderboard(dashboardState?.active_track || trackLabel);
   let visibleCount = 25;
+
+  const meIdx = standings.findIndex((r) => r.is_me);
+  const meRow = meIdx >= 0 ? standings[meIdx] : null;
+  const nextAboveRow = meIdx > 0 ? standings[meIdx - 1] : null;
+
+  let gapBannerHtml = "";
+  if (meRow && nextAboveRow) {
+    const gap = Math.max(0, Number(nextAboveRow.score) - Number(meRow.score));
+    const cleanNextAlias = String(nextAboveRow.alias || "").replace(/^@+/, "");
+    gapBannerHtml = `
+      <div class="rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div class="font-bold text-brand-charcoal dark:text-white">
+          Your Rank: <span class="text-amber-700 dark:text-amber-400 font-extrabold">#${Number(meRow.rank)}</span> (${Number(meRow.score).toLocaleString()} pts)
+        </div>
+        <div class="font-semibold text-slate-700 dark:text-slate-300">
+          ${gap === 0
+            ? `Tied on points with <strong>#${Number(nextAboveRow.rank)} ${escapeHtml(cleanNextAlias)}</strong>!`
+            : `<strong>${gap.toLocaleString()} pts</strong> behind <strong>#${Number(nextAboveRow.rank)} ${escapeHtml(cleanNextAlias)}</strong>`}
+        </div>
+      </div>
+    `;
+  } else if (meRow && meIdx === 0 && standings.length > 1) {
+    const lead = Math.max(0, Number(meRow.score) - Number(standings[1].score));
+    gapBannerHtml = `
+      <div class="rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div class="font-extrabold text-emerald-800 dark:text-emerald-300">You are currently #1 in ${escapeHtml(trackLabel)}!</div>
+        <div class="font-semibold text-emerald-700 dark:text-emerald-400">${lead > 0 ? `Leading #2 by ${lead.toLocaleString()} pts` : "Tied for #1"}</div>
+      </div>
+    `;
+  }
+
+  const topThree = standings.slice(0, 3);
+  const podiumHtml = topThree.length >= 2 ? `
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      ${topThree.map((p, idx) => {
+        const cleanPodiumAlias = String(p.alias || "").replace(/^@+/, "");
+        const tierStyles = idx === 0
+          ? "border-amber-400 bg-amber-50/60 dark:border-amber-600 dark:bg-amber-950/30"
+          : idx === 1
+            ? "border-slate-300 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-800/50"
+            : "border-orange-200 bg-orange-50/50 dark:border-slate-800 dark:bg-slate-900/60";
+        const rankBadge = idx === 0 ? "1st Place" : idx === 1 ? "2nd Place" : "3rd Place";
+        return `
+          <div class="rounded-xl border ${tierStyles} p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${p.avatar_url
+                ? `<img src="${escapeHtml(p.avatar_url)}" alt="" width="36" height="36" class="w-9 h-9 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+                : `<span class="w-9 h-9 rounded-full bg-brand-charcoal text-white text-xs font-extrabold flex items-center justify-center shrink-0">${escapeHtml((cleanPodiumAlias || "?").slice(0, 1).toUpperCase())}</span>`
+              }
+              <div class="min-w-0">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">${rankBadge}</div>
+                <div class="text-xs sm:text-sm font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(cleanPodiumAlias)}</div>
+              </div>
+            </div>
+            <span class="text-xs sm:text-sm font-extrabold tabular-nums text-brand-charcoal dark:text-white shrink-0">${Number(p.score).toLocaleString()} pts</span>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  ` : "";
 
   const renderPage = () => {
     const slice = standings.slice(0, visibleCount);
@@ -1208,7 +1539,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
       <div class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div class="flex items-center gap-2">
-            <h3 class="text-lg font-extrabold">${isLocked ? "Final Standings" : "Live Standings"} • ${escapeHtml(trackLabel)}</h3>
+            <h3 class="text-lg font-extrabold">${isLocked ? "Final Standings" : "Live Standings"} \u2022 ${escapeHtml(trackLabel)}</h3>
             ${isLocked
               ? `<span class="text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 px-2.5 py-1 rounded-full">Official Final</span>`
               : `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2.5 py-1 rounded-full">Active Cohort</span>`
@@ -1223,10 +1554,13 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                 active
                   ? "bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-              }">${escapeHtml(t)}${isPrimary ? " ★" : ""}</button>`;
+              }">${escapeHtml(t)}${isPrimary ? " \u2605" : ""}</button>`;
             }).join("")}
           </div>` : ""}
         </div>
+
+        ${gapBannerHtml}
+        ${podiumHtml}
 
         <div class="divide-y divide-slate-100 dark:divide-slate-800">
           ${slice.length === 0
@@ -1254,7 +1588,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                         ${row.company_name ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
                       </div>
                       ${row.is_checked_in_live
-                        ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In • Live</span>'
+                        ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In \u2022 Live</span>'
                         : ""
                       }
                     </div>
@@ -1304,7 +1638,6 @@ function setupModalsAndInputs() {
   document.getElementById("closeSurveyModalBtn")?.addEventListener("click", () => document.getElementById("surveyModal").classList.add("hidden"));
   document.getElementById("cancelSurveyBtn")?.addEventListener("click", () => document.getElementById("surveyModal").classList.add("hidden"));
 
-  // Program Rules & Survey Methodology Modals
   const rulesModal = document.getElementById("programRulesModal");
   const closeRules = () => rulesModal?.classList.add("hidden");
   document.getElementById("openProgramRulesBtn")?.addEventListener("click", () => rulesModal?.classList.remove("hidden"));
@@ -1334,19 +1667,23 @@ function setupModalsAndInputs() {
         return;
       }
     }
+    const cashTrend = document.getElementById("surveyCashReceiptsSelect")?.value || null;
+    const newHires = Number(document.getElementById("surveyNewHiresSelect")?.value || 0);
+
     const sb = await ensureSupabase();
     const { data, error } = await sb.rpc("submit_attendance_checkin", {
       p_session_id: sessionId,
       p_nps_score: Number(document.getElementById("selectedNpsScore").value),
       p_feedback_text: document.getElementById("surveyCommentInput").value.trim(),
-      p_cash_receipts_trend: document.getElementById("surveyCashReceiptsSelect")?.value || null,
-      p_new_ft_hires_count: Number(document.getElementById("surveyNewHiresSelect")?.value || 0)
+      p_cash_receipts_trend: cashTrend,
+      p_new_ft_hires_count: newHires
     });
     if (error) {
       showInlineError(surveyErr, error.message);
     } else {
+      savePrivateMomentumEntry(sessionId, cashTrend, newHires);
       document.getElementById("surveyModal").classList.add("hidden");
-      showToast(`Session Survey submitted! +${data.points_awarded} pts • SuccessWork unlocked`);
+      showToast(`Session Survey submitted! +${data.points_awarded} pts \u2022 SuccessWork unlocked`);
       await loadAuthenticatedDashboard();
     }
   });
@@ -1385,7 +1722,7 @@ function setupModalsAndInputs() {
     if (session) {
       const win = getSessionWindowFor(session);
       if (win.state === "upcoming") {
-        showInlineError(swErr, `SuccessWork for this session opens ${formatSessionStartPT(win.opensAt)}. Your notes and file are still in this form — come back then.`);
+        showInlineError(swErr, `SuccessWork for this session opens ${formatSessionStartPT(win.opensAt)}. Your notes and file are still in this form \u2014 come back then.`);
         return;
       }
       if (win.state === "closed") {
@@ -1544,7 +1881,7 @@ function setupKnowledgeChatWidget() {
       btn.textContent = "Sending...";
       try {
         await sendFn();
-        showToast("New code sent — check your inbox.");
+        showToast("New code sent \u2014 check your inbox.");
         startResendCooldown(btn, 60);
       } catch (err) {
         showInlineError(errorEl, friendlyCodeError(err));
@@ -1611,7 +1948,7 @@ function setupKnowledgeChatWidget() {
         if (error) {
           if (/not confirmed/i.test(error.message || "")) {
             document.getElementById("unverifiedBox")?.classList.remove("hidden");
-            throw new Error("Please verify your email first — this account isn't active yet.");
+            throw new Error("Please verify your email first \u2014 this account isn't active yet.");
           }
           throw new Error("Incorrect email or PIN. Need an account? Click 'Create Account' above, or click 'Sign in with email code'.");
         }
@@ -1868,7 +2205,7 @@ function renderBadgesShowcase(data) {
       id: "successwork-pro",
       code: "SW",
       title: "SuccessWork Executor",
-      tag: "100–150 pts / wk",
+      tag: "100\u2013150 pts / wk",
       desc: "Submit SuccessWork to earn execution points (and capture +50 bonus pts when on time).",
       unlocked: hasSuccessWork
     },
@@ -1892,7 +2229,7 @@ function renderBadgesShowcase(data) {
     {
       id: "most-improved",
       code: "2H",
-      title: "Most Improved (Weeks 5–8)",
+      title: "Most Improved (Weeks 5\u20138)",
       tag: "Comeback Award",
       desc: "Biggest second-half surge in attendance and SuccessWork.",
       unlocked: false,
@@ -1912,7 +2249,7 @@ function renderBadgesShowcase(data) {
       code: "GP",
       title: "Golden Passport",
       tag: "Grand Finale",
-      desc: "Masterclass finale winner—awarded at the end of the cohort.",
+      desc: "Masterclass finale winner\u2014awarded at the end of the cohort.",
       unlocked: false,
       comingSoon: true
     }
@@ -2088,7 +2425,7 @@ function enhanceProfileSavedStates() {
     if (brandingAcc && hasSavedBranding) {
       const pill = brandingAcc.querySelector(".profile-accordion-header span.rounded-full");
       if (pill) {
-        pill.textContent = "Saved ✓";
+        pill.textContent = "Saved \u2713";
         pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
       }
     }
@@ -2104,8 +2441,8 @@ function enhanceProfileSavedStates() {
       summaryWrap.className = "branding-saved-summary space-y-4";
       summaryWrap.innerHTML = `
         <div class="flex flex-wrap items-center gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-          ${avatarUrl ? `<div class="flex items-center gap-2.5"><img src="${escapeHtml(avatarUrl)}" alt="Founder Headshot" class="w-12 h-12 rounded-full object-cover border border-slate-300 dark:border-slate-600" /><div><div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Headshot</div><div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">Uploaded ✓</div></div></div>` : ""}
-          ${logoUrl ? `<div class="flex items-center gap-2.5"><img src="${escapeHtml(logoUrl)}" alt="Company Logo" class="w-12 h-12 rounded-xl object-contain bg-white p-1 border border-slate-300 dark:border-slate-600" /><div><div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Company Logo</div><div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">Uploaded ✓</div></div></div>` : ""}
+          ${avatarUrl ? `<div class="flex items-center gap-2.5"><img src="${escapeHtml(avatarUrl)}" alt="Founder Headshot" class="w-12 h-12 rounded-full object-cover border border-slate-300 dark:border-slate-600" /><div><div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Headshot</div><div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">Uploaded \u2713</div></div></div>` : ""}
+          ${logoUrl ? `<div class="flex items-center gap-2.5"><img src="${escapeHtml(logoUrl)}" alt="Company Logo" class="w-12 h-12 rounded-xl object-contain bg-white p-1 border border-slate-300 dark:border-slate-600" /><div><div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Company Logo</div><div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">Uploaded \u2713</div></div></div>` : ""}
           ${companyName ? `<div class="min-w-0"><div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Company Name</div><div class="text-sm font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(companyName)}</div></div>` : ""}
         </div>
         <div class="flex items-center gap-2.5">
@@ -2139,7 +2476,7 @@ function enhanceProfileSavedStates() {
   if (pinAcc) {
     const pill = pinAcc.querySelector(".profile-accordion-header span.rounded-full");
     if (pill) {
-      pill.textContent = "PIN Set ✓";
+      pill.textContent = "PIN Set \u2713";
       pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
     }
     const pinBody = pinAcc.querySelector("[data-accordion-wrapped='1']");
@@ -2152,7 +2489,7 @@ function enhanceProfileSavedStates() {
       pinSummary.className = "flex flex-wrap items-center justify-between gap-3";
       pinSummary.innerHTML = `
         <div class="text-xs text-slate-600 dark:text-slate-300">
-          Your <strong>4-digit sign-in PIN</strong> (<span class="font-mono tracking-widest">••••</span>) is active for fast sign-in.
+          Your <strong>4-digit sign-in PIN</strong> (<span class="font-mono tracking-widest">\u2022\u2022\u2022\u2022</span>) is active for fast sign-in.
         </div>
         <button type="button" class="toggle-pin-edit-btn px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold hover:bg-slate-50 dark:hover:bg-slate-700 transition">
           Update PIN
@@ -2182,7 +2519,7 @@ function syncSmsStatusBadge() {
   const isOn = Boolean(optIn.checked);
   const hasPhone = (phoneInput?.value || "").replace(/\D/g, "").length >= 10;
   if (isOn) {
-    pill.textContent = hasPhone ? "SMS On ✓" : "SMS On";
+    pill.textContent = hasPhone ? "SMS On \u2713" : "SMS On";
     pill.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300";
   } else {
     pill.textContent = "SMS Off";
@@ -2201,7 +2538,7 @@ function syncSmsStatusBadge() {
       const willOpen = wrap.classList.contains("hidden");
       wrap.classList.toggle("hidden", !willOpen);
       btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-      if (chev) chev.textContent = willOpen ? "Hide ▲" : "Open ▼";
+      if (chev) chev.textContent = willOpen ? "Hide \u25B2" : "Open \u25BC";
     });
   };
   if (document.readyState === "loading") {
