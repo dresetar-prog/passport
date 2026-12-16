@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=202612160805");
+    adminModulePromise = import("./admin.min.js?v=202612160809");
   }
   return adminModulePromise;
 }
@@ -348,7 +348,7 @@ function renderHeroModuleCompletionTracker(data) {
   });
 }
 
-// ENTERPRISE BENCHMARK #3: Private Founder Cash-Receipt & Hiring Momentum Summary
+// ENTERPRISE BENCHMARK #3: Private Weekly Cash and Hiring Log (Plain English)
 function renderFounderMomentumCard(data) {
   const sessionsPanel = document.getElementById("sessionsPanel");
   if (!sessionsPanel) return;
@@ -369,15 +369,13 @@ function renderFounderMomentumCard(data) {
   }
 
   const momentumMap = getPrivateMomentumMap();
-  let totalPointsEarned = 50; // Base onboarding points
-  let higherWeeks = 0;
+  let cashUpWeeks = 0;
   let totalNewHires = 0;
 
   const sessionBars = sessions.map((s, idx) => {
     const m = momentumMap[s.id] || null;
     const pts = (s.survey_done ? 100 : 0) + (s.successwork_done ? 100 : 0);
-    totalPointsEarned += pts;
-    if (m?.cash_trend === "higher") higherWeeks += 1;
+    if (m?.cash_trend === "higher") cashUpWeeks += 1;
     if (m?.new_hires > 0) totalNewHires += Number(m.new_hires);
 
     const barHeight = pts >= 200 ? "h-12" : pts >= 100 ? "h-7" : "h-2.5";
@@ -388,24 +386,27 @@ function renderFounderMomentumCard(data) {
           ? "bg-amber-500"
           : "bg-slate-200 dark:bg-slate-700";
 
-    const trendTag =
+    const statusLabel =
       m?.cash_trend === "higher"
-        ? "Higher Cash"
+        ? "Cash Up"
         : m?.cash_trend === "same"
-          ? "Steady Cash"
+          ? "Cash Same"
           : m?.cash_trend === "lower"
-            ? "Lower Cash"
-            : s.survey_done
-              ? "Logged"
-              : "Pending";
+            ? "Cash Down"
+            : m?.cash_trend === "none"
+              ? "No Cash"
+              : s.survey_done
+                ? "Survey Done"
+                : "Not Reported";
 
+    const sessNum = s.session_number || idx + 1;
     return `
-      <div class="flex flex-col items-center gap-1.5 min-w-0">
+      <div class="flex flex-col items-center gap-1 min-w-0">
         <div class="w-full h-14 flex items-end justify-center bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5">
-          <div class="w-full max-w-[28px] ${barHeight} ${barColor} rounded-md transition-all" title="Session ${idx + 1}: ${pts} pts (${trendTag})"></div>
+          <div class="w-full max-w-[28px] ${barHeight} ${barColor} rounded-md transition-all" title="Session ${sessNum}: ${statusLabel}"></div>
         </div>
-        <span class="text-[10px] font-extrabold text-slate-600 dark:text-slate-300">S${s.session_number || idx + 1}</span>
-        <span class="text-[9px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">${escapeHtml(trendTag)}</span>
+        <span class="text-[10px] font-extrabold text-slate-700 dark:text-slate-300">Session ${sessNum}</span>
+        <span class="text-[9px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">${escapeHtml(statusLabel)}</span>
       </div>
     `;
   }).join("");
@@ -414,18 +415,18 @@ function renderFounderMomentumCard(data) {
   card.innerHTML = `
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
       <div>
-        <div class="flex items-center gap-2">
-          <h3 class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white">Your Private Business &amp; Execution Momentum</h3>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Private to You</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white">Your Weekly Cash and Hiring Log</h3>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Only Visible to You</span>
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Tracks your weekly cleared cash-receipt trend, W-2 hires, and execution cadence across ${escapeHtml(data.active_track)}.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">Shows the weekly cash collected and new full-time hires you reported on your session surveys.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
         <span class="px-2.5 py-1 rounded-lg font-extrabold bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-          ${higherWeeks} Wk${higherWeeks === 1 ? "" : "s"} Higher Cash
+          ${cashUpWeeks} Week${cashUpWeeks === 1 ? "" : "s"} Cash Up
         </span>
         <span class="px-2.5 py-1 rounded-lg font-extrabold bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-          +${totalNewHires} W-2 Hire${totalNewHires === 1 ? "" : "s"}
+          ${totalNewHires} Full-Time Hire${totalNewHires === 1 ? "" : "s"}
         </span>
       </div>
     </div>
@@ -435,7 +436,6 @@ function renderFounderMomentumCard(data) {
     </div>
   `;
 }
-
 document.addEventListener("DOMContentLoaded", async () => {
   setupModalsAndInputs();
   setupKnowledgeChatWidget();
