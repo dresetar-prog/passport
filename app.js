@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=202612160809");
+    adminModulePromise = import("./admin.min.js?v=202612160811");
   }
   return adminModulePromise;
 }
@@ -348,25 +348,18 @@ function renderHeroModuleCompletionTracker(data) {
   });
 }
 
-// ENTERPRISE BENCHMARK #3: Private Weekly Cash and Hiring Log (Plain English)
+// ENTERPRISE BENCHMARK #3: Private Weekly Cash and Hiring Log (Profile Accordion)
 function renderFounderMomentumCard(data) {
-  const sessionsPanel = document.getElementById("sessionsPanel");
-  if (!sessionsPanel) return;
+  // Remove any legacy placement under sessionsPanel
+  document.getElementById("founderMomentumCard")?.remove();
 
-  let card = document.getElementById("founderMomentumCard");
-  if (!card) {
-    card = document.createElement("div");
-    card.id = "founderMomentumCard";
-    sessionsPanel.appendChild(card);
-  }
+  const settingsPanel = document.getElementById("settingsPanel");
+  if (!settingsPanel) return;
 
   const sessions = [...(data?.sessions || [])].sort(
     (a, b) => (a.session_number || 0) - (b.session_number || 0)
   );
-  if (!sessions.length) {
-    card.className = "hidden";
-    return;
-  }
+  if (!sessions.length) return;
 
   const momentumMap = getPrivateMomentumMap();
   let cashUpWeeks = 0;
@@ -411,16 +404,9 @@ function renderFounderMomentumCard(data) {
     `;
   }).join("");
 
-  card.className = "mt-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4";
-  card.innerHTML = `
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-      <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-sm sm:text-base font-extrabold text-brand-charcoal dark:text-white">Your Weekly Cash and Hiring Log</h3>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Only Visible to You</span>
-        </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">Shows the weekly cash collected and new full-time hires you reported on your session surveys.</p>
-      </div>
+  const innerHtml = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <p class="text-xs text-slate-600 dark:text-slate-400">Updates automatically when you submit each session's check-in survey.</p>
       <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
         <span class="px-2.5 py-1 rounded-lg font-extrabold bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
           ${cashUpWeeks} Week${cashUpWeeks === 1 ? "" : "s"} Cash Up
@@ -430,11 +416,26 @@ function renderFounderMomentumCard(data) {
         </span>
       </div>
     </div>
-
     <div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
       ${sessionBars}
     </div>
   `;
+
+  // If already wrapped inside Profile accordions, update its body directly
+  const existingAccBody = settingsPanel.querySelector("[data-accordion-key='cashlog'] > [data-accordion-wrapped='1']");
+  if (existingAccBody) {
+    existingAccBody.innerHTML = innerHtml;
+    return;
+  }
+
+  let card = document.getElementById("memberCashLogCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "memberCashLogCard";
+    card.className = "mt-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4";
+    settingsPanel.appendChild(card);
+  }
+  card.innerHTML = `<h3>Weekly Cash and Hiring Log</h3>${innerHtml}`;
 }
 document.addEventListener("DOMContentLoaded", async () => {
   setupModalsAndInputs();
@@ -526,7 +527,7 @@ function organizeProfileTabAccordions() {
       t.includes("program messages") ||
       t.includes("sms notification") ||
       t.includes("pin settings") ||
-      t.includes("profile photo")
+      t.includes("profile photo") || t.includes("weekly cash and hiring")
     );
   });
 
@@ -572,7 +573,7 @@ function organizeProfileTabAccordions() {
             : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
         };
       }
-      if (hText.includes("profile photo") || hText.includes("company logo")) {
+      if (hText.includes("profile photo") || t.includes("weekly cash and hiring") || hText.includes("company logo")) {
         return {
           key: "branding",
           order: 2,
@@ -582,10 +583,20 @@ function organizeProfileTabAccordions() {
           badgeClass: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
         };
       }
+      if (hText.includes("weekly cash and hiring")) {
+        return {
+          key: "cashlog",
+          order: 5,
+          title: "Weekly Cash and Hiring Log",
+          subtitle: "Private log of the weekly cash and full-time hires you enter in session surveys.",
+          badge: "Only You",
+          badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+        };
+      }
       return {
         key: "pin",
         order: 4,
-        title: "Sign-In PIN & Security",
+        title: "Sign-In PIN and Security",
         subtitle: "Update your 4-digit sign-in PIN.",
         badge: "4-Digit PIN",
         badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
@@ -738,12 +749,12 @@ async function loadAuthenticatedDashboard() {
   renderMemberMessages(data.messages || []);
   ensureMemberPinCard();
   ensureBrandingCard();
+  renderFounderMomentumCard(data);
   organizeProfileTabAccordions();
 
   renderHeroModuleCompletionTracker(data);
   renderLiveWorkshopBanner(data.live_session, data.sessions || []);
   renderSessions(data.sessions || []);
-  renderFounderMomentumCard(data);
   updateCurriculumProgressStats(data.sessions || []);
   renderLeaderboard(standings, data.active_track, Boolean(data.is_track_locked));
   renderBadgesShowcase(data);
