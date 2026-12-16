@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=202612160850");
+    adminModulePromise = import("./admin.min.js?v=202612160903");
   }
   return adminModulePromise;
 }
@@ -1695,7 +1695,28 @@ async function selectLeaderboardTrack(trackLabel) {
   renderLeaderboard(data.standings || [], data.track_label || trackLabel, Boolean(data.is_locked));
 }
 
-// ENTERPRISE BENCHMARK #2: Minimalist Interactive Leaderboard with Founder Progress Card
+// ENTERPRISE BENCHMARK #2: Minimalist Interactive Leaderboard (Headshot or Initials Only)
+function getInitials(name) {
+  const clean = String(name || "").replace(/^@+/, "").trim();
+  if (!clean) return "?";
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return clean.slice(0, 2).toUpperCase();
+}
+
+function renderAvatarCircle(avatarUrl, alias, sizeClasses = "w-8 h-8 text-xs") {
+  const initials = escapeHtml(getInitials(alias));
+  if (avatarUrl) {
+    return `
+      <span class="relative inline-flex items-center justify-center ${sizeClasses} rounded-full bg-slate-200 dark:bg-slate-800 font-extrabold text-slate-700 dark:text-slate-200 overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700">
+        <img src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.remove()" />
+        <span class="pointer-events-none select-none">${initials}</span>
+      </span>
+    `;
+  }
+  return `<span class="inline-flex items-center justify-center ${sizeClasses} rounded-full bg-slate-200 dark:bg-slate-800 font-extrabold text-slate-700 dark:text-slate-200 shrink-0">${initials}</span>`;
+}
+
 function renderLeaderboard(standings, trackLabel, isLocked) {
   const container = document.getElementById("leaderboardContainer");
   if (!container) return;
@@ -1738,10 +1759,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
       detailDrawerHtml = `
         <div class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            ${activeDetailRow.avatar_url
-              ? `<img src="${escapeHtml(activeDetailRow.avatar_url)}" alt="" width="44" height="44" class="w-11 h-11 rounded-full object-cover border border-slate-300 shrink-0" />`
-              : `<span class="w-11 h-11 rounded-full bg-brand-charcoal text-white text-sm font-extrabold flex items-center justify-center shrink-0">${escapeHtml((cleanD || "?").slice(0, 1).toUpperCase())}</span>`
-            }
+            ${renderAvatarCircle(activeDetailRow.avatar_url, cleanD, "w-11 h-11 text-sm")}
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(cleanD)}</span>
@@ -1804,20 +1822,12 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                     }">
                     <div class="flex items-center gap-3 min-w-0">
                       <span class="text-xs font-extrabold w-7 shrink-0 ${rankNum <= 3 ? "text-amber-700 dark:text-amber-400" : "text-slate-400"}">${rankBadge}</span>
-                      ${row.avatar_url
-                        ? `<img src="${escapeHtml(row.avatar_url)}" alt="" width="30" height="30" loading="lazy" decoding="async" class="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
-                        : `<span class="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-[11px] font-extrabold flex items-center justify-center shrink-0">${escapeHtml((cleanRowAlias || "?").slice(0, 1).toUpperCase())}</span>`
-                      }
-                      ${row.logo_url
-                        ? `<img src="${escapeHtml(row.logo_url)}" alt="" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 rounded-md object-contain bg-white border border-slate-200 p-0.5 shrink-0" />`
-                        : ""
-                      }
+                      ${renderAvatarCircle(row.avatar_url, cleanRowAlias, "w-8 h-8 text-xs")}
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
                           <span class="text-sm font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(cleanRowAlias)}</span>
                           ${row.is_me ? '<span class="text-[10px] font-extrabold bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
                         </div>
-                        ${row.company_name && row.company_name !== cleanRowAlias ? `<div class="text-[11px] text-slate-500 truncate">${escapeHtml(row.company_name)}</div>` : ""}
                       </div>
                       ${row.is_checked_in_live
                         ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Live</span>'
