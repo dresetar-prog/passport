@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=202612160903");
+    adminModulePromise = import("./admin.min.js?v=202612160906");
   }
   return adminModulePromise;
 }
@@ -1707,12 +1707,7 @@ function getInitials(name) {
 function renderAvatarCircle(avatarUrl, alias, sizeClasses = "w-8 h-8 text-xs") {
   const initials = escapeHtml(getInitials(alias));
   if (avatarUrl) {
-    return `
-      <span class="relative inline-flex items-center justify-center ${sizeClasses} rounded-full bg-slate-200 dark:bg-slate-800 font-extrabold text-slate-700 dark:text-slate-200 overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700">
-        <img src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.remove()" />
-        <span class="pointer-events-none select-none">${initials}</span>
-      </span>
-    `;
+    return `<span class="inline-flex items-center justify-center ${sizeClasses} rounded-full bg-slate-200 dark:bg-slate-800 font-extrabold text-slate-700 dark:text-slate-200 overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700"><img src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.parentElement.textContent='${initials}'" /></span>`;
   }
   return `<span class="inline-flex items-center justify-center ${sizeClasses} rounded-full bg-slate-200 dark:bg-slate-800 font-extrabold text-slate-700 dark:text-slate-200 shrink-0">${initials}</span>`;
 }
