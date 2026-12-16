@@ -44,7 +44,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=202612160824");
+    adminModulePromise = import("./admin.min.js?v=202612160843");
   }
   return adminModulePromise;
 }
@@ -292,7 +292,7 @@ function renderHeroModuleCompletionTracker(data) {
     nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="checkin" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">Check In Now</button>`;
   } else if (win.state === "open" && !focusSession.survey_done) {
     nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="survey" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white shadow-xs transition">Take Survey (+100 pts)</button>`;
-  } else if (win.state === "open" && focusSession.survey_done && !focusSession.successwork_done) {
+  } else if (win.state === "open" && !focusSession.successwork_done) {
     nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="sw" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition">Submit SuccessWork (+100 pts)</button>`;
   } else if (focusSession.workbook_pdf_url && !steps[2].done) {
     nextActionHtml = `<a id="heroTrackerWorkbookLink" href="${escapeHtml(focusSession.workbook_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Download Workbook</a>`;
@@ -872,7 +872,9 @@ async function loadAuthenticatedDashboard() {
   const isClosed = Boolean(data.is_track_locked && !data.is_admin);
   zoomBtn.classList.remove("hidden");
 
-  if (isClosed || !data.next_session?.zoom_join_url) {
+  const nextWin = data.next_session ? getSessionWindowFor(data.next_session) : null;
+  const zoomLockedByWindow = !data.is_admin && nextWin && nextWin.state !== "open";
+  if (isClosed || zoomLockedByWindow || !data.next_session?.zoom_join_url) {
     zoomBtn.removeAttribute("href");
     zoomBtn.setAttribute("aria-disabled", "true");
     zoomBtn.onclick = null;
@@ -1431,7 +1433,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
         ${liveSession.survey_open && !liveSession.survey_done
           ? "<strong>Session Survey Open:</strong> Submit your Session Survey to earn attendance points and unlock today's SuccessWork (" + escapeHtml(dueText) + ")."
           : liveSession.checked_in
-            ? "You are <strong>Checked In</strong> on standings. Each session's survey and SuccessWork stay open until one week after the last session of this Masterclass."
+            ? "You are <strong>Checked In</strong> on standings. Zoom, workbook, survey, and SuccessWork stay open until 15 minutes after the final workshop starts."
             : "Live check-in is open now through 15 minutes after the session ends."}
       </p>
     </div>
@@ -1489,16 +1491,13 @@ async function openSuccessWorkModal(s) {
   const notice = document.getElementById("swPrereqNotice");
   const submitBtn = document.getElementById("submitSwBtn");
   if (win.state === "upcoming") {
-    notice.textContent = `SuccessWork for this session opens ${formatSessionStartPT(win.opensAt)} \u2014 come back then to submit.`;
+    notice.textContent = `Opens 15 minutes before class starts (${formatSessionStartPT(win.opensAt)}).`;
     submitBtn.disabled = true;
   } else if (win.state === "closed") {
-    notice.textContent = `Submissions for this session closed ${formatShortDatePT(win.closesAt)}.`;
-    submitBtn.disabled = true;
-  } else if (!s.survey_done) {
-    notice.textContent = `Complete the Session Survey for this session first to unlock SuccessWork. SuccessWork stays open until ${formatShortDatePT(win.closesAt)}.`;
+    notice.textContent = `Closed 15 minutes after the final workshop started so final scores can be tallied.`;
     submitBtn.disabled = true;
   } else {
-    notice.textContent = `Survey complete \u2014 SuccessWork is open until ${formatShortDatePT(win.closesAt)}.`;
+    notice.textContent = `Open now until 15 minutes after the final workshop starts.`;
     submitBtn.disabled = false;
   }
   notice.classList.remove("hidden");
@@ -1581,18 +1580,18 @@ function renderSessions(sessions) {
     const swLabel = s.successwork_done
       ? "SuccessWork Submitted \u2713"
       : canSubmit
-        ? (!s.survey_done ? "SuccessWork (Complete Survey First)" : "Submit SuccessWork (+100 pts)")
+        ? "Submit SuccessWork (+100 pts)"
         : isUpcoming
           ? `SuccessWork \u2014 Opens ${opensShortText}`
           : "SuccessWork \u2014 Closed";
 
-    const slidesBtnHtml = s.slides_pdf_url
+    const slidesBtnHtml = s.slides_pdf_url && canSubmit
       ? `<a href="${escapeHtml(s.slides_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Slides (PDF)</a>`
-      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed">Slides (PDF) \u2014 Coming Soon</button>`;
+      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 opacity-50 cursor-not-allowed">${s.slides_pdf_url ? (isUpcoming ? "Slides (PDF) \u2014 Locked Until Class" : "Slides (PDF) \u2014 Closed") : "Slides (PDF) \u2014 Coming Soon"}</button>`;
 
-    const workbookBtnHtml = s.workbook_pdf_url
+    const workbookBtnHtml = s.workbook_pdf_url && canSubmit
       ? `<a href="${escapeHtml(s.workbook_pdf_url)}" data-workbook-session="${escapeHtml(s.id)}" target="_blank" rel="noopener noreferrer" download class="workbook-dl-link inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Workbook (PDF)</a>`
-      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed">Workbook (PDF) \u2014 Coming Soon</button>`;
+      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 opacity-50 cursor-not-allowed">${s.workbook_pdf_url ? (isUpcoming ? "Workbook (PDF) \u2014 Locked Until Class" : "Workbook (PDF) \u2014 Closed") : "Workbook (PDF) \u2014 Coming Soon"}</button>`;
 
     card.innerHTML = `
       <button type="button" data-toggle-session="${escapeHtml(s.id)}" aria-expanded="${isExpanded ? "true" : "false"}"
@@ -1629,7 +1628,7 @@ function renderSessions(sessions) {
             ${surveyLabel}
           </button>
           <button type="button" data-action="sw" data-id="${escapeHtml(s.id)}"
-            ${!canSubmit || !s.survey_done ? "disabled" : ""}
+            ${!canSubmit ? "disabled" : ""}
             class="w-full py-2.5 px-3 rounded-xl text-xs font-bold border border-brand-charcoal dark:border-amber-500 text-brand-charcoal dark:text-amber-300 disabled:opacity-40">
             ${swLabel}
           </button>
@@ -1980,10 +1979,7 @@ function setupModalsAndInputs() {
         showInlineError(swErr, `SuccessWork for this session closed ${formatShortDatePT(win.closesAt)}.`);
         return;
       }
-      if (!session.survey_done) {
-        showInlineError(swErr, "Complete the Session Survey for this session first to unlock SuccessWork.");
-        return;
-      }
+
     }
     if (!document.getElementById("swDisclaimerCheck").checked) {
       showInlineError(swErr, "Please accept the submission terms.");
