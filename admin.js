@@ -1,4 +1,4 @@
-﻿export function toLocalDatetimeInputValue(isoStr) {
+export function toLocalDatetimeInputValue(isoStr) {
   const d = new Date(isoStr);
   const pad = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -1196,4 +1196,158 @@ export function openActivityExportModal(ctx) {
       btn.textContent = "Download CSV";
     }
   };
+}
+
+export async function loadAdminModuleCompletions(ctx) {
+  const { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, dashboardState, escapeHtml, showToast } = ctx;
+  const container = document.getElementById("adminCompletionsMatrixList");
+  if (!container) return;
+
+  const allTracks = getAllKnownTracks(ctx);
+  let selectedTrack = allTracks.includes(dashboardState?.active_track) ? dashboardState.active_track : (allTracks[0] || "ALL");
+  let searchQuery = "";
+  let onlyComplete = false;
+
+  const { data, error } = await supabase.rpc("admin_list_module_completions", { p_track_label: null });
+  if (error) {
+    container.innerHTML = `<p class="text-xs text-red-700 font-semibold">${escapeHtml(error.message)}</p>`;
+    return;
+  }
+
+  const rows = data || [];
+
+  const stepBadge = (ok, label) => ok
+    ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${escapeHtml(label)} \u2713</span>`
+    : `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">${escapeHtml(label)}</span>`;
+
+  const renderMatrix = () => {
+    const filtered = rows.filter((r) => {
+      if (selectedTrack !== "ALL" && r.track_label !== selectedTrack) return false;
+      if (onlyComplete && !r.completed_at) return false;
+      if (searchQuery) {
+        const hay = `${r.public_alias || ""} ${r.email || ""} ${r.session_title || ""}`.toLowerCase();
+        if (!hay.includes(searchQuery)) return false;
+      }
+      return true;
+    });
+
+    const totalComplete = filtered.filter((r) => Boolean(r.completed_at)).length;
+    const totalEmailed = filtered.filter((r) => Boolean(r.email_dispatched_at)).length;
+
+    container.innerHTML = `
+      <div class="space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">5/5 Completed Modules: ${totalComplete}</span>
+            <span class="px-2.5 py-1 rounded-full font-extrabold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">Confirmation Emails Sent: ${totalEmailed}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="matrixSearchInput" type="search" value="${escapeHtml(searchQuery)}" placeholder="Search founder or module..." class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 min-w-[180px]" />
+            <select id="matrixTrackFilter" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+              <option value="ALL" ${selectedTrack === "ALL" ? "selected" : ""}>All Cohorts</option>
+              ${allTracks.map((t) => `<option value="${escapeHtml(t)}" ${selectedTrack === t ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
+            </select>
+            <label class="flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+              <input id="matrixCompleteOnlyCheck" type="checkbox" ${onlyComplete ? "checked" : ""} class="rounded text-emerald-600" />
+              <span>Only 5/5 Completed</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-950/40">
+          ${filtered.length === 0
+            ? `<div class="p-4 text-xs text-slate-600 dark:text-slate-400">No module records match your current filter.</div>`
+            : filtered.map((r) => {
+                const count = [r.zoom_joined, r.checked_in, r.workbook_downloaded, r.survey_done, r.successwork_done].filter(Boolean).length;
+                const isDone = Boolean(r.completed_at);
+                const cleanSess = String(r.session_title || "").replace(/^Passport Community\s+/i, "");
+                return `
+                  <div class="px-3.5 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                    <div class="min-w-0 space-y-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(r.public_alias)}</span>
+                        <span class="text-[11px] text-slate-500">(${escapeHtml(r.email)})</span>
+                        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isDone ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"}">${count}/5 Steps</span>
+                      </div>
+                      <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400 truncate">${escapeHtml(r.track_label)} \u2022 ${escapeHtml(cleanSess)}</div>
+                      <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                        ${stepBadge(r.zoom_joined, "Zoom")}
+                        ${stepBadge(r.checked_in, "Check-In")}
+                        ${stepBadge(r.workbook_downloaded, "Workbook")}
+                        ${stepBadge(r.survey_done, "Survey")}
+                        ${stepBadge(r.successwork_done, "SuccessWork")}
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                      ${isDone
+                        ? `
+                          <span class="text-[11px] font-bold ${r.email_dispatched_at ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}">
+                            ${r.email_dispatched_at ? "Emailed \u2713" : "Email Pending"}
+                          </span>
+                          <button type="button" data-resend-uid="${escapeHtml(r.user_id)}" data-resend-sid="${escapeHtml(r.session_id)}" data-resend-alias="${escapeHtml(r.public_alias)}"
+                            class="resend-completion-email-btn text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">
+                            ${r.email_dispatched_at ? "Resend Email" : "Send Email"}
+                          </button>
+                        `
+                        : `<span class="text-[11px] text-slate-400 italic">In progress</span>`
+                      }
+                    </div>
+                  </div>
+                `;
+              }).join("")
+          }
+        </div>
+      </div>
+    `;
+
+    document.getElementById("matrixSearchInput")?.addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderMatrix();
+      const inp = document.getElementById("matrixSearchInput");
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+
+    document.getElementById("matrixTrackFilter")?.addEventListener("change", (e) => {
+      selectedTrack = e.target.value;
+      renderMatrix();
+    });
+
+    document.getElementById("matrixCompleteOnlyCheck")?.addEventListener("change", (e) => {
+      onlyComplete = e.target.checked;
+      renderMatrix();
+    });
+
+    container.querySelectorAll(".resend-completion-email-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const uid = btn.getAttribute("data-resend-uid");
+        const sid = btn.getAttribute("data-resend-sid");
+        const alias = btn.getAttribute("data-resend-alias");
+        btn.disabled = true;
+        btn.textContent = "Sending...";
+        try {
+          const { data: sessData } = await supabase.auth.getSession();
+          const res = await fetch(`${SUPABASE_URL}/functions/v1/send-module-completion-email`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${sessData.session?.access_token}`
+            },
+            body: JSON.stringify({ user_id: uid, session_id: sid, force_resend: true })
+          });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(out.error || "Failed to send confirmation email");
+          showToast(`Confirmation email sent to ${alias}!`);
+          await loadAdminModuleCompletions(ctx);
+        } catch (err) {
+          showToast(err.message || "Could not send email.", true);
+          btn.disabled = false;
+          btn.textContent = "Resend Email";
+        }
+      });
+    });
+  };
+
+  renderMatrix();
 }

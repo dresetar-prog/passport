@@ -1075,6 +1075,22 @@ function setupTopNavigationAndAdmin(data) {
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">5-Step Module Completion Matrix</h4>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Audit Zoom, Check-In, Workbook, Survey, SuccessWork, and confirmation emails.</p>
+        </div>
+        <button type="button" id="toggleAdminCompletionsBtn" aria-expanded="false" aria-controls="adminCompletionsCollapseBody"
+          class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
+          Show Module Completion Matrix
+        </button>
+      </div>
+      <div id="adminCompletionsCollapseBody" class="hidden">
+        <div id="adminCompletionsMatrixList" class="text-xs text-slate-600 dark:text-slate-400">Loading module completion matrix...</div>
+      </div>
+    </div>
+
+    <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
           <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Growth &amp; Hiring Outcomes</h4>
           <p class="text-[11px] text-slate-600 dark:text-slate-400">Track 7-day cash receipts and W-2 hires.</p>
         </div>
@@ -1120,6 +1136,23 @@ function setupTopNavigationAndAdmin(data) {
   document.getElementById("toggleAdminRosterBtn").onclick = () => setRosterExpanded(!window.__adminRosterOpen);
   if (window.__adminRosterOpen) setRosterExpanded(true);
   document.getElementById("reloadAdminRosterBtn").onclick = () => setRosterExpanded(true);
+
+  const setCompletionsExpanded = async (open) => {
+    window.__adminCompletionsOpen = open;
+    const body = document.getElementById("adminCompletionsCollapseBody");
+    const toggleBtn = document.getElementById("toggleAdminCompletionsBtn");
+    if (body) body.classList.toggle("hidden", !open);
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      toggleBtn.textContent = open ? "Hide Module Completion Matrix" : "Show Module Completion Matrix";
+    }
+    if (open) {
+      const adminMod = await getAdminModule();
+      await adminMod.loadAdminModuleCompletions(getAdminCtx());
+    }
+  };
+  document.getElementById("toggleAdminCompletionsBtn").onclick = () => setCompletionsExpanded(!window.__adminCompletionsOpen);
+  if (window.__adminCompletionsOpen) setCompletionsExpanded(true);
 
   const setOutcomesExpanded = async (open) => {
     window.__adminOutcomesOpen = open;
