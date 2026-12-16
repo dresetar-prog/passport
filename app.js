@@ -669,7 +669,7 @@ async function loadAuthenticatedDashboard() {
 
   if (!window.__signInLoggedThisTab) {
     window.__signInLoggedThisTab = true;
-    sb.rpc("log_user_sign_in", { p_metadata: { user_agent: navigator.userAgent } }).catch(() => {});
+    Promise.resolve(sb.rpc("log_user_sign_in", { p_metadata: { user_agent: navigator.userAgent } })).catch(() => {});
   }
 
   const { data, error } = await sb.rpc("get_member_dashboard");
