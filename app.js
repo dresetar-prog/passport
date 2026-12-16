@@ -75,6 +75,40 @@ function getLocalEngagementMap() {
   }
 }
 
+async function syncServerEngagementAndNotify(sessionId, eventType) {
+  if (!sessionId) return;
+  try {
+    const sb = await ensureSupabase();
+    const { data, error } = await sb.rpc("log_module_engagement", {
+      p_session_id: sessionId,
+      p_event_type: eventType
+    });
+    if (!error && data?.module_completed) {
+      await triggerModuleCompletionEmail(sessionId);
+    }
+  } catch (_e) {}
+}
+
+async function triggerModuleCompletionEmail(sessionId) {
+  if (!sessionId) return;
+  try {
+    const sb = await ensureSupabase();
+    const { data: sessionData } = await sb.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) return;
+    await fetch(`${SUPABASE_URL}/functions/v1/send-module-completion-email`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ session_id: sessionId })
+    });
+    showToast("Module Complete! All 5 steps verified and confirmation receipt logged.");
+  } catch (_e) {}
+}
+
 function recordLocalEngagement(sessionId, eventKey) {
   if (!currentUserId || !sessionId) return;
   try {
@@ -82,7 +116,7 @@ function recordLocalEngagement(sessionId, eventKey) {
     if (!map[sessionId]) map[sessionId] = {};
     if (!map[sessionId][eventKey]) {
       map[sessionId][eventKey] = new Date().toISOString();
-      localStorage.setItem(`ff_engagement_${currentUserId}`, JSON.stringify(map));
+      localStorage.setItem(`ff_engagement_${currentUserId}`, JSON.stringify(map)); syncServerEngagementAndNotify(sessionId, eventKey);
     }
   } catch (_e) {}
 }
@@ -1683,7 +1717,7 @@ function setupModalsAndInputs() {
     } else {
       savePrivateMomentumEntry(sessionId, cashTrend, newHires);
       document.getElementById("surveyModal").classList.add("hidden");
-      showToast(`Session Survey submitted! +${data.points_awarded} pts \u2022 SuccessWork unlocked`);
+      showToast(`Session Survey submitted! +${data.points_awarded} pts \u2022 SuccessWork unlocked`); if (data?.module_completed) triggerModuleCompletionEmail(sessionId);
       await loadAuthenticatedDashboard();
     }
   });
@@ -1770,7 +1804,7 @@ function setupModalsAndInputs() {
       showInlineError(swErr, error.message);
     } else {
       document.getElementById("successWorkModal").classList.add("hidden");
-      showToast(`SuccessWork submitted! +${data.points_awarded} pts`);
+      showToast(`SuccessWork submitted! +${data.points_awarded} pts`); if (data?.module_completed) triggerModuleCompletionEmail(sessionId);
       await loadAuthenticatedDashboard();
     }
   });
