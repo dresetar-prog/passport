@@ -1288,6 +1288,66 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
   document.getElementById("bannerSurveyBtn")?.addEventListener("click", () => openSurveyModal(fullSession));
 }
 
+
+function toEmbedVideoUrl(rawUrl) {
+  const url = String(rawUrl || "").trim();
+  if (!url) return "";
+  if (url.includes("player.vimeo.com/video/")) return url;
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+  if (vimeoMatch) {
+    return `https://player.vimeo.com/video/${vimeoMatch[1]}?autopause=0&player_id=0&app_id=58479`;
+  }
+  return "";
+}
+
+function openRecordingModal(session) {
+  const rawUrl = String(session.recording_url || "").trim();
+  if (!rawUrl) return;
+  const embedUrl = toEmbedVideoUrl(rawUrl);
+
+  let modal = document.getElementById("sessionRecordingModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "sessionRecordingModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4";
+    document.body.appendChild(modal);
+    wireModalDismiss(modal);
+  }
+
+  const closeAndStop = () => {
+    modal.classList.add("hidden");
+    const iframe = modal.querySelector("iframe");
+    if (iframe) iframe.src = "";
+  };
+
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-base sm:text-lg font-extrabold truncate">${escapeHtml(session.title)}</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Session Recording</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="${escapeHtml(rawUrl)}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Open Link ↗</a>
+          <button type="button" id="closeRecordingModalBtn" class="text-2xl leading-none font-bold text-slate-400 hover:text-slate-700 px-1">&times;</button>
+        </div>
+      </div>
+      ${embedUrl
+        ? `<div style="padding:56.25% 0 0 0;position:relative;" class="rounded-xl overflow-hidden bg-slate-950">
+             <iframe src="${escapeHtml(embedUrl)}" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share" referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;top:0;left:0;width:100%;height:100%;" title="${escapeHtml(session.title)}"></iframe>
+           </div>`
+        : `<div class="p-6 text-center rounded-xl bg-slate-50 dark:bg-slate-800 space-y-3">
+             <p class="text-xs text-slate-600 dark:text-slate-300">This recording opens on an external page.</p>
+             <a href="${escapeHtml(rawUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold">Watch Recording ↗</a>
+           </div>`
+      }
+    </div>
+  `;
+
+  modal.classList.remove("hidden");
+  document.getElementById("closeRecordingModalBtn")?.addEventListener("click", closeAndStop);
+}
+
 function openSurveyModal(s) {
   document.getElementById("surveySessionId").value = s.id;
   document.getElementById("surveyModalTitle").textContent = `Session Survey: ${s.title}`;
@@ -1428,6 +1488,11 @@ function renderSessions(sessions) {
       ? `<a href="${escapeHtml(s.workbook_pdf_url)}" data-workbook-session="${escapeHtml(s.id)}" target="_blank" rel="noopener noreferrer" download class="workbook-dl-link inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Workbook (PDF)</a>`
       : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 opacity-50 cursor-not-allowed">${s.workbook_pdf_url ? (isUpcoming ? "Workbook (PDF) \u2014 Locked Until Class" : "Workbook (PDF) \u2014 Closed") : "Workbook (PDF) \u2014 Coming Soon"}</button>`;
 
+    const recordingBtnHtml = s.recording_url
+      ? `<button type="button" data-action="recording" data-id="${escapeHtml(s.id)}" class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 transition">Watch Recording</button>`
+      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 opacity-50 cursor-not-allowed">Recording — Coming Soon</button>`;
+
+
     card.innerHTML = `
       <button type="button" data-toggle-session="${escapeHtml(s.id)}" aria-expanded="${isExpanded ? "true" : "false"}"
         class="w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
@@ -1446,9 +1511,10 @@ function renderSessions(sessions) {
           ${escapeHtml(s.description || "Agenda and session details will be posted prior to class.")}
         </p>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           ${slidesBtnHtml}
           ${workbookBtnHtml}
+          ${recordingBtnHtml}
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1492,6 +1558,7 @@ function renderSessions(sessions) {
     card.querySelector('[data-action="checkin"]')?.addEventListener("click", () => handleLiveCheckIn(s.id));
     card.querySelector('[data-action="survey"]')?.addEventListener("click", () => openSurveyModal(s));
     card.querySelector('[data-action="sw"]')?.addEventListener("click", () => openSuccessWorkModal(s));
+    card.querySelector('[data-action="recording"]')?.addEventListener("click", () => openRecordingModal(s));
 
     container.appendChild(card);
   });

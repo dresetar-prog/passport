@@ -81,6 +81,10 @@ export function openEditSessionModal(s, ctx) {
           <label class="block text-xs font-bold mb-1">Zoom Join URL</label>
           <input id="editSessZoom" type="url" placeholder="https://us02web.zoom.us/j/..." value="${escapeHtml(s.zoom_join_url || "")}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
         </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">Session Recording URL (Vimeo / External Link)</label>
+          <input id="editSessRecording" type="url" placeholder="https://player.vimeo.com/video/1249513816 or https://vimeo.com/..." value="${escapeHtml(s.recording_url || "")}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold mb-1">Slides (PDF Upload or URL)</label>
@@ -145,7 +149,8 @@ export function openEditSessionModal(s, ctx) {
         p_successwork_prompt: document.getElementById("editSessSw").value.trim(),
         p_description: document.getElementById("editSessDesc").value.trim(),
         p_slides_pdf_url: slidesUrl,
-        p_workbook_pdf_url: workbookUrl
+        p_workbook_pdf_url: workbookUrl,
+        p_recording_url: document.getElementById("editSessRecording")?.value.trim() || ""
       });
       if (error) throw error;
 
