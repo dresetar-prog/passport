@@ -2467,7 +2467,7 @@ function renderBadgesShowcase(data) {
       code: "01",
       title: "First Stamp",
       tag: "Onboarding",
-      desc: "Check in to your very first Masterclass session.",
+      desc: "Check in to your first session.",
       unlocked: checkedIn
     },
     {
@@ -2475,7 +2475,7 @@ function renderBadgesShowcase(data) {
       code: "100",
       title: "100-Point Club",
       tag: "Milestone",
-      desc: "Reach 100 cumulative points in the current Masterclass.",
+      desc: "Reach 100 points in this cohort.",
       unlocked: pts >= 100
     },
     {
@@ -2483,7 +2483,7 @@ function renderBadgesShowcase(data) {
       code: "SW",
       title: "Activity Executor",
       tag: "100\u2013150 pts / wk",
-      desc: "Submit Activity to earn execution points (and capture +50 bonus pts when on time).",
+      desc: "Submit Activity (+50 bonus if on time).",
       unlocked: hasActivity
     },
     {
@@ -2491,7 +2491,7 @@ function renderBadgesShowcase(data) {
       code: "3W",
       title: "3-Week Momentum",
       tag: "Consistency",
-      desc: "Attend and check in for 3 consecutive Masterclass sessions.",
+      desc: "Check in 3 sessions in a row.",
       unlocked: bestRun >= 3
     },
     {
@@ -2499,7 +2499,7 @@ function renderBadgesShowcase(data) {
       code: "WK",
       title: "Weekly Top Executor",
       tag: "Workshop Spotlight",
-      desc: "Recognized at a workshop for leading weekly execution points.",
+      desc: "Top weekly points leader.",
       unlocked: false,
       comingSoon: true
     },
@@ -2508,7 +2508,7 @@ function renderBadgesShowcase(data) {
       code: "2H",
       title: "Most Improved (Weeks 5\u20138)",
       tag: "Comeback Award",
-      desc: "Biggest second-half surge in attendance and Activity.",
+      desc: "Biggest Weeks 5–8 surge.",
       unlocked: false,
       comingSoon: true
     },
@@ -2517,7 +2517,7 @@ function renderBadgesShowcase(data) {
       code: "BG",
       title: "Top Breakout Group",
       tag: "Team Award",
-      desc: "Member of the highest-executing peer breakout group.",
+      desc: "Top breakout group.",
       unlocked: false,
       comingSoon: true
     },
@@ -2560,7 +2560,7 @@ function renderBadgesShowcase(data) {
       <div class="mt-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold ${
         b.unlocked ? "text-amber-700 dark:text-amber-400" : "text-slate-400"
       }">
-        ${b.unlocked ? "Earned & displayed on your Passport" : b.comingSoon ? "Award rules coming soon" : "Not yet unlocked"}
+        ${b.unlocked ? "Earned & displayed on your Passport" : b.comingSoon ? "Coming soon" : "Not yet unlocked"}
       </div>
     </div>
   `).join("");
