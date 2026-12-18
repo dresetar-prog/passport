@@ -702,6 +702,7 @@ async function loadAuthenticatedDashboard() {
   document.getElementById("navAliasBadge").textContent = cleanAlias;
   document.getElementById("navUserControls").classList.remove("hidden"); document.getElementById("headerSubBar")?.classList.remove("hidden");
   document.getElementById("heroTrackLabel").textContent = data.active_track;
+  ensurePastCohortsButton(data);
   if (document.getElementById("dashWelcomeTitle")) document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${cleanAlias}`;
   document.getElementById("statCurrentRank").textContent = myRank;
   document.getElementById("statTotalPoints").textContent = myScore;
@@ -782,9 +783,12 @@ function ensurePastCohortsButton(data) {
   const rulesBtn = document.getElementById("openProgramRulesBtn");
   if (!rulesBtn || !rulesBtn.parentElement) return;
 
+  const state = (typeof dashboardState !== "undefined" && dashboardState) || null;
   const enrolled = Array.from(new Set([
     data?.active_track,
-    ...(data?.assigned_tracks || [])
+    state?.active_track,
+    ...(data?.assigned_tracks || []),
+    ...(state?.assigned_tracks || [])
   ].filter((t) => t && t !== "ALL"))).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
 
   const existingBtn = document.getElementById("openPastCohortsBtn");
