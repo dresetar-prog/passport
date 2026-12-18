@@ -834,65 +834,132 @@ function openPastCohortsModal(data, enrolled) {
     wireModalDismiss(modal);
   }
 
-  modal.innerHTML = `
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Your Masterclasses</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Open materials, recordings, or badges from any cohort you joined.</p>
+  function renderCohortList() {
+    modal.innerHTML = `
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Your Masterclasses</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Open materials, recordings, or badges from any cohort you joined.</p>
+          </div>
+          <button type="button" id="closePastCohortsBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
         </div>
-        <button type="button" id="closePastCohortsBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
-      </div>
-      <div class="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        ${enrolled.map((t) => {
-          const isCurrent = t === data?.active_track;
-          return `
-            <div class="px-4 py-3 flex items-center justify-between gap-3 bg-white dark:bg-slate-900 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition">
-              <div class="min-w-0">
-                <div class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(t)}</div>
-                <div class="text-[11px] text-slate-500 dark:text-slate-400">${isCurrent ? "Currently viewing" : "Materials, videos & badges"}</div>
+        <div class="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          ${enrolled.map((t) => {
+            const isCurrent = t === data?.active_track;
+            return `
+              <div class="px-4 py-3 flex items-center justify-between gap-3 bg-white dark:bg-slate-900 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition">
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(t)}</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">${isCurrent ? "Currently viewing" : "Materials, videos & badges"}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="sessions" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurrent ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" : "bg-brand-charcoal dark:bg-amber-600 text-white"}">${isCurrent ? "Active" : "Open"}</button>
+                  <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Badges</button>
+                </div>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="sessions" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurrent ? "bg-slate-100 dark:bg-slate-800 text-slate-500" : "bg-brand-charcoal dark:bg-amber-600 text-white"}">${isCurrent ? "Active" : "Open"}</button>
-                <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Badges</button>
-              </div>
-            </div>
-          `;
-        }).join("")}
+            `;
+          }).join("")}
+        </div>
       </div>
-    </div>
-  `;
-  modal.classList.remove("hidden");
-
-  document.getElementById("closePastCohortsBtn")?.addEventListener("click", () => modal.classList.add("hidden"));
-  modal.querySelectorAll("[data-pc-open]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const targetTrack = btn.getAttribute("data-pc-open");
-      const targetView = btn.getAttribute("data-pc-view") || "sessions";
-      btn.disabled = true;
-      btn.textContent = "Loading...";
-      try {
-        if (targetTrack && targetTrack !== (data?.active_track || window.__latestDashboardData?.active_track)) {
-          if (typeof loadDashboard === "function") {
-            await loadDashboard(targetTrack);
-          }
-        }
-        modal.classList.add("hidden");
-        const viewId = targetView === "badges" ? "badges" : "sessions";
-        if (typeof switchMainView === "function") {
-          switchMainView(viewId, window.__latestDashboardData || data);
-        } else {
-          const navBtn = document.querySelector(`[data-tab="${viewId}"], #tab-${viewId}, [data-view="${viewId}"]`);
-          navBtn?.click();
-        }
-      } catch (err) {
-        console.error("[Past Cohorts] Switch failed:", err);
-        btn.disabled = false;
-        btn.textContent = targetView === "badges" ? "Badges" : "Open";
-        if (typeof showToast === "function") showToast("Could not switch cohort: " + (err?.message || err), true);
-      }
+    `;
+    modal.classList.remove("hidden");
+    document.getElementById("closePastCohortsBtn")?.addEventListener("click", () => modal.classList.add("hidden"));
+    modal.querySelectorAll("[data-pc-open]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetTrack = btn.getAttribute("data-pc-open");
+        const targetView = btn.getAttribute("data-pc-view") || "sessions";
+        renderCohortArchive(targetTrack, targetView);
+      });
     });
-  });
+  }
+
+  function getSessionsForTrack(track) {
+    const state = (typeof dashboardState !== "undefined" && dashboardState) || window.__latestDashboardData || data || {};
+    const all = state?.all_sessions || state?.admin_sessions || [];
+    const matched = all.filter((s) => (s.track || s.cohort || s.masterclass) === track);
+    if (matched.length) return matched.sort((a, b) => (a.session_number || 0) - (b.session_number || 0));
+    if (track === (state?.active_track || data?.active_track) && Array.isArray(state?.sessions)) {
+      return [...state.sessions].sort((a, b) => (a.session_number || 0) - (b.session_number || 0));
+    }
+    return [];
+  }
+
+  function renderCohortArchive(track, view) {
+    const sessions = getSessionsForTrack(track);
+    const pillCls = "px-2.5 py-1 rounded-full text-[11px] font-bold border transition";
+    const activePill = "bg-brand-charcoal dark:bg-amber-600 text-white border-brand-charcoal dark:border-amber-600";
+    const idlePill = "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700";
+
+    const sessionsHtml = sessions.length
+      ? sessions.map((s) => {
+          const title = escapeHtml(s.title || `${track} — Session ${s.session_number || ""}`);
+          const dt = s.session_date ? escapeHtml(s.session_date) : "";
+          const slides = s.slides_url || s.deck_url || "";
+          const workbook = s.workbook_url || "";
+          const video = s.recording_url || s.video_url || "";
+          const activity = s.activity_url || s.deliverable_url || "";
+          return `
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2">
+              <div>
+                <div class="text-xs font-extrabold text-brand-charcoal dark:text-white">${title}</div>
+                ${dt ? `<div class="text-[11px] text-slate-500 dark:text-slate-400">${dt}</div>` : ""}
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${video ? `<button type="button" data-pc-video="${escapeHtml(video)}" data-pc-title="${title}" class="${pillCls} bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800">Recording</button>` : `<span class="${pillCls} opacity-45 border-slate-200 dark:border-slate-700 text-slate-500">Recording — Soon</span>`}
+                ${slides ? `<a href="${escapeHtml(slides)}" target="_blank" rel="noopener" class="${pillCls} ${idlePill}">Slides PDF</a>` : `<span class="${pillCls} opacity-45 border-slate-200 dark:border-slate-700 text-slate-500">Slides — Soon</span>`}
+                ${workbook ? `<a href="${escapeHtml(workbook)}" target="_blank" rel="noopener" class="${pillCls} ${idlePill}">Workbook PDF</a>` : `<span class="${pillCls} opacity-45 border-slate-200 dark:border-slate-700 text-slate-500">Workbook — Soon</span>`}
+                ${activity ? `<a href="${escapeHtml(activity)}" target="_blank" rel="noopener" class="${pillCls} ${idlePill}">Activity</a>` : `<span class="${pillCls} opacity-45 border-slate-200 dark:border-slate-700 text-slate-500">Activity — Soon</span>`}
+              </div>
+            </div>`;
+        }).join("")
+      : `<div class="p-6 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl">No archived session materials are loaded for ${escapeHtml(track)} yet.</div>`;
+
+    const badgesHtml = `<div class="p-5 text-center text-xs text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-800/40">Earned badges for <strong>${escapeHtml(track)}</strong> will appear here as cohort standings finalize.</div>`;
+
+    modal.innerHTML = `
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col p-6 shadow-2xl space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <button type="button" id="pcBackBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">&larr; Back</button>
+            <div>
+              <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(track)}</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Read-only archive • Active cohort stays unchanged</p>
+            </div>
+          </div>
+          <button type="button" id="closePastCohortsBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-pc-tab="sessions" class="${pillCls} ${view === "sessions" ? activePill : idlePill}">Sessions &amp; Materials</button>
+          <button type="button" data-pc-tab="badges" class="${pillCls} ${view === "badges" ? activePill : idlePill}">Badges</button>
+        </div>
+
+        <div class="overflow-y-auto space-y-2.5 pr-1 flex-1 min-h-0">
+          ${view === "badges" ? badgesHtml : sessionsHtml}
+        </div>
+      </div>
+    `;
+
+    document.getElementById("pcBackBtn")?.addEventListener("click", renderCohortList);
+    document.getElementById("closePastCohortsBtn")?.addEventListener("click", () => modal.classList.add("hidden"));
+    modal.querySelectorAll("[data-pc-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => renderCohortArchive(track, btn.getAttribute("data-pc-tab")));
+    });
+    modal.querySelectorAll("[data-pc-video]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const url = btn.getAttribute("data-pc-video");
+        const title = btn.getAttribute("data-pc-title") || "Session Recording";
+        if (typeof openRecordingModal === "function") {
+          openRecordingModal(url, title);
+        } else {
+          window.open(url, "_blank", "noopener");
+        }
+      });
+    });
+  }
+
+  renderCohortList();
 }
 
 function renderHomeView(data) {
