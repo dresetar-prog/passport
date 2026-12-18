@@ -705,54 +705,185 @@ export async function openAdminSuccessWorkModal(ctx) {
   }
   modal.classList.remove("hidden");
   wireModalDismiss(modal);
+
   modal.innerHTML = `
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div class="min-w-0">
-          <h3 class="text-base font-extrabold">Cohort SuccessWork Submissions</h3>
-          <p class="text-xs text-slate-500">Review member action-plan notes and download attached PDFs or images.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white">SuccessWork Submissions</h3>
+            <span id="swReviewTotalBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Loading...</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Organized by Masterclass and Session (newest submissions first).</p>
         </div>
-        <button type="button" id="closeAdminSwModalBtn" class="shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
+        <button type="button" id="closeAdminSwModalBtn" class="shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Close</button>
       </div>
-      <div id="adminSwListBody" class="p-6 overflow-y-auto space-y-3 text-xs">Loading submissions...</div>
+
+      <div id="swReviewControls" class="hidden px-6 py-3 bg-slate-50/80 dark:bg-slate-950/40 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+        <input id="swReviewSearch" type="search" placeholder="Search company or notes..." class="flex-1 min-w-[180px] text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <select id="swReviewTrackFilter" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"></select>
+        <select id="swReviewSessionFilter" class="text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"></select>
+      </div>
+
+      <div id="adminSwListBody" class="p-6 overflow-y-auto space-y-4 text-xs flex-1 min-h-0">Loading submissions...</div>
     </div>
   `;
+
   document.getElementById("closeAdminSwModalBtn")?.addEventListener("click", () => modal.classList.add("hidden"));
 
   const body = document.getElementById("adminSwListBody");
+  const totalBadge = document.getElementById("swReviewTotalBadge");
+  const controlsBar = document.getElementById("swReviewControls");
+  const searchInp = document.getElementById("swReviewSearch");
+  const trackSel = document.getElementById("swReviewTrackFilter");
+  const sessionSel = document.getElementById("swReviewSessionFilter");
+
   const { data, error } = await supabase.rpc("admin_list_successwork_submissions");
   if (error) {
+    if (totalBadge) totalBadge.textContent = "Error";
     body.innerHTML = `<p class="text-red-600 font-semibold">${escapeHtml(error.message)}</p>`;
     return;
   }
   if (!data || !data.length) {
-    body.innerHTML = `<p class="text-slate-500">No SuccessWork submissions yet.</p>`;
+    if (totalBadge) totalBadge.textContent = "0 Total";
+    body.innerHTML = `<div class="p-8 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500">No SuccessWork submissions yet.</div>`;
     return;
   }
 
-  const rowsHtml = await Promise.all(data.map(async (item) => {
-    let fileLinkHtml = "";
+  const cleanFileName = (path) => {
+    const raw = String(path || "").split("/").pop() || "Attachment";
+    const stripped = raw.replace(/^[A-Za-z0-9-]+-\d{10,}-/, "");
+    return stripped.replace(/_/g, " ");
+  };
+
+  const cleanSessionTitle = (title) => String(title || "").replace(/^Passport Community\s+/i, "").trim();
+
+  const extractTrack = (item) => {
+    const m = String(item.session_title || "").match(/(Masterclass\s*\d+)/i);
+    return m ? m[1].replace(/\s+/g, " ") : "Other Sessions";
+  };
+
+  const enriched = await Promise.all(data.map(async (item) => {
+    let signedUrl = "";
     if (item.storage_path) {
       const { data: signed } = await supabase.storage.from("cohort-successwork").createSignedUrl(item.storage_path, 3600);
-      if (signed?.signedUrl) {
-        const fname = item.storage_path.split("/").pop();
-        fileLinkHtml = `<a href="${escapeHtml(signed.signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-extrabold text-amber-700 dark:text-amber-400 underline">Download Attachment (${escapeHtml(fname)})</a>`;
-      }
+      if (signed?.signedUrl) signedUrl = signed.signedUrl;
     }
-    return `
-      <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="font-extrabold text-sm text-slate-900 dark:text-white">${escapeHtml(item.public_alias)} ${item.email ? `<span class="text-xs font-normal text-slate-500">(${escapeHtml(item.email)})</span>` : ""}</span>
-          <span class="text-[11px] text-slate-400">${new Date(item.submitted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
-        </div>
-        <div class="text-[11px] font-bold text-amber-700 dark:text-amber-400">${escapeHtml(item.session_title)}</div>
-        ${item.notes_text || item.notes ? `<p class="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line">${escapeHtml(item.notes_text || item.notes)}</p>` : ""}
-        ${fileLinkHtml ? `<div>${fileLinkHtml}</div>` : ""}
-      </div>
-    `;
+    const ts = item.created_at || item.submitted_at || "";
+    return {
+      ...item,
+      _track: extractTrack(item),
+      _sessionTitle: cleanSessionTitle(item.session_title),
+      _notes: String(item.notes_text || item.notes || "").trim(),
+      _fileName: item.storage_path ? cleanFileName(item.storage_path) : "",
+      _signedUrl: signedUrl,
+      _ts: ts ? new Date(ts).getTime() : 0,
+      _dateLabel: ts
+        ? new Date(ts).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
+        : ""
+    };
   }));
 
-  body.innerHTML = rowsHtml.join("");
+  enriched.sort((a, b) => b._ts - a._ts);
+
+  const tracks = Array.from(new Set(enriched.map((x) => x._track))).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+  trackSel.innerHTML = `<option value="ALL">All Masterclasses</option>` + tracks.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+
+  const populateSessions = (selectedTrack) => {
+    const pool = selectedTrack === "ALL" ? enriched : enriched.filter((x) => x._track === selectedTrack);
+    const sessions = Array.from(new Set(pool.map((x) => x._sessionTitle))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    sessionSel.innerHTML = `<option value="ALL">All Sessions</option>` + sessions.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  };
+  populateSessions("ALL");
+  controlsBar?.classList.remove("hidden");
+
+  const renderGrouped = () => {
+    const q = (searchInp?.value || "").trim().toLowerCase();
+    const selTrack = trackSel?.value || "ALL";
+    const selSess = sessionSel?.value || "ALL";
+
+    const filtered = enriched.filter((item) => {
+      if (selTrack !== "ALL" && item._track !== selTrack) return false;
+      if (selSess !== "ALL" && item._sessionTitle !== selSess) return false;
+      if (q) {
+        const hay = `${item.public_alias || ""} ${item._notes} ${item._fileName} ${item._sessionTitle}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (totalBadge) {
+      totalBadge.textContent = filtered.length === enriched.length
+        ? `${enriched.length} Total`
+        : `${filtered.length} of ${enriched.length}`;
+    }
+
+    if (!filtered.length) {
+      body.innerHTML = `<div class="p-8 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500">No submissions match your current filters.</div>`;
+      return;
+    }
+
+    const groups = new Map();
+    for (const item of filtered) {
+      const key = `${item._track}|||${item._sessionTitle}`;
+      if (!groups.has(key)) {
+        groups.set(key, { track: item._track, title: item._sessionTitle, items: [], latestTs: 0 });
+      }
+      const g = groups.get(key);
+      g.items.push(item);
+      if (item._ts > g.latestTs) g.latestTs = item._ts;
+    }
+
+    const sortedGroups = Array.from(groups.values()).sort((a, b) => b.latestTs - a.latestTs);
+
+    body.innerHTML = sortedGroups.map((g, idx) => `
+      <details ${idx === 0 || sortedGroups.length <= 3 ? "open" : ""} class="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+        <summary class="cursor-pointer list-none px-4 py-3 bg-slate-50/90 dark:bg-slate-800/70 hover:bg-slate-100/80 dark:hover:bg-slate-800 flex flex-wrap items-center justify-between gap-2 transition">
+          <div class="min-w-0 flex flex-wrap items-center gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-md bg-brand-charcoal text-white dark:bg-amber-600">${escapeHtml(g.track)}</span>
+            <span class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(g.title)}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">${g.items.length} Submission${g.items.length === 1 ? "" : "s"}</span>
+            <span class="text-[10px] font-bold text-slate-400 group-open:rotate-180 transition-transform">&#9660;</span>
+          </div>
+        </summary>
+        <div class="divide-y divide-slate-100 dark:divide-slate-800">
+          ${g.items.map((item) => `
+            <div class="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition">
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-extrabold text-sm text-brand-charcoal dark:text-white">${escapeHtml(item.public_alias)}</span>
+                  <span class="text-[11px] text-slate-400">${escapeHtml(item._dateLabel)}</span>
+                </div>
+                ${item._notes
+                  ? `<p class="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">${escapeHtml(item._notes)}</p>`
+                  : `<p class="text-[11px] italic text-slate-400">No written notes provided.</p>`
+                }
+              </div>
+              <div class="shrink-0 flex items-center">
+                ${item._signedUrl
+                  ? `<a href="${escapeHtml(item._signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-[11px] font-extrabold transition max-w-[240px]">
+                       <span class="truncate">${escapeHtml(item._fileName)}</span>
+                       <span class="shrink-0">&#8599;</span>
+                     </a>`
+                  : `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400">No File</span>`
+                }
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </details>
+    `).join("");
+  };
+
+  trackSel?.addEventListener("change", () => {
+    populateSessions(trackSel.value);
+    renderGrouped();
+  });
+  sessionSel?.addEventListener("change", renderGrouped);
+  searchInp?.addEventListener("input", renderGrouped);
+  renderGrouped();
 }
 
 export async function openBulkEnrollModal(ctx) {
