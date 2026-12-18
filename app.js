@@ -172,6 +172,9 @@ function getSuccessWorkDueLabel(session) {
 }
 
 function getSessionWindowFor(s) {
+  if (s && s.force_active) {
+    return { state: "open", opensAt: new Date(s.starts_at), closesAt: new Date(Date.now() + 365 * 24 * 3600 * 1000), isLastSession: false };
+  }
   if (s.window_opens_at && s.window_closes_at) {
     return getSessionWindowFromServer(s.window_opens_at, s.window_closes_at, new Date());
   }
@@ -957,9 +960,34 @@ function renderAdminSessionsList(data) {
             : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Zoom Pending</span>`}
         </div>
       </div>
-      <button type="button" data-sid="${escapeHtml(s.id)}" class="admin-tab-edit-sess shrink-0 text-[11px] font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Edit</button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" data-toggle-active-sid="${escapeHtml(s.id)}" data-next-active="${s.force_active ? "0" : "1"}" class="admin-tab-toggle-active text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg border transition ${s.force_active ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-500"}">${s.force_active ? "Active ✓" : "Activate"}</button>
+        <button type="button" data-sid="${escapeHtml(s.id)}" class="admin-tab-edit-sess text-[11px] font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Edit</button>
+      </div>
     </div>
   `).join("");
+
+  host.querySelectorAll(".admin-tab-toggle-active").forEach((btn) => {
+    btn.onclick = async () => {
+      const sid = btn.getAttribute("data-toggle-active-sid");
+      const nextActive = btn.getAttribute("data-next-active") === "1";
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      try {
+        const sb = await ensureSupabase();
+        const { error } = await sb.rpc("admin_set_session_active", {
+          p_session_id: sid,
+          p_force_active: nextActive
+        });
+        if (error) throw error;
+        showToast(nextActive ? `${sid} is now ACTIVE for all enrolled members!` : `${sid} returned to normal schedule.`);
+        await loadAuthenticatedDashboard();
+      } catch (err) {
+        showToast(err.message || "Could not update session status.", true);
+        btn.disabled = false;
+      }
+    };
+  });
 
   host.querySelectorAll(".admin-tab-edit-sess").forEach((btn) => {
     btn.onclick = async () => {
