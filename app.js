@@ -834,11 +834,12 @@ async function loadAuthenticatedDashboard() {
   }
   renderBadgesShowcase(data);
 
-  let savedView = "sessions";
+  let savedView = "home";
   try {
-    savedView = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY) || "sessions";
+    savedView = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY) || "home";
   } catch (_e) {}
-  if (savedView === "admin" && !data.is_admin) savedView = "sessions";
+  if (savedView === "admin" && !data.is_admin) savedView = "home";
+  renderHomeView(data);
   switchMainView(savedView, data);
 }
 
@@ -848,8 +849,129 @@ function getFilteredAdminSessions(data) {
   return all.filter((s) => s.track_label === adminTrackFilter);
 }
 
+const WELCOME_VIDEO_URL = "https://player.vimeo.com/video/1249513816?autopause=0&player_id=0&app_id=58479";
+
+function renderHomeView(data) {
+  const host = document.getElementById("homeContainer");
+  if (!host) return;
+
+  const standings = data?.standings || [];
+  const me = standings.find((s) => s.is_me) || {};
+  const companyName = String(data?.alias || me.company_name || "Founder").replace(/^@+/, "").trim();
+  const points = Number(me.score ?? 50);
+  const rankText = me.rank ? `#${me.rank} of ${standings.length}` : "Unranked";
+
+  const enrolledTracks = Array.from(new Set([
+    data?.active_track,
+    ...(data?.assigned_tracks || [])
+  ].filter((t) => t && t !== "ALL")));
+
+  const sessions = [...(data?.sessions || [])].sort(
+    (a, b) => (a.session_number || 0) - (b.session_number || 0)
+  );
+  const totalSessions = sessions.length || 8;
+  const completedSessions = sessions.filter((s) => Boolean(s.survey_done)).length;
+  const pct = totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0;
+
+  const momentum = getPrivateMomentumMap();
+  let cashUpWeeks = 0;
+  let totalHires = 0;
+  for (const s of sessions) {
+    const m = momentum[s.id];
+    if (m?.cash_trend === "higher") cashUpWeeks += 1;
+    if (m?.new_hires > 0) totalHires += Number(m.new_hires);
+  }
+
+  const focusSession = data?.live_session || data?.next_session || sessions[0] || null;
+  const focusTitle = focusSession
+    ? String(focusSession.title || "").replace(/^Passport Community\s+/i, "")
+    : `${data?.active_track || "Masterclass"} — No upcoming session`;
+  const focusTime = focusSession?.starts_at ? formatSessionStartPT(focusSession.starts_at) : "Schedule pending";
+  const isLive = Boolean(data?.live_session);
+
+  host.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div class="flex items-center gap-4 min-w-0">
+        ${renderAvatarCircle(me.avatar_url, companyName, "w-14 h-14 text-lg")}
+        <div class="min-w-0 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Passport Community</div>
+          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-brand-charcoal dark:text-white truncate">${escapeHtml(companyName)}</h2>
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            ${enrolledTracks.map((t) => `<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${escapeHtml(t)}</span>`).join("")}
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="homeWatchWelcomeBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-extrabold transition">
+          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-600 text-white text-[10px]">&#9654;</span>
+          <span>Start Here: Welcome</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1">
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Points</div>
+        <div class="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-amber-400">${points.toLocaleString()}</div>
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Rank: ${escapeHtml(rankText)}</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1.5">
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Progress</div>
+        <div class="text-2xl font-extrabold tabular-nums text-brand-charcoal dark:text-white">${completedSessions} / ${totalSessions}</div>
+        <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${pct}%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1">
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Cash Receipts Up</div>
+        <div class="text-2xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">${cashUpWeeks}</div>
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Week${cashUpWeeks === 1 ? "" : "s"} reported higher</div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1">
+        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">New FT W-2 Hires</div>
+        <div class="text-2xl font-extrabold tabular-nums text-sky-800 dark:text-sky-300">${totalHires}</div>
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Logged this cohort</div>
+      </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+      <div class="space-y-1.5 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-0.5 rounded-full ${isLive ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}">
+            ${isLive ? "Live / Active Now" : "Next Session"}
+          </span>
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(focusTime)}</span>
+        </div>
+        <h3 class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(focusTitle)}</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Check in, submit your session survey, upload your Activity, or watch the recording.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        ${focusSession?.zoom_join_url
+          ? `<a href="${escapeHtml(focusSession.zoom_join_url)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">Join Zoom</a>`
+          : ""
+        }
+        <button type="button" id="homeGoSessionsBtn" class="px-4 py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white text-xs font-extrabold transition">Open Masterclass</button>
+        <button type="button" id="homeGoLeaderboardBtn" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">View Standings</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("homeWatchWelcomeBtn")?.addEventListener("click", () => {
+    openRecordingModal({
+      title: "Welcome to Passport Community — Quick Orientation",
+      recording_url: WELCOME_VIDEO_URL
+    });
+  });
+  document.getElementById("homeGoSessionsBtn")?.addEventListener("click", () => switchMainView("sessions", data));
+  document.getElementById("homeGoLeaderboardBtn")?.addEventListener("click", () => switchMainView("leaderboard", data));
+}
+
 function switchMainView(viewName, data) {
   const panels = {
+    home: "homePanel",
     sessions: "sessionsPanel",
     leaderboard: "leaderboardPanel",
     badges: "badgesPanel",
@@ -857,7 +979,7 @@ function switchMainView(viewName, data) {
     admin: "adminManagerPanel"
   };
 
-  const normalizedView = panels[viewName] ? viewName : "sessions";
+  const normalizedView = panels[viewName] ? viewName : "home";
   const isAdminView = normalizedView === "admin" && Boolean(data?.is_admin);
   const effectiveViewName = normalizedView === "admin" && !isAdminView ? "sessions" : normalizedView;
   adminShowAll = isAdminView;
@@ -894,7 +1016,9 @@ function switchMainView(viewName, data) {
     }
   });
 
-  if (effectiveViewName === "sessions" && data) {
+  if (effectiveViewName === "home" && data) {
+    renderHomeView(data);
+  } else if (effectiveViewName === "sessions" && data) {
     renderSessions(data.sessions || []);
   } else if (isAdminView && data) {
     if (window.__adminSessionsOpen) {
@@ -1030,7 +1154,8 @@ function setupTopNavigationAndAdmin(data) {
 
   if (centerNav) {
     centerNav.innerHTML = `
-      <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Masterclass</button>
+      <button type="button" data-nav="home" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Home</button>
+      <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
       <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Badges</button>
       <button type="button" data-nav="profile" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Profile</button>
