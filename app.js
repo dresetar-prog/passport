@@ -873,15 +873,6 @@ function renderHomeView(data) {
   const completedSessions = sessions.filter((s) => Boolean(s.survey_done)).length;
   const pct = totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0;
 
-  const momentum = getPrivateMomentumMap();
-  let cashUpWeeks = 0;
-  let totalHires = 0;
-  for (const s of sessions) {
-    const m = momentum[s.id];
-    if (m?.cash_trend === "higher") cashUpWeeks += 1;
-    if (m?.new_hires > 0) totalHires += Number(m.new_hires);
-  }
-
   const focusSession = data?.live_session || data?.next_session || sessions[0] || null;
   const focusTitle = focusSession
     ? String(focusSession.title || "").replace(/^Passport Community\s+/i, "")
@@ -909,7 +900,7 @@ function renderHomeView(data) {
       </div>
     </div>
 
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4">
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1">
         <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Points</div>
         <div class="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-amber-400">${points.toLocaleString()}</div>
@@ -922,18 +913,6 @@ function renderHomeView(data) {
         <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
           <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${pct}%"></div>
         </div>
-      </div>
-
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1">
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Cash Receipts Up</div>
-        <div class="text-2xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">${cashUpWeeks}</div>
-        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Week${cashUpWeeks === 1 ? "" : "s"} reported higher</div>
-      </div>
-
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1">
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">New FT W-2 Hires</div>
-        <div class="text-2xl font-extrabold tabular-nums text-sky-800 dark:text-sky-300">${totalHires}</div>
-        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Logged this cohort</div>
       </div>
     </div>
 
