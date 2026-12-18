@@ -808,7 +808,7 @@ function ensurePastCohortsButton(data) {
   const existingBtn = document.getElementById("openPastCohortsBtn");
   if (enrolled.length <= 1) {
     // Only hide if truly 1 cohort across both data & dashboardState
-    existingBtn?.remove();
+    // keep static #openPastCohortsBtn visible
     return;
   }
 
