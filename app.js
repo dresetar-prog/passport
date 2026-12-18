@@ -892,7 +892,7 @@ function openPastCohortsModal(data, enrolled) {
         if (typeof showToast === "function") showToast("Could not switch cohort: " + (err?.message || err), true);
       }
     });
-  }););
+  });
 }
 
 function renderHomeView(data) {
