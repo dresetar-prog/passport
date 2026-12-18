@@ -1323,6 +1323,11 @@ function setupTopNavigationAndAdmin(data) {
     await adminMod.openAdminSuccessWorkModal(getAdminCtx());
   };
 
+  document.getElementById("adminAuditExportBtn").onclick = async () => {
+    const adminMod = await getAdminModule();
+    await adminMod.openAdminAuditExportModal(getAdminCtx());
+  };
+
   document.getElementById("adminExportCsvBtn").onclick = async () => {
     const adminMod = await getAdminModule();
     adminMod.openActivityExportModal(getAdminCtx());
