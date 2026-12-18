@@ -156,7 +156,7 @@ function getModuleFiveStepState(session) {
     { key: "checkin", label: "Check-In", done: checkInDone },
     { key: "workbook", label: "Workbook", done: workbookDone },
     { key: "survey", label: "Survey", done: surveyDone },
-    { key: "successwork", label: "SuccessWork", done: swDone }
+    { key: "activity", label: "Activity", done: swDone }
   ];
   const completedCount = steps.filter((st) => st.done).length;
   return { steps, completedCount, isFullComplete: completedCount === 5 };
@@ -302,7 +302,7 @@ function renderHeroModuleCompletionTracker(data) {
   } else if (win.state === "open" && !focusSession.survey_done) {
     nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="survey" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-brand-charcoal dark:bg-amber-600 text-white transition">Take Survey (+100 pts)</button>`;
   } else if (win.state === "open" && !focusSession.successwork_done) {
-    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="sw" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition">Submit SuccessWork (+100 pts)</button>`;
+    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="sw" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition">Submit Activity (+100 pts)</button>`;
   } else if (focusSession.workbook_pdf_url && win.state === "open" && !steps[2].done) {
     nextActionHtml = `<a id="heroTrackerWorkbookLink" href="${escapeHtml(focusSession.workbook_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">Download Workbook</a>`;
   } else if (isFullComplete) {
@@ -1067,7 +1067,7 @@ function setupTopNavigationAndAdmin(data) {
           <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
           <button type="button" id="reloadAdminRosterBtn" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
           <button type="button" id="adminBulkEnrollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
-          <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Review SuccessWork</button>
+          <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Review Activity</button>
           <button type="button" id="adminExportCsvBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Activity CSV</button>
         </form>
       </div>
@@ -1113,7 +1113,7 @@ function setupTopNavigationAndAdmin(data) {
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">5-Step Module Completion Matrix</h4>
-          <p class="text-[11px] text-slate-600 dark:text-slate-400">Audit Zoom, Check-In, Workbook, Survey, SuccessWork, and confirmation emails.</p>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Audit Zoom, Check-In, Workbook, Survey, Activity, and confirmation emails.</p>
         </div>
         <button type="button" id="toggleAdminCompletionsBtn" aria-expanded="false" aria-controls="adminCompletionsCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
@@ -1294,9 +1294,9 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
       </div>
       <p class="text-xs text-slate-700 dark:text-slate-300">
         ${liveSession.survey_open && !liveSession.survey_done
-          ? "<strong>Session Survey Open:</strong> Submit your Session Survey to earn attendance points and unlock today's SuccessWork (" + escapeHtml(dueText) + ")."
+          ? "<strong>Session Survey Open:</strong> Submit your Session Survey to earn attendance points and unlock today's Activity (" + escapeHtml(dueText) + ")."
           : liveSession.checked_in
-            ? "You are <strong>Checked In</strong> on standings. Zoom, workbook, survey, and SuccessWork stay open until 15 minutes after the final workshop starts."
+            ? "You are <strong>Checked In</strong> on standings. Zoom, workbook, survey, and Activity stay open until 15 minutes after the final workshop starts."
             : "Live check-in is open now through 15 minutes after the session ends."}
       </p>
     </div>
@@ -1396,9 +1396,9 @@ async function openSuccessWorkModal(s) {
   const dueText = getSuccessWorkDueLabel(s);
   const win = getSessionWindowFor(s);
   document.getElementById("swSessionId").value = s.id;
-  document.getElementById("swModalTitle").textContent = `SuccessWork \u2022 ${s.title}`;
+  document.getElementById("swModalTitle").textContent = `Activity \u2022 ${s.title}`;
   const pdfUrl = s.successwork_pdf_url || s.worksheet_pdf_url || "";
-  const promptText = s.successwork_prompt || "Complete your session SuccessWork reflection, action steps, or upload your supporting PDF/image below.";
+  const promptText = s.successwork_prompt || "Complete your session Activity reflection, action steps, or upload your supporting PDF/image below.";
   const promptBox = document.getElementById("swModalPrompt");
   promptBox.innerHTML = `
     <div class="space-y-2">
@@ -1451,7 +1451,7 @@ async function openSuccessWorkModal(s) {
       }
       prevBox.className = "p-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 space-y-1";
       prevBox.innerHTML = `
-        <div class="text-[11px] font-extrabold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Your Submitted SuccessWork</div>
+        <div class="text-[11px] font-extrabold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Your Submitted Activity</div>
         ${notes ? `<p class="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line">${escapeHtml(notes)}</p>` : ""}
         ${downloadHtml}
       `;
@@ -1501,12 +1501,12 @@ function renderSessions(sessions) {
           ? `Session Survey \u2014 Opens ${opensShortText}`
           : "Session Survey \u2014 Closed";
     const swLabel = s.successwork_done
-      ? "SuccessWork Submitted \u2713"
+      ? "Activity Submitted \u2713"
       : canSubmit
-        ? "Submit SuccessWork (+100 pts)"
+        ? "Submit Activity (+100 pts)"
         : isUpcoming
-          ? `SuccessWork \u2014 Opens ${opensShortText}`
-          : "SuccessWork \u2014 Closed";
+          ? `Activity \u2014 Opens ${opensShortText}`
+          : "Activity \u2014 Closed";
 
     const slidesBtnHtml = s.slides_pdf_url && canSubmit
       ? `<a href="${escapeHtml(s.slides_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">Download Slides (PDF)</a>`
@@ -1868,7 +1868,7 @@ function setupModalsAndInputs() {
     } else {
       savePrivateMomentumEntry(sessionId, cashTrend, newHires);
       document.getElementById("surveyModal").classList.add("hidden");
-      showToast(`Session Survey submitted! +${data.points_awarded} pts \u2022 SuccessWork unlocked`); if (data?.module_completed) triggerModuleCompletionEmail(sessionId);
+      showToast(`Session Survey submitted! +${data.points_awarded} pts \u2022 Activity unlocked`); if (data?.module_completed) triggerModuleCompletionEmail(sessionId);
       await loadAuthenticatedDashboard();
     }
   });
@@ -1907,11 +1907,11 @@ function setupModalsAndInputs() {
     if (session) {
       const win = getSessionWindowFor(session);
       if (win.state === "upcoming") {
-        showInlineError(swErr, `SuccessWork for this session opens ${formatSessionStartPT(win.opensAt)}. Your notes and file are still in this form \u2014 come back then.`);
+        showInlineError(swErr, `Activity for this session opens ${formatSessionStartPT(win.opensAt)}. Your notes and file are still in this form \u2014 come back then.`);
         return;
       }
       if (win.state === "closed") {
-        showInlineError(swErr, `SuccessWork for this session closed ${formatShortDatePT(win.closesAt)}.`);
+        showInlineError(swErr, `Activity for this session closed ${formatShortDatePT(win.closesAt)}.`);
         return;
       }
 
@@ -1952,7 +1952,7 @@ function setupModalsAndInputs() {
       showInlineError(swErr, error.message);
     } else {
       document.getElementById("successWorkModal").classList.add("hidden");
-      showToast(`SuccessWork submitted! +${data.points_awarded} pts`); if (data?.module_completed) triggerModuleCompletionEmail(sessionId);
+      showToast(`Activity submitted! +${data.points_awarded} pts`); if (data?.module_completed) triggerModuleCompletionEmail(sessionId);
       await loadAuthenticatedDashboard();
     }
   });
@@ -2323,7 +2323,7 @@ function renderBadgesShowcase(data) {
     (a, b) => (a.session_number || 0) - (b.session_number || 0)
   );
   const checkedIn = sessionsSorted.some((s) => s.survey_done || s.checked_in);
-  const hasSuccessWork = sessionsSorted.some((s) => s.successwork_done);
+  const hasActivity = sessionsSorted.some((s) => s.successwork_done);
   let bestRun = 0;
   let run = 0;
   for (const s of sessionsSorted) {
@@ -2355,10 +2355,10 @@ function renderBadgesShowcase(data) {
     {
       id: "successwork-pro",
       code: "SW",
-      title: "SuccessWork Executor",
+      title: "Activity Executor",
       tag: "100\u2013150 pts / wk",
-      desc: "Submit SuccessWork to earn execution points (and capture +50 bonus pts when on time).",
-      unlocked: hasSuccessWork
+      desc: "Submit Activity to earn execution points (and capture +50 bonus pts when on time).",
+      unlocked: hasActivity
     },
     {
       id: "momentum-3week",
@@ -2382,7 +2382,7 @@ function renderBadgesShowcase(data) {
       code: "2H",
       title: "Most Improved (Weeks 5\u20138)",
       tag: "Comeback Award",
-      desc: "Biggest second-half surge in attendance and SuccessWork.",
+      desc: "Biggest second-half surge in attendance and Activity.",
       unlocked: false,
       comingSoon: true
     },

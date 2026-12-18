@@ -98,8 +98,8 @@ export function openEditSessionModal(s, ctx) {
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold mb-1">SuccessWork Prompt</label>
-          <textarea id="editSessSw" rows="2" placeholder="SuccessWork prompt will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.successwork_prompt || "")}</textarea>
+          <label class="block text-xs font-bold mb-1">Activity Prompt</label>
+          <textarea id="editSessSw" rows="2" placeholder="Activity prompt will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.successwork_prompt || "")}</textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancelEditSessionBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
@@ -711,7 +711,7 @@ export async function openAdminSuccessWorkModal(ctx) {
       <div class="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h3 class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white">SuccessWork Submissions</h3>
+            <h3 class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white">Activity Submissions</h3>
             <span id="swReviewTotalBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Loading...</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Organized by Masterclass and Session (newest submissions first).</p>
@@ -746,7 +746,7 @@ export async function openAdminSuccessWorkModal(ctx) {
   }
   if (!data || !data.length) {
     if (totalBadge) totalBadge.textContent = "0 Total";
-    body.innerHTML = `<div class="p-8 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500">No SuccessWork submissions yet.</div>`;
+    body.innerHTML = `<div class="p-8 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-slate-500">No Activity submissions yet.</div>`;
     return;
   }
 
@@ -1197,7 +1197,7 @@ export function openActivityExportModal(ctx) {
       <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div class="min-w-0">
           <h3 class="text-base font-extrabold">Export Full Activity Ledger (CSV)</h3>
-          <p class="text-xs text-slate-600 dark:text-slate-400">Exports all sign-ups, logins, check-ins, full verbatim survey responses, SuccessWork uploads, point adjustments, and cohort updates.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Exports all sign-ups, logins, check-ins, full verbatim survey responses, Activity uploads, point adjustments, and cohort updates.</p>
         </div>
         <button type="button" id="closeExportCsvBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
       </div>
@@ -1411,7 +1411,7 @@ export async function loadAdminModuleCompletions(ctx) {
                         ${stepBadge(r.checked_in, "Check-In")}
                         ${stepBadge(r.workbook_downloaded, "Workbook")}
                         ${stepBadge(r.survey_done, "Survey")}
-                        ${stepBadge(r.successwork_done, "SuccessWork")}
+                        ${stepBadge(r.successwork_done, "Activity")}
                       </div>
                     </div>
 

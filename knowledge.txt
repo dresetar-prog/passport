@@ -4,8 +4,8 @@ KEYWORDS: points, score, earn, leaderboard, how many points, bonus
 A: You earn points across four activities:
 • Account Creation: +50 welcome points automatically upon signup.
 • Session Check In Survey: +100 points per session.
-• SuccessWork: +100 points per completed assignment.
-• On-Time SuccessWork Bonus: +50 extra points when submitted before the next weekly Masterclass begins.
+• Activity: +100 points per completed assignment.
+• On-Time Activity Bonus: +50 extra points when submitted before the next weekly Masterclass begins.
 ===
 Q: Why is the Submit button disabled on the Check In Survey?
 KEYWORDS: survey, submit button, disabled, 33 characters, 34 characters, check in, attendance
@@ -20,7 +20,7 @@ A: Passport Community Masterclass sessions meet on Tuesdays from 3:30 PM to 5:00
 ===
 Q: How do sessions unlock? Why is a future session locked?
 KEYWORDS: locked, unlock, countdown, prerequisite, future, session locked, open
-A: Each session's Session Survey and SuccessWork open as soon as that session starts (Tuesdays at 3:30 PM PT) and stay open until one week after the last session of the Masterclass. Before a session starts, its survey and SuccessWork buttons show the date they open. SuccessWork also requires completing that session's survey first.
+A: Each session's Session Survey and Activity open as soon as that session starts (Tuesdays at 3:30 PM PT) and stay open until one week after the last session of the Masterclass. Before a session starts, its survey and Activity buttons show the date they open. Activity also requires completing that session's survey first.
 ===
 Q: What are the five core growth pillars of Founders First CDC?
 KEYWORDS: pillars, growth pillars, operations, finance, sales, leadership, marketing, curriculum
@@ -31,7 +31,7 @@ KEYWORDS: badges, milestones, achievements, pioneer, ironclad, action taker
 A: Badges unlock automatically in your dashboard when you hit program milestones. Four badges are live now:
 • First Stamp: Check in to your very first Masterclass session.
 • 100-Point Club: Reach 100 cumulative points in the current Masterclass.
-• SuccessWork Executor: Submit on-time SuccessWork to capture the top weekly point tier.
+• Activity Executor: Submit on-time Activity to capture the top weekly point tier.
 • 3-Week Momentum: Attend and check in for 3 consecutive Masterclass sessions.
 Four more badges are coming soon: Weekly Top Executor, Most Improved (Weeks 5–8), Top Breakout Group, and Golden Passport.
 ===
