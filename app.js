@@ -777,8 +777,91 @@ function getFilteredAdminSessions(data) {
 
 const WELCOME_VIDEO_URL = "https://player.vimeo.com/video/1254314376?autopause=0&player_id=0&app_id=58479";
 
+
+function ensurePastCohortsButton(data) {
+  const rulesBtn = document.getElementById("openProgramRulesBtn");
+  if (!rulesBtn || !rulesBtn.parentElement) return;
+
+  const enrolled = Array.from(new Set([
+    data?.active_track,
+    ...(data?.assigned_tracks || [])
+  ].filter((t) => t && t !== "ALL"))).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+
+  const existingBtn = document.getElementById("openPastCohortsBtn");
+  if (enrolled.length <= 1) {
+    existingBtn?.remove();
+    return;
+  }
+
+  let btn = existingBtn;
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "openPastCohortsBtn";
+    btn.className = "px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition";
+    rulesBtn.parentElement.insertBefore(btn, rulesBtn);
+  }
+  btn.textContent = "Past Cohorts";
+  btn.onclick = () => openPastCohortsModal(data, enrolled);
+}
+
+function openPastCohortsModal(data, enrolled) {
+  let modal = document.getElementById("pastCohortsModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "pastCohortsModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4";
+    document.body.appendChild(modal);
+    wireModalDismiss(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Your Masterclasses</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Open materials, recordings, or badges from any cohort you joined.</p>
+        </div>
+        <button type="button" id="closePastCohortsBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
+      </div>
+      <div class="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        ${enrolled.map((t) => {
+          const isCurrent = t === data?.active_track;
+          return `
+            <div class="px-4 py-3 flex items-center justify-between gap-3 bg-white dark:bg-slate-900 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(t)}</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">${isCurrent ? "Currently viewing" : "Materials, videos & badges"}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="sessions" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurrent ? "bg-slate-100 dark:bg-slate-800 text-slate-500" : "bg-brand-charcoal dark:bg-amber-600 text-white"}">${isCurrent ? "Active" : "Open"}</button>
+                <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Badges</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+
+  document.getElementById("closePastCohortsBtn")?.addEventListener("click", () => modal.classList.add("hidden"));
+  modal.querySelectorAll("[data-pc-open]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const targetTrack = btn.getAttribute("data-pc-open");
+      const targetView = btn.getAttribute("data-pc-view") || "sessions";
+      modal.classList.add("hidden");
+      if (targetTrack && targetTrack !== data?.active_track) {
+        await loadDashboard(targetTrack);
+      }
+      switchMainView(targetView, window.__latestDashboardData || data);
+    });
+  });
+}
+
 function renderHomeView(data) {
   window.__latestDashboardData = data;
+  ensurePastCohortsButton(data);
   const host = document.getElementById("homeContainer");
   if (!host) return;
 
@@ -1502,34 +1585,6 @@ function renderSessions(sessions) {
   if (!container) return;
   container.className = "space-y-2.5";
   container.innerHTML = "";
-
-  const dash = (typeof latestDashboardData !== "undefined" && latestDashboardData) || window.__latestDashboardData || null;
-  const enrolledTracks = Array.from(new Set([
-    dash?.active_track,
-    ...(dash?.assigned_tracks || [])
-  ].filter((t) => t && t !== "ALL"))).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-
-  if (enrolledTracks.length > 1) {
-    const bar = document.createElement("div");
-    bar.className = "flex flex-wrap items-center gap-1.5 pb-1";
-    bar.innerHTML = `<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">Enrolled:</span>` +
-      enrolledTracks.map((t) => {
-        const isCurrent = t === dash?.active_track;
-        return `<button type="button" data-switch-track="${escapeHtml(t)}" class="px-3 py-1 rounded-full text-xs font-extrabold border transition ${
-          isCurrent
-            ? "bg-brand-charcoal dark:bg-amber-600 text-white border-brand-charcoal dark:border-amber-600"
-            : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400"
-        }">${escapeHtml(t)}</button>`;
-      }).join("");
-    bar.querySelectorAll("[data-switch-track]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const target = btn.getAttribute("data-switch-track");
-        if (!target || target === dash?.active_track) return;
-        await loadDashboard(target);
-      });
-    });
-    container.appendChild(bar);
-  }
   if (!window.__expandedSessions) window.__expandedSessions = new Set();
 
   (sessions || []).forEach((s) => {
