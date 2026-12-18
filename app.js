@@ -849,7 +849,7 @@ function getFilteredAdminSessions(data) {
   return all.filter((s) => s.track_label === adminTrackFilter);
 }
 
-const WELCOME_VIDEO_URL = "https://vimeo.com/1254314376/94976bfe64?share=copy&fl=sv&fe=ci";
+const WELCOME_VIDEO_URL = "https://player.vimeo.com/video/1254314376?autopause=0&player_id=0&app_id=58479";
 
 function renderHomeView(data) {
   const host = document.getElementById("homeContainer");
