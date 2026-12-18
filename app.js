@@ -849,7 +849,7 @@ function getFilteredAdminSessions(data) {
   return all.filter((s) => s.track_label === adminTrackFilter);
 }
 
-const WELCOME_VIDEO_URL = "https://player.vimeo.com/video/1249513816?autopause=0&player_id=0&app_id=58479";
+const WELCOME_VIDEO_URL = "https://player.vimeo.com/video/1254314376?h=94976bfe64&title=0&byline=0&portrait=0&autopause=0&player_id=0&app_id=58479";
 
 function renderHomeView(data) {
   const host = document.getElementById("homeContainer");
@@ -961,7 +961,7 @@ function renderHomeView(data) {
 
   document.getElementById("homeWatchWelcomeBtn")?.addEventListener("click", () => {
     openRecordingModal({
-      title: "Welcome to Passport Community — Quick Orientation",
+      title: "Founders First CDC: Getting Ready for 2027",
       recording_url: WELCOME_VIDEO_URL
     });
   });
