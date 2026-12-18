@@ -869,13 +869,30 @@ function openPastCohortsModal(data, enrolled) {
     btn.addEventListener("click", async () => {
       const targetTrack = btn.getAttribute("data-pc-open");
       const targetView = btn.getAttribute("data-pc-view") || "sessions";
-      modal.classList.add("hidden");
-      if (targetTrack && targetTrack !== data?.active_track) {
-        await loadDashboard(targetTrack);
+      btn.disabled = true;
+      btn.textContent = "Loading...";
+      try {
+        if (targetTrack && targetTrack !== (data?.active_track || window.__latestDashboardData?.active_track)) {
+          if (typeof loadDashboard === "function") {
+            await loadDashboard(targetTrack);
+          }
+        }
+        modal.classList.add("hidden");
+        const viewId = targetView === "badges" ? "badges" : "sessions";
+        if (typeof switchMainView === "function") {
+          switchMainView(viewId, window.__latestDashboardData || data);
+        } else {
+          const navBtn = document.querySelector(`[data-tab="${viewId}"], #tab-${viewId}, [data-view="${viewId}"]`);
+          navBtn?.click();
+        }
+      } catch (err) {
+        console.error("[Past Cohorts] Switch failed:", err);
+        btn.disabled = false;
+        btn.textContent = targetView === "badges" ? "Badges" : "Open";
+        if (typeof showToast === "function") showToast("Could not switch cohort: " + (err?.message || err), true);
       }
-      switchMainView(targetView, window.__latestDashboardData || data);
     });
-  });
+  }););
 }
 
 function renderHomeView(data) {
