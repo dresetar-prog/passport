@@ -358,6 +358,20 @@ function renderHeroModuleCompletionTracker(data) {
 document.addEventListener("DOMContentLoaded", async () => {
   setupModalsAndInputs();
   setupKnowledgeChatWidget();
+
+  document.getElementById("openPastCohortsBtn")?.addEventListener("click", () => {
+    const state = (typeof dashboardState !== "undefined" && dashboardState) || window.__latestDashboardData || {};
+    const enrolled = Array.from(new Set([
+      state?.active_track,
+      ...(state?.assigned_tracks || []),
+      "Masterclass 5",
+      "Masterclass 4"
+    ].filter((t) => t && t !== "ALL"))).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    if (typeof openPastCohortsModal === "function") {
+      openPastCohortsModal(state, enrolled);
+    }
+  });
+
   wireModalDismiss(document.getElementById("surveyModal"));
   wireModalDismiss(document.getElementById("successWorkModal"));
   wireModalDismiss(document.getElementById("programRulesModal"));
