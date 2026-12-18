@@ -1487,3 +1487,97 @@ export async function loadAdminModuleCompletions(ctx) {
 
   renderMatrix();
 }
+
+export async function openAdminAuditExportModal(ctx) {
+  const { supabase, escapeHtml, wireModalDismiss } = ctx;
+  let modal = document.getElementById("adminAuditExportModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "adminAuditExportModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4";
+    document.body.appendChild(modal);
+    wireModalDismiss(modal);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const thirtyAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+
+  modal.innerHTML = `
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Export Activity Audit (CSV)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Includes accounts created, logins, Zoom clicks, check-ins, downloads, surveys, Activities, and points.</p>
+        </div>
+        <button type="button" id="closeAuditExportBtn" class="text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700">Close</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold mb-1">Start Date</label>
+          <input id="auditStartDate" type="date" value="${escapeHtml(thirtyAgo)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">End Date</label>
+          <input id="auditEndDate" type="date" value="${escapeHtml(today)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+        </div>
+      </div>
+      <p id="auditExportStatus" class="text-xs text-slate-500 min-h-[1rem]"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="cancelAuditExportBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700">Cancel</button>
+        <button type="button" id="runAuditExportBtn" class="text-xs font-extrabold px-4 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white">Download CSV</button>
+      </div>
+    </div>
+  `;
+  modal.classList.remove("hidden");
+
+  const close = () => modal.classList.add("hidden");
+  document.getElementById("closeAuditExportBtn")?.addEventListener("click", close);
+  document.getElementById("cancelAuditExportBtn")?.addEventListener("click", close);
+
+  document.getElementById("runAuditExportBtn")?.addEventListener("click", async () => {
+    const startVal = document.getElementById("auditStartDate")?.value;
+    const endVal = document.getElementById("auditEndDate")?.value;
+    const statusEl = document.getElementById("auditExportStatus");
+    const runBtn = document.getElementById("runAuditExportBtn");
+    if (!startVal || !endVal) {
+      statusEl.textContent = "Please choose both a start and end date.";
+      return;
+    }
+    runBtn.disabled = true;
+    statusEl.textContent = "Generating audit report...";
+    try {
+      const startIso = new Date(startVal + "T00:00:00Z").toISOString();
+      const endIso = new Date(endVal + "T23:59:59Z").toISOString();
+      const { data, error } = await supabase.rpc("admin_export_activity_audit", {
+        p_start_date: startIso,
+        p_end_date: endIso
+      });
+      if (error) throw error;
+      if (!data || !data.length) {
+        statusEl.textContent = "No activity found between those dates.";
+        runBtn.disabled = false;
+        return;
+      }
+      const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const headers = ["Event Time", "Event Type", "Company", "Email", "Cohort", "Session ID", "Session Title", "Points Awarded", "Details"];
+      const rows = data.map((r) => [
+        r.event_time, r.event_type, r.company_alias, r.email, r.track_label,
+        r.session_id, r.session_title, r.points_awarded, r.details
+      ].map(csvCell).join(","));
+      const csv = [headers.map(csvCell).join(","), ...rows].join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `passport-activity-audit-${startVal}-to-${endVal}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      statusEl.textContent = `Downloaded ${data.length} records!`;
+    } catch (err) {
+      statusEl.textContent = err.message || "Export failed.";
+    } finally {
+      runBtn.disabled = false;
+    }
+  });
+}

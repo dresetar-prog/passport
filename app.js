@@ -849,7 +849,7 @@ function getFilteredAdminSessions(data) {
   return all.filter((s) => s.track_label === adminTrackFilter);
 }
 
-const WELCOME_VIDEO_URL = "https://player.vimeo.com/video/1254314376?h=94976bfe64&title=0&byline=0&portrait=0&autopause=0&player_id=0&app_id=58479";
+const WELCOME_VIDEO_URL = "https://vimeo.com/1254314376/94976bfe64?share=copy&fl=sv&fe=ci";
 
 function renderHomeView(data) {
   const host = document.getElementById("homeContainer");
@@ -1171,7 +1171,8 @@ function setupTopNavigationAndAdmin(data) {
           <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
           <button type="button" id="reloadAdminRosterBtn" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
           <button type="button" id="adminBulkEnrollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
-          <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Review Activity</button>
+          <button type="button" id="adminAuditExportBtn" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold hover:bg-slate-50 dark:hover:bg-slate-700 transition">Export Audit CSV</button>
+          <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Activity Submissions</button>
           <button type="button" id="adminExportCsvBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Activity CSV</button>
         </form>
       </div>
@@ -1425,9 +1426,10 @@ function toEmbedVideoUrl(rawUrl) {
   const url = String(rawUrl || "").trim();
   if (!url) return "";
   if (url.includes("player.vimeo.com/video/")) return url;
-  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)(?:\/([a-f0-9]+))?/i);
   if (vimeoMatch) {
-    return `https://player.vimeo.com/video/${vimeoMatch[1]}?autopause=0&player_id=0&app_id=58479`;
+    const hashParam = vimeoMatch[2] ? `h=${vimeoMatch[2]}&` : "";
+    return `https://player.vimeo.com/video/${vimeoMatch[1]}?${hashParam}title=0&byline=0&portrait=0&autopause=0&player_id=0&app_id=58479`;
   }
   return "";
 }
