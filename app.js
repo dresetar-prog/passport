@@ -793,6 +793,7 @@ function ensurePastCohortsButton(data) {
 
   const existingBtn = document.getElementById("openPastCohortsBtn");
   if (enrolled.length <= 1) {
+    // Only hide if truly 1 cohort across both data & dashboardState
     existingBtn?.remove();
     return;
   }
@@ -1430,7 +1431,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
         : `<button type="button" id="bannerCheckInBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In to Workshop</button>`
       }
       ${liveSession.survey_open && !liveSession.survey_done
-        ? `<button type="button" id="bannerSurveyBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm">Take Session Survey</button>`
+        ? `<button type="button" id="bannerSurveyBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm">Take ${hasSurvey ? "Survey Submitted ✓" : "Session Survey"}</button>`
         : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 text-slate-400 cursor-not-allowed">Session Survey</button>`
       }
     </div>
