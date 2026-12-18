@@ -669,80 +669,6 @@ function renderAllProfileAccordions(data) {
     badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
     bodyEl: pinBody
   }));
-
-  // 5. Weekly Cash and Hiring Log (Collapsed)
-  const sessions = [...(data?.sessions || [])].sort(
-    (a, b) => (a.session_number || 0) - (b.session_number || 0)
-  );
-  const momentumMap = getPrivateMomentumMap();
-  let cashUpWeeks = 0;
-  let totalNewHires = 0;
-
-  const sessionBars = sessions.map((s, idx) => {
-    const m = momentumMap[s.id] || null;
-    const pts = (s.survey_done ? 100 : 0) + (s.successwork_done ? 100 : 0);
-    if (m?.cash_trend === "higher") cashUpWeeks += 1;
-    if (m?.new_hires > 0) totalNewHires += Number(m.new_hires);
-
-    const barHeight = pts >= 200 ? "h-12" : pts >= 100 ? "h-7" : "h-2.5";
-    const barColor =
-      m?.cash_trend === "higher"
-        ? "bg-emerald-500"
-        : pts >= 100
-          ? "bg-amber-500"
-          : "bg-slate-200 dark:bg-slate-700";
-
-    const statusLabel =
-      m?.cash_trend === "higher"
-        ? "Cash Up"
-        : m?.cash_trend === "same"
-          ? "Cash Same"
-          : m?.cash_trend === "lower"
-            ? "Cash Down"
-            : m?.cash_trend === "none"
-              ? "No Cash"
-              : s.survey_done
-                ? "Survey Done"
-                : "Not Reported";
-
-    const sessNum = s.session_number || idx + 1;
-    return `
-      <div class="flex flex-col items-center gap-1 min-w-0">
-        <div class="w-full h-14 flex items-end justify-center bg-slate-50 dark:bg-slate-800/60 rounded-lg p-1.5">
-          <div class="w-full max-w-[28px] ${barHeight} ${barColor} rounded-md transition-all" title="Session ${sessNum}: ${statusLabel}"></div>
-        </div>
-        <span class="text-[10px] font-extrabold text-slate-700 dark:text-slate-300">Session ${sessNum}</span>
-        <span class="text-[9px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-full">${escapeHtml(statusLabel)}</span>
-      </div>
-    `;
-  }).join("");
-
-  const cashBody = document.createElement("div");
-  cashBody.className = "space-y-4";
-  cashBody.innerHTML = `
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <p class="text-xs text-slate-600 dark:text-slate-400">Updates automatically when you submit each session's check-in survey.</p>
-      <div class="flex flex-wrap items-center gap-2 shrink-0 text-xs">
-        <span class="px-2.5 py-1 rounded-lg font-extrabold bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-          ${cashUpWeeks} Week${cashUpWeeks === 1 ? "" : "s"} Cash Up
-        </span>
-        <span class="px-2.5 py-1 rounded-lg font-extrabold bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-          ${totalNewHires} Full-Time Hire${totalNewHires === 1 ? "" : "s"}
-        </span>
-      </div>
-    </div>
-    <div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
-      ${sessionBars}
-    </div>
-  `;
-  wrap.appendChild(buildProfileAccordionItem({
-    key: "cashlog",
-    title: "Weekly Cash and Hiring Log",
-    subtitle: "Private log of the weekly cash and hires you report in surveys.",
-    badgeText: "Only You",
-    badgeClass: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    bodyEl: cashBody
-  }));
 }
 async function loadAuthenticatedDashboard() {
   const sb = await ensureSupabase();
@@ -852,6 +778,7 @@ function getFilteredAdminSessions(data) {
 const WELCOME_VIDEO_URL = "https://player.vimeo.com/video/1254314376?autopause=0&player_id=0&app_id=58479";
 
 function renderHomeView(data) {
+  window.__latestDashboardData = data;
   const host = document.getElementById("homeContainer");
   if (!host) return;
 
@@ -1575,6 +1502,34 @@ function renderSessions(sessions) {
   if (!container) return;
   container.className = "space-y-2.5";
   container.innerHTML = "";
+
+  const dash = (typeof latestDashboardData !== "undefined" && latestDashboardData) || window.__latestDashboardData || null;
+  const enrolledTracks = Array.from(new Set([
+    dash?.active_track,
+    ...(dash?.assigned_tracks || [])
+  ].filter((t) => t && t !== "ALL"))).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+
+  if (enrolledTracks.length > 1) {
+    const bar = document.createElement("div");
+    bar.className = "flex flex-wrap items-center gap-1.5 pb-1";
+    bar.innerHTML = `<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">Enrolled:</span>` +
+      enrolledTracks.map((t) => {
+        const isCurrent = t === dash?.active_track;
+        return `<button type="button" data-switch-track="${escapeHtml(t)}" class="px-3 py-1 rounded-full text-xs font-extrabold border transition ${
+          isCurrent
+            ? "bg-brand-charcoal dark:bg-amber-600 text-white border-brand-charcoal dark:border-amber-600"
+            : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400"
+        }">${escapeHtml(t)}</button>`;
+      }).join("");
+    bar.querySelectorAll("[data-switch-track]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const target = btn.getAttribute("data-switch-track");
+        if (!target || target === dash?.active_track) return;
+        await loadDashboard(target);
+      });
+    });
+    container.appendChild(bar);
+  }
   if (!window.__expandedSessions) window.__expandedSessions = new Set();
 
   (sessions || []).forEach((s) => {
