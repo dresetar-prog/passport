@@ -1066,7 +1066,7 @@ async function loadAuthenticatedDashboard() {
     savedView = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY) || "home";
   } catch (_e) {}
   if (savedView === "admin" && !data.is_admin) savedView = "home";
-  renderHomeView(data); if (typeof injectHomeFiveSteps === 'function') injectHomeFiveSteps();
+  renderHomeView(data); /* duplicate 5-step card removed in favor of single unified session bar */
   switchMainView(savedView, data);
 }
 
@@ -1290,104 +1290,104 @@ function injectHomeFiveSteps() {
   host.prepend(card);
 }
 function renderHomeView(data) {
-  window.__latestDashboardData = data;
-  ensurePastCohortsButton(data);
   const host = document.getElementById("homeContainer");
   if (!host) return;
 
-  const standings = data?.standings || [];
-  const me = standings.find((s) => s.is_me) || {};
-  const companyName = String(data?.alias || me.company_name || "Founder").replace(/^@+/, "").trim();
-  const points = Number(me.score ?? 50);
-  const rankText = me.rank ? `#${me.rank} of ${standings.length}` : "Unranked";
+  const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const sessions = Array.isArray(data?.sessions) ? [...data.sessions].sort((a, b) => new Date(a.starts_at || 0) - new Date(b.starts_at || 0)) : [];
+  const lb = Array.isArray(data?.leaderboard) ? data.leaderboard : (Array.isArray(data?.standings) ? data.standings : []);
+  const cohortLabel = String(data?.cohort?.name || data?.cohort_name || "Masterclass 5").trim();
 
-  const enrolledTracks = Array.from(new Set([
-    data?.active_track,
-    ...(data?.assigned_tracks || [])
-  ].filter((t) => t && t !== "ALL")));
+  const now = new Date();
+  const focus =
+    sessions.find((s) => {
+      if (!s.starts_at) return false;
+      const st = new Date(s.starts_at).getTime();
+      const en = s.ends_at ? new Date(s.ends_at).getTime() : st + 90 * 60 * 1000;
+      return now.getTime() >= st - 15 * 60 * 1000 && now.getTime() <= en + 15 * 60 * 1000;
+    }) ||
+    sessions.find((s) => s.starts_at && new Date(s.starts_at) >= now) ||
+    sessions[0] ||
+    null;
 
-  const sessions = [...(data?.sessions || [])].sort(
-    (a, b) => (a.session_number || 0) - (b.session_number || 0)
-  );
-  const totalSessions = sessions.length || 8;
-  const completedSessions = sessions.filter((s) => Boolean(s.survey_done)).length;
-  const pct = totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0;
+  const focusTopic = focus
+    ? String(focus.title || focus.name || "Next Session").replace(/^Passport Community Masterclass\s*\d*\s*:\s*/i, "").trim()
+    : "No sessions scheduled";
+  const focusDate = focus?.starts_at
+    ? new Date(focus.starts_at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+    : "Date TBA";
+  const focusTime = focus?.starts_at
+    ? new Date(focus.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : "";
+  const isLiveNow = (() => {
+    if (!focus?.starts_at) return false;
+    const st = new Date(focus.starts_at).getTime();
+    const en = focus.ends_at ? new Date(focus.ends_at).getTime() : st + 90 * 60 * 1000;
+    return now.getTime() >= st - 15 * 60 * 1000 && now.getTime() <= en + 15 * 60 * 1000;
+  })();
 
-  const focusSession = data?.live_session || data?.next_session || sessions[0] || null;
-  const focusTitle = focusSession
-    ? String(focusSession.title || "").replace(/^Passport Community\s+/i, "")
-    : `${data?.active_track || "Masterclass"} — No upcoming session`;
-  const focusTime = focusSession?.starts_at ? formatSessionStartPT(focusSession.starts_at) : "Schedule pending";
-  const isLive = Boolean(data?.live_session);
+  const statusLabel = isLiveNow ? "Live Now" : (focus?.starts_at && new Date(focus.starts_at) < now ? "Past" : "Upcoming");
+  const statusCls = isLiveNow
+    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+    : "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300";
+
+  const memberCardsHtml = lb.length
+    ? lb.map((row) => {
+        const cleanName = String(row.full_name || row.company_name || row.alias || "Founder").replace(/^@+/, "").trim();
+        const cleanCompany = String(row.company_name || row.alias || "").replace(/^@+/, "").trim();
+        const pts = Number(row.score ?? row.total_points ?? row.points ?? 0);
+        const avatar = typeof renderAvatarCircle === "function"
+          ? renderAvatarCircle(row.avatar_url || "", cleanName, "w-14 h-14 text-base mx-auto")
+          : `<div class="w-14 h-14 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-base font-extrabold text-slate-700 dark:text-slate-200 mx-auto">${esc((cleanName || "F")[0].toUpperCase())}</div>`;
+        return `
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition">
+            ${avatar}
+            <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-3 truncate">${esc(cleanName)}</div>
+            ${cleanCompany && cleanCompany.toLowerCase() !== cleanName.toLowerCase()
+              ? `<div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">${esc(cleanCompany)}</div>`
+              : `<div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${esc(cohortLabel)}</div>`
+            }
+            <div class="mt-2.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${pts} pts</div>
+          </div>
+        `;
+      }).join("")
+    : `<p class="text-xs text-slate-500 col-span-full py-4">No cohort members yet.</p>`;
 
   host.innerHTML = `
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-      <div class="flex items-center gap-4 min-w-0">
-        ${renderAvatarCircle(me.avatar_url, companyName, "w-14 h-14 text-lg")}
-        <div class="min-w-0 space-y-1">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Passport Community</div>
-          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-brand-charcoal dark:text-white truncate">${escapeHtml(companyName)}</h2>
-          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            ${enrolledTracks.map((t) => `<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${escapeHtml(t)}</span>`).join("")}
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex items-center gap-2 text-[11px] font-bold">
+            <span class="px-2 py-0.5 rounded-full ${statusCls}">${esc(statusLabel)}</span>
+            <span class="text-slate-500 dark:text-slate-400">${esc(focusDate)}${focusTime ? ` · ${esc(focusTime)}` : ""}</span>
           </div>
+          <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white truncate">${esc(focusTopic)}</h2>
         </div>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="homeWatchWelcomeBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-extrabold transition">
-          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-600 text-white text-[10px]">&#9654;</span>
-          <span>Start Here: Welcome</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-2 gap-3 sm:gap-4">
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1">
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Points</div>
-        <div class="text-2xl font-extrabold tabular-nums text-amber-700 dark:text-amber-400">${points.toLocaleString()}</div>
-        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Rank: ${escapeHtml(rankText)}</div>
-      </div>
-
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-1.5">
-        <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Progress</div>
-        <div class="text-2xl font-extrabold tabular-nums text-brand-charcoal dark:text-white">${completedSessions} / ${totalSessions}</div>
-        <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-          <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${pct}%"></div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="homeGoSessionsBtn" class="px-4 py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white text-xs font-extrabold transition">Open Masterclass</button>
+          <button type="button" id="homeGoLeaderboardBtn" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">View Standings</button>
         </div>
       </div>
     </div>
 
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
-      <div class="space-y-1.5 min-w-0">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-0.5 rounded-full ${isLive ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}">
-            ${isLive ? "Live / Active Now" : "Next Session"}
-          </span>
-          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(focusTime)}</span>
-        </div>
-        <h3 class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white truncate">${escapeHtml(focusTitle)}</h3>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Check in, submit your session survey, upload your Activity, or watch the recording.</p>
+    <div class="space-y-3">
+      <div class="flex items-center justify-between gap-2 px-1">
+        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Cohort Directory</h3>
+        <span class="text-[11px] font-semibold text-slate-500">${lb.length} ${lb.length === 1 ? "Member" : "Members"}</span>
       </div>
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
-        ${focusSession?.zoom_join_url
-          ? `<a href="${escapeHtml(focusSession.zoom_join_url)}" target="_blank" rel="noopener" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">Join Zoom</a>`
-          : ""
-        }
-        <button type="button" id="homeGoSessionsBtn" class="px-4 py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white text-xs font-extrabold transition">Open Masterclass</button>
-        <button type="button" id="homeGoLeaderboardBtn" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">View Standings</button>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+        ${memberCardsHtml}
       </div>
     </div>
   `;
 
-  document.getElementById("homeWatchWelcomeBtn")?.addEventListener("click", () => {
-    openRecordingModal({
-      title: "Founders First CDC: Getting Ready for 2027",
-      recording_url: WELCOME_VIDEO_URL
-    });
+  host.querySelector("#homeGoSessionsBtn")?.addEventListener("click", () => {
+    document.querySelector('[data-tab="sessions"]')?.click();
   });
-  document.getElementById("homeGoSessionsBtn")?.addEventListener("click", () => switchMainView("sessions", data));
-  document.getElementById("homeGoLeaderboardBtn")?.addEventListener("click", () => switchMainView("leaderboard", data));
+  host.querySelector("#homeGoLeaderboardBtn")?.addEventListener("click", () => {
+    document.querySelector('[data-tab="leaderboard"]')?.click();
+  });
 }
-
 function switchMainView(viewName, data) {
   const panels = {
     home: "homePanel",
@@ -1436,7 +1436,7 @@ function switchMainView(viewName, data) {
   });
 
   if (effectiveViewName === "home" && data) {
-    renderHomeView(data); if (typeof injectHomeFiveSteps === 'function') injectHomeFiveSteps();
+    renderHomeView(data); /* duplicate 5-step card removed in favor of single unified session bar */
   } else if (effectiveViewName === "sessions" && data) {
     renderSessions(data.sessions || []);
   } else if (isAdminView && data) {
