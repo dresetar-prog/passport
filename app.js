@@ -486,7 +486,9 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
   const companyName = String(data?.alias || meRow.company_name || meRow.business_name || "Founder").replace(/^@+/, "").trim();
   const displayName = String(meRow.full_name || meRow.name || companyName || "Founder").trim();
   const avatarUrl = meRow.avatar_url || data?.avatar_url || "";
-  const totalPoints = Number(meRow.total_points ?? meRow.points ?? data?.points ?? data?.stats?.total_points ?? 0);
+  const _hdrPtsMatch = (document.body.innerText || "").match(/Points:\s*(\d+)/i);
+  const _hdrPts = _hdrPtsMatch ? Number(_hdrPtsMatch[1]) : 0;
+  const totalPoints = Number(meRow.score ?? meRow.total_points ?? meRow.points ?? data?.total_points ?? data?.points ?? data?.stats?.total_points ?? _hdrPts ?? 0);
   const cohortLabel = String(data?.cohort?.name || data?.cohort_name || "Masterclass 5").trim();
   const cohorts = Array.isArray(data?.cohorts) ? data.cohorts : (Array.isArray(data?.enrolled_cohorts) ? data.enrolled_cohorts : []);
   const cohortCount = Math.max(1, cohorts.length);
@@ -506,7 +508,8 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
     return "Upcoming";
   };
 
-  const completedCount = sessions.filter(isCompleted).length;
+  const _hdrSessMatch = (document.body.innerText || "").match(/Sessions:\s*(\d+)\s*\/\s*(\d+)/i);
+  const completedCount = Math.max(sessions.filter(isCompleted).length, _hdrSessMatch ? Number(_hdrSessMatch[1]) : 0);
   const totalSessionCount = sessions.length || 8;
   const sortedSessions = [...sessions].sort((a, b) => new Date(a.starts_at || 0) - new Date(b.starts_at || 0));
 
@@ -552,6 +555,7 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
       </div>
       <div class="px-5 border-t border-slate-100 dark:border-slate-800 flex gap-6 text-sm font-bold">
         <button type="button" data-rr-tab="calendar" class="rr-tab-btn py-3 border-b-2 border-red-600 text-red-600 dark:text-red-400">Calendar</button>
+        <button type="button" data-rr-tab="badges" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Badges</button>
         <button type="button" data-rr-tab="settings" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Settings</button>
       </div>
     </div>
@@ -596,6 +600,31 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
       </div>
     </div>
   `;
+
+  const badgesTabPanel = document.createElement("div");
+  badgesTabPanel.className = "rr-tab-panel rr-badges-panel hidden";
+  const liveBadgesGridWrap = document.getElementById("badgesGridWrap");
+  const liveBadgesGrid = document.getElementById("badgesGrid");
+  const liveBadgesCount = document.getElementById("badgesEarnedCount");
+  badgesTabPanel.innerHTML = `
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Badges</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Earned awards from completed sessions.</p>
+        </div>
+        <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${esc(liveBadgesCount ? liveBadgesCount.textContent : "0 / 8 Unlocked")}</span>
+      </div>
+      <div id="rrBadgesMount" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </div>
+  `;
+  shell.appendChild(badgesTabPanel);
+  const rrBadgesMount = badgesTabPanel.querySelector("#rrBadgesMount");
+  if (liveBadgesGrid && rrBadgesMount) {
+    rrBadgesMount.innerHTML = liveBadgesGrid.innerHTML;
+  } else if (liveBadgesGridWrap && rrBadgesMount) {
+    rrBadgesMount.innerHTML = liveBadgesGridWrap.innerHTML;
+  }
 
   panel.insertBefore(shell, accordionsWrap);
 
@@ -701,11 +730,20 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
 
   // Wire sub-tabs (Calendar default, Settings keeps all 5 existing collapsed accordions)
   const calPanel = shell.querySelector(".rr-calendar-panel");
+  const bdgPanel = shell.querySelector(".rr-badges-panel");
   const tabBtns = shell.querySelectorAll(".rr-tab-btn");
   const setTab = (mode) => {
     const isCal = mode === "calendar";
+    const isBadges = mode === "badges";
+    const isSettings = mode === "settings";
     calPanel.classList.toggle("hidden", !isCal);
-    accordionsWrap.classList.toggle("hidden", isCal);
+    if (bdgPanel) bdgPanel.classList.toggle("hidden", !isBadges);
+    accordionsWrap.classList.toggle("hidden", !isSettings);
+    if (isBadges) {
+      const srcGrid = document.getElementById("badgesGrid");
+      const dstGrid = shell.querySelector("#rrBadgesMount");
+      if (srcGrid && dstGrid) dstGrid.innerHTML = srcGrid.innerHTML;
+    }
     tabBtns.forEach((b) => {
       const active = b.dataset.rrTab === mode;
       b.classList.toggle("border-red-600", active);
@@ -1028,7 +1066,7 @@ async function loadAuthenticatedDashboard() {
     savedView = sessionStorage.getItem(ACTIVE_VIEW_STORAGE_KEY) || "home";
   } catch (_e) {}
   if (savedView === "admin" && !data.is_admin) savedView = "home";
-  renderHomeView(data);
+  renderHomeView(data); if (typeof injectHomeFiveSteps === 'function') injectHomeFiveSteps();
   switchMainView(savedView, data);
 }
 
@@ -1210,6 +1248,47 @@ function openPastCohortsModal(data, enrolled) {
   renderCohortList();
 }
 
+function injectHomeFiveSteps() {
+  const host = document.getElementById("homeContainer");
+  if (!host || document.getElementById("homeFiveStepsCard")) return;
+  const card = document.createElement("div");
+  card.id = "homeFiveStepsCard";
+  card.className = "rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm";
+  card.innerHTML = `
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Your 5 Session Steps</h2>
+      <span class="text-[11px] font-semibold text-slate-500">One step at a time</span>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+      <div class="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
+        <div class="text-[10px] font-extrabold text-red-600 dark:text-red-400">STEP 1</div>
+        <div class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">Get Materials</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Always open once posted</div>
+      </div>
+      <div class="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
+        <div class="text-[10px] font-extrabold text-slate-500">STEP 2</div>
+        <div class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">Check In</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">15 min pre to 15 min post</div>
+      </div>
+      <div class="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
+        <div class="text-[10px] font-extrabold text-slate-500">STEP 3</div>
+        <div class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">Activity Work</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Open until Session 8</div>
+      </div>
+      <div class="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
+        <div class="text-[10px] font-extrabold text-slate-500">STEP 4</div>
+        <div class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">Take Survey</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Open until Session 8</div>
+      </div>
+      <div class="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
+        <div class="text-[10px] font-extrabold text-slate-500">STEP 5</div>
+        <div class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">Watch Replay</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Always open once posted</div>
+      </div>
+    </div>
+  `;
+  host.prepend(card);
+}
 function renderHomeView(data) {
   window.__latestDashboardData = data;
   ensurePastCohortsButton(data);
@@ -1357,7 +1436,7 @@ function switchMainView(viewName, data) {
   });
 
   if (effectiveViewName === "home" && data) {
-    renderHomeView(data);
+    renderHomeView(data); if (typeof injectHomeFiveSteps === 'function') injectHomeFiveSteps();
   } else if (effectiveViewName === "sessions" && data) {
     renderSessions(data.sessions || []);
   } else if (isAdminView && data) {
