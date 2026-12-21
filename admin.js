@@ -1,4 +1,4 @@
-export function toLocalDatetimeInputValue(isoStr) {
+﻿export function toLocalDatetimeInputValue(isoStr) {
   const d = new Date(isoStr);
   const pad = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -99,7 +99,7 @@ export function openEditSessionModal(s, ctx) {
         </div>
         <div>
           <label class="block text-xs font-bold mb-1">Activity Prompt</label>
-          <textarea id="editSessSw" rows="2" placeholder="Activity prompt will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.successwork_prompt || "")}</textarea>
+          <textarea id="editSessSw" rows="2" placeholder="Activity prompt will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.activity_work_prompt || "")}</textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancelEditSessionBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
@@ -146,7 +146,7 @@ export function openEditSessionModal(s, ctx) {
         p_starts_at: startsIso,
         p_ends_at: endsIso,
         p_zoom_join_url: document.getElementById("editSessZoom").value.trim(),
-        p_successwork_prompt: document.getElementById("editSessSw").value.trim(),
+        p_activity_work_prompt: document.getElementById("editSessSw").value.trim(),
         p_description: document.getElementById("editSessDesc").value.trim(),
         p_slides_pdf_url: slidesUrl,
         p_workbook_pdf_url: workbookUrl,
@@ -694,7 +694,7 @@ export function openDirectMessageModal(userId, alias, email, hasSms, ctx) {
   };
 }
 
-export async function openAdminSuccessWorkModal(ctx) {
+export async function openAdminActivityWorkModal(ctx) {
   const { supabase, escapeHtml, wireModalDismiss } = ctx;
   let modal = document.getElementById("adminSwReviewModal");
   if (!modal) {
@@ -738,7 +738,7 @@ export async function openAdminSuccessWorkModal(ctx) {
   const trackSel = document.getElementById("swReviewTrackFilter");
   const sessionSel = document.getElementById("swReviewSessionFilter");
 
-  const { data, error } = await supabase.rpc("admin_list_successwork_submissions");
+  const { data, error } = await supabase.rpc("admin_list_activity_work_submissions");
   if (error) {
     if (totalBadge) totalBadge.textContent = "Error";
     body.innerHTML = `<p class="text-red-600 font-semibold">${escapeHtml(error.message)}</p>`;
@@ -766,7 +766,7 @@ export async function openAdminSuccessWorkModal(ctx) {
   const enriched = await Promise.all(data.map(async (item) => {
     let signedUrl = "";
     if (item.storage_path) {
-      const { data: signed } = await supabase.storage.from("cohort-successwork").createSignedUrl(item.storage_path, 3600);
+      const { data: signed } = await supabase.storage.from("cohort-activity-work").createSignedUrl(item.storage_path, 3600);
       if (signed?.signedUrl) signedUrl = signed.signedUrl;
     }
     const ts = item.created_at || item.submitted_at || "";
@@ -1394,7 +1394,7 @@ export async function loadAdminModuleCompletions(ctx) {
           ${filtered.length === 0
             ? `<div class="p-4 text-xs text-slate-600 dark:text-slate-400">No module records match your current filter.</div>`
             : filtered.map((r) => {
-                const count = [r.zoom_joined, r.checked_in, r.workbook_downloaded, r.survey_done, r.successwork_done].filter(Boolean).length;
+                const count = [r.zoom_joined, r.checked_in, r.workbook_downloaded, r.survey_done, r.activity_work_done].filter(Boolean).length;
                 const isDone = Boolean(r.completed_at);
                 const cleanSess = String(r.session_title || "").replace(/^Passport Community\s+/i, "");
                 return `
@@ -1411,7 +1411,7 @@ export async function loadAdminModuleCompletions(ctx) {
                         ${stepBadge(r.checked_in, "Check-In")}
                         ${stepBadge(r.workbook_downloaded, "Workbook")}
                         ${stepBadge(r.survey_done, "Survey")}
-                        ${stepBadge(r.successwork_done, "Activity")}
+                        ${stepBadge(r.activity_work_done, "Activity")}
                       </div>
                     </div>
 

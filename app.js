@@ -149,7 +149,7 @@ function getModuleFiveStepState(session) {
   const checkInDone = Boolean(session.checked_in || session.checked_in_live);
   const workbookDone = Boolean(session.workbook_downloaded || eng.workbook_downloaded);
   const surveyDone = Boolean(session.survey_done);
-  const swDone = Boolean(session.successwork_done);
+  const swDone = Boolean(session.activity_work_done);
 
   const steps = [
     { key: "zoom", label: "Zoom", done: zoomDone },
@@ -162,7 +162,7 @@ function getModuleFiveStepState(session) {
   return { steps, completedCount, isFullComplete: completedCount === 5 };
 }
 
-function getSuccessWorkDueLabel(session) {
+function getActivityWorkDueLabel(session) {
   const baseDate = session.next_starts_at
     ? new Date(new Date(session.next_starts_at).getTime() - 24 * 60 * 60 * 1000)
     : new Date(new Date(session.starts_at).getTime() + 6 * 24 * 60 * 60 * 1000);
@@ -273,7 +273,7 @@ function renderHeroModuleCompletionTracker(data) {
     sessions.find((s) => s.checkin_open) ||
     sessions.find((s) => {
       const w = getSessionWindowFor(s);
-      return w.state === "open" && (!s.survey_done || !s.successwork_done);
+      return w.state === "open" && (!s.survey_done || !s.activity_work_done);
     }) ||
     sessions.find((s) => getSessionWindowFor(s).state === "upcoming") ||
     sessions[sessions.length - 1];
@@ -301,7 +301,7 @@ function renderHeroModuleCompletionTracker(data) {
     nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="checkin" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">Check In Now</button>`;
   } else if (win.state === "open" && !focusSession.survey_done) {
     nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="survey" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-brand-charcoal dark:bg-amber-600 text-white transition">Take Survey (+100 pts)</button>`;
-  } else if (win.state === "open" && !focusSession.successwork_done) {
+  } else if (win.state === "open" && !focusSession.activity_work_done) {
     nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="sw" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition">Submit Activity (+100 pts)</button>`;
   } else if (focusSession.workbook_pdf_url && win.state === "open" && !steps[2].done) {
     nextActionHtml = `<a id="heroTrackerWorkbookLink" href="${escapeHtml(focusSession.workbook_pdf_url)}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">Download Workbook</a>`;
@@ -345,7 +345,7 @@ function renderHeroModuleCompletionTracker(data) {
     const act = e.currentTarget.getAttribute("data-action");
     if (act === "checkin") handleLiveCheckIn(focusSession.id);
     else if (act === "survey") openSurveyModal(focusSession);
-    else if (act === "sw") openSuccessWorkModal(focusSession);
+    else if (act === "sw") openActivityWorkModal(focusSession);
   });
 
   document.getElementById("heroTrackerWorkbookLink")?.addEventListener("click", () => {
@@ -373,7 +373,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   wireModalDismiss(document.getElementById("surveyModal"));
-  wireModalDismiss(document.getElementById("successWorkModal"));
+  wireModalDismiss(document.getElementById("activityWorkModal"));
   wireModalDismiss(document.getElementById("programRulesModal"));
   wireModalDismiss(document.getElementById("surveyMethodologyModal"));
 
@@ -1681,7 +1681,7 @@ function setupTopNavigationAndAdmin(data) {
 
   document.getElementById("adminReviewSwBtn").onclick = async () => {
     const adminMod = await getAdminModule();
-    await adminMod.openAdminSuccessWorkModal(getAdminCtx());
+    await adminMod.openAdminActivityWorkModal(getAdminCtx());
   };
 
   document.getElementById("adminAuditExportBtn").onclick = async () => {
@@ -1726,7 +1726,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   [
     "surveyModal",
-    "successWorkModal",
+    "activityWorkModal",
     "programRulesModal",
     "surveyMethodologyModal",
     "adminEditSessionModal",
@@ -1752,7 +1752,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
   }
 
   const fullSession = sessions.find((x) => x.id === liveSession.id) || liveSession;
-  const dueText = getSuccessWorkDueLabel(fullSession);
+  const dueText = getActivityWorkDueLabel(fullSession);
 
   banner.className = "rounded-xl border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-600 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
   banner.innerHTML = `
@@ -1864,13 +1864,13 @@ function openSurveyModal(s) {
   document.getElementById("surveyModal").classList.remove("hidden");
 }
 
-async function openSuccessWorkModal(s) {
-  const dueText = getSuccessWorkDueLabel(s);
+async function openActivityWorkModal(s) {
+  const dueText = getActivityWorkDueLabel(s);
   const win = getSessionWindowFor(s);
   document.getElementById("swSessionId").value = s.id;
   document.getElementById("swModalTitle").textContent = `Activity \u2022 ${s.title}`;
-  const pdfUrl = s.successwork_pdf_url || s.worksheet_pdf_url || "";
-  const promptText = s.successwork_prompt || "Complete your session Activity reflection, action steps, or upload your supporting PDF/image below.";
+  const pdfUrl = s.activity_work_pdf_url || s.worksheet_pdf_url || "";
+  const promptText = s.activity_work_prompt || "Complete your session Activity reflection, action steps, or upload your supporting PDF/image below.";
   const promptBox = document.getElementById("swModalPrompt");
   promptBox.innerHTML = `
     <div class="space-y-2">
@@ -1896,12 +1896,12 @@ async function openSuccessWorkModal(s) {
     submitBtn.disabled = false;
   }
   notice.classList.remove("hidden");
-  document.getElementById("successWorkModal").classList.remove("hidden");
+  document.getElementById("activityWorkModal").classList.remove("hidden");
 
-  let prevBox = document.getElementById("myPrevSuccessWorkBox");
+  let prevBox = document.getElementById("myPrevActivityWorkBox");
   if (!prevBox) {
     prevBox = document.createElement("div");
-    prevBox.id = "myPrevSuccessWorkBox";
+    prevBox.id = "myPrevActivityWorkBox";
     promptBox.insertAdjacentElement("afterend", prevBox);
   }
   prevBox.className = "hidden";
@@ -1909,13 +1909,13 @@ async function openSuccessWorkModal(s) {
 
   try {
     const sb = await ensureSupabase();
-    const { data: sub } = await sb.rpc("get_my_session_successwork", { p_session_id: s.id });
+    const { data: sub } = await sb.rpc("get_my_session_activity_work", { p_session_id: s.id });
     if (sub && sub.id) {
       const notes = sub.notes_text || sub.notes || sub.submission_text || sub.response_text || "";
       const path = sub.storage_object_path || sub.storage_path || sub.file_path || sub.attachment_path || "";
       let downloadHtml = "";
       if (path) {
-        const { data: signed } = await sb.storage.from("cohort-successwork").createSignedUrl(path, 3600);
+        const { data: signed } = await sb.storage.from("cohort-activity-work").createSignedUrl(path, 3600);
         if (signed?.signedUrl) {
           const fileName = path.split("/").pop();
           downloadHtml = `<a href="${escapeHtml(signed.signedUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300 underline mt-1.5">View / Download Uploaded File (${escapeHtml(fileName)})</a>`;
@@ -1972,7 +1972,7 @@ function renderSessions(sessions) {
         : isUpcoming
           ? `Session Survey \u2014 Opens ${opensShortText}`
           : "Session Survey \u2014 Closed";
-    const swLabel = s.successwork_done
+    const swLabel = s.activity_work_done
       ? "Activity Submitted \u2713"
       : canSubmit
         ? "Submit Activity (+100 pts)"
@@ -2057,7 +2057,7 @@ function renderSessions(sessions) {
 
     card.querySelector('[data-action="checkin"]')?.addEventListener("click", () => handleLiveCheckIn(s.id));
     card.querySelector('[data-action="survey"]')?.addEventListener("click", () => openSurveyModal(s));
-    card.querySelector('[data-action="sw"]')?.addEventListener("click", () => openSuccessWorkModal(s));
+    card.querySelector('[data-action="sw"]')?.addEventListener("click", () => openActivityWorkModal(s));
     card.querySelector('[data-action="recording"]')?.addEventListener("click", () => openRecordingModal(s));
 
     container.appendChild(card);
@@ -2367,10 +2367,10 @@ function setupModalsAndInputs() {
     clearBtn.classList.add("hidden");
   });
 
-  document.getElementById("closeSwModalBtn")?.addEventListener("click", () => document.getElementById("successWorkModal").classList.add("hidden"));
-  document.getElementById("cancelSwBtn")?.addEventListener("click", () => document.getElementById("successWorkModal").classList.add("hidden"));
+  document.getElementById("closeSwModalBtn")?.addEventListener("click", () => document.getElementById("activityWorkModal").classList.add("hidden"));
+  document.getElementById("cancelSwBtn")?.addEventListener("click", () => document.getElementById("activityWorkModal").classList.add("hidden"));
 
-  document.getElementById("successWorkSubmitForm")?.addEventListener("submit", async (e) => {
+  document.getElementById("activityWorkSubmitForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const swErr = document.getElementById("swInlineError");
     clearInlineError(swErr);
@@ -2406,14 +2406,14 @@ function setupModalsAndInputs() {
       const { data: u } = await sb.auth.getUser();
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       storagePath = `${u.user.id}/${sessionId}-${Date.now()}-${safeName}`;
-      const { error: upErr } = await sb.storage.from("cohort-successwork").upload(storagePath, file);
+      const { error: upErr } = await sb.storage.from("cohort-activity-work").upload(storagePath, file);
       if (upErr) {
         showInlineError(swErr, upErr.message);
         return;
       }
     }
 
-    const { data, error } = await sb.rpc("submit_successwork_entry", {
+    const { data, error } = await sb.rpc("submit_activity_work_entry", {
       p_session_id: sessionId,
       p_notes_text: notesText || null,
       p_storage_path: storagePath,
@@ -2423,7 +2423,7 @@ function setupModalsAndInputs() {
     if (error) {
       showInlineError(swErr, error.message);
     } else {
-      document.getElementById("successWorkModal").classList.add("hidden");
+      document.getElementById("activityWorkModal").classList.add("hidden");
       showToast(`Activity submitted! +${data.points_awarded} pts`); if (data?.module_completed) triggerModuleCompletionEmail(sessionId);
       await loadAuthenticatedDashboard();
     }
@@ -2795,7 +2795,7 @@ function renderBadgesShowcase(data) {
     (a, b) => (a.session_number || 0) - (b.session_number || 0)
   );
   const checkedIn = sessionsSorted.some((s) => s.survey_done || s.checked_in);
-  const hasActivity = sessionsSorted.some((s) => s.successwork_done);
+  const hasActivity = sessionsSorted.some((s) => s.activity_work_done);
   let bestRun = 0;
   let run = 0;
   for (const s of sessionsSorted) {
@@ -2825,7 +2825,7 @@ function renderBadgesShowcase(data) {
       unlocked: pts >= 100
     },
     {
-      id: "successwork-pro",
+      id: "activity-work-pro",
       code: "SW",
       title: "Activity Executor",
       tag: "100\u2013150 pts / wk",
