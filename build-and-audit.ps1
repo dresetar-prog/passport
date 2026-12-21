@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$CommitMessage = "Clean up duplicate tabs, fix PIN/OTP bugs, remove polling waste, and add self-diagnostics",
   [switch]$SkipLighthouse,
   [switch]$DryRun
@@ -30,7 +30,7 @@ foreach ($f in $scanFiles) {
   if ($raw -match "(fonts\.googleapis\.com|fonts\.gstatic\.com|hotjar|fullstory|logrocket|clarity\.ms|mixpanel)") {
     $auditErrors += "PRIVACY: Prohibited external CDN or tracker detected in $f"
   }
-  if ($raw -match "\.from\(\s*['""](profiles|users|sessions|attendance_logs|homework_submissions|successwork_submissions|public_leaderboard)['""]\s*\)") {
+  if ($raw -match "\.from\(\s*['""](profiles|users|sessions|attendance_logs|homework_submissions|activity_work_submissions|public_leaderboard)['""]\s*\)") {
     $auditErrors += "SECURITY/HYGIENE: Direct .from() table/view query detected in $f"
   }
   if ($raw.Contains([string][char]0x00E2 + [string][char]0x20AC)) {
