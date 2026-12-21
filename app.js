@@ -1340,7 +1340,7 @@ function renderHomeView(data) {
           ? renderAvatarCircle(row.avatar_url || "", cleanName, "w-14 h-14 text-base mx-auto")
           : `<div class="w-14 h-14 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-base font-extrabold text-slate-700 dark:text-slate-200 mx-auto">${esc((cleanName || "F")[0].toUpperCase())}</div>`;
         return `
-          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition">
+          <button type="button" data-member-idx="${lb.indexOf(row)}" class="cohort-member-card w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center shadow-sm hover:border-slate-400 dark:hover:border-slate-600 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition cursor-pointer">
             ${avatar}
             <div class="text-sm font-extrabold text-slate-900 dark:text-white mt-3 truncate">${esc(cleanName)}</div>
             ${cleanCompany && cleanCompany.toLowerCase() !== cleanName.toLowerCase()
@@ -1348,7 +1348,7 @@ function renderHomeView(data) {
               : `<div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${esc(cohortLabel)}</div>`
             }
             <div class="mt-2.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${pts} pts</div>
-          </div>
+          </button>
         `;
       }).join("")
     : `<p class="text-xs text-slate-500 col-span-full py-4">No cohort members yet.</p>`;
@@ -1386,6 +1386,71 @@ function renderHomeView(data) {
   });
   host.querySelector("#homeGoLeaderboardBtn")?.addEventListener("click", () => {
     document.querySelector('[data-tab="leaderboard"]')?.click();
+  });
+
+  const openMemberModal = (row, rankIdx) => {
+    document.getElementById("cohortMemberModal")?.remove();
+    const cleanName = String(row.full_name || row.company_name || row.alias || "Founder").replace(/^@+/, "").trim();
+    const cleanCompany = String(row.company_name || row.alias || "").replace(/^@+/, "").trim();
+    const pts = Number(row.score ?? row.total_points ?? row.points ?? 0);
+    const rankNum = Number(row.rank ?? rankIdx + 1);
+    const sessDone = row.sessions_completed ?? row.completed_sessions ?? row.attendance_count ?? null;
+    const totalSess = sessions.length || 8;
+    const bio = String(row.bio || row.about || "").trim();
+    const avatar = typeof renderAvatarCircle === "function"
+      ? renderAvatarCircle(row.avatar_url || "", cleanName, "w-20 h-20 text-2xl mx-auto")
+      : `<div class="w-20 h-20 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-2xl font-extrabold text-slate-700 dark:text-slate-200 mx-auto">${esc((cleanName || "F")[0].toUpperCase())}</div>`;
+
+    const modal = document.createElement("div");
+    modal.id = "cohortMemberModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.innerHTML = `
+      <div class="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl relative text-center">
+        <button type="button" id="closeMemberModalBtn" aria-label="Close" class="absolute top-3 right-3 w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">&times;</button>
+        ${avatar}
+        <h3 class="text-lg font-extrabold text-slate-900 dark:text-white mt-3">${esc(cleanName)}</h3>
+        ${cleanCompany && cleanCompany.toLowerCase() !== cleanName.toLowerCase()
+          ? `<div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${esc(cleanCompany)}</div>`
+          : `<div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${esc(cohortLabel)}</div>`
+        }
+        ${bio ? `<p class="text-xs text-slate-600 dark:text-slate-300 mt-3 leading-relaxed">${esc(bio)}</p>` : ""}
+        <div class="grid grid-cols-2 gap-2.5 mt-5">
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Points</div>
+            <div class="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">${pts}</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rank</div>
+            <div class="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">#${rankNum}</div>
+          </div>
+        </div>
+        ${sessDone !== null
+          ? `<div class="mt-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 text-xs font-bold text-slate-600 dark:text-slate-300">Sessions: ${Number(sessDone)} / ${totalSess}</div>`
+          : ""
+        }
+        <button type="button" id="memberModalDoneBtn" class="mt-5 w-full py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white text-xs font-extrabold transition">Done</button>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const close = () => {
+      modal.remove();
+      document.removeEventListener("keydown", onKey);
+    };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    modal.querySelector("#closeMemberModalBtn")?.addEventListener("click", close);
+    modal.querySelector("#memberModalDoneBtn")?.addEventListener("click", close);
+    modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
+  };
+
+  host.querySelectorAll(".cohort-member-card").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-member-idx"));
+      if (Number.isFinite(idx) && lb[idx]) openMemberModal(lb[idx], idx);
+    });
   });
 }
 function switchMainView(viewName, data) {
