@@ -65,7 +65,7 @@ function getUserTimezone() {
   }
 }
 
-// Local engagement & private founder momentum store (keyed per user ID)
+// Local engagement and private founder momentum store (keyed per user ID)
 function getLocalEngagementMap() {
   if (!currentUserId) return {};
   try {
@@ -1097,7 +1097,7 @@ function ensurePastCohortsButton(data) { return; // moved to Profile tab
 
   const existingBtn = document.getElementById("openPastCohortsBtn");
   if (enrolled.length <= 1) {
-    // Only hide if truly 1 cohort across both data & dashboardState
+    // Only hide if truly 1 cohort across both data and dashboardState
     // keep static #openPastCohortsBtn visible
     return;
   }
@@ -1141,7 +1141,7 @@ function openPastCohortsModal(data, enrolled) {
               <div class="px-4 py-3 flex items-center justify-between gap-3 bg-white dark:bg-slate-900 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition">
                 <div class="min-w-0">
                   <div class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(t)}</div>
-                  <div class="text-[11px] text-slate-500 dark:text-slate-400">${isCurrent ? "Currently viewing" : "Materials, videos & badges"}</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">${isCurrent ? "Currently viewing" : "Materials, videos and badges"}</div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="sessions" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurrent ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" : "bg-brand-charcoal dark:bg-amber-600 text-white"}">${isCurrent ? "Active" : "Open"}</button>
@@ -1221,7 +1221,7 @@ function openPastCohortsModal(data, enrolled) {
         </div>
 
         <div class="flex items-center gap-1.5">
-          <button type="button" data-pc-tab="sessions" class="${pillCls} ${view === "sessions" ? activePill : idlePill}">Sessions &amp; Materials</button>
+          <button type="button" data-pc-tab="sessions" class="${pillCls} ${view === "sessions" ? activePill : idlePill}">Sessions and Materials</button>
           <button type="button" data-pc-tab="badges" class="${pillCls} ${view === "badges" ? activePill : idlePill}">Badges</button>
         </div>
 
@@ -1762,12 +1762,12 @@ function setupTopNavigationAndAdmin(data) {
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Growth &amp; Hiring Outcomes</h4>
+          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Growth and Hiring Outcomes</h4>
           <p class="text-[11px] text-slate-600 dark:text-slate-400">Track 7-day cash receipts and W-2 hires.</p>
         </div>
         <button type="button" id="toggleAdminOutcomesBtn" aria-expanded="false" aria-controls="adminOutcomesCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
-          Show Growth &amp; Hiring Report
+          Show Growth and Hiring Report
         </button>
       </div>
       <div id="adminOutcomesCollapseBody" class="hidden">
@@ -1832,7 +1832,7 @@ function setupTopNavigationAndAdmin(data) {
     if (body) body.classList.toggle("hidden", !open);
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Growth & Hiring Report" : "Show Growth & Hiring Report";
+      toggleBtn.textContent = open ? "Hide Growth and Hiring Report" : "Show Growth and Hiring Report";
     }
     if (open) {
       const adminMod = await getAdminModule();
@@ -2787,7 +2787,7 @@ function setupKnowledgeChatWidget() {
         if (error) throw error;
         recoveryCodeSent = true;
         signInOtpCodeEntry.classList.remove("hidden");
-        signInSubmitBtn.textContent = "Verify Code & Sign In";
+        signInSubmitBtn.textContent = "Verify Code and Sign In";
         document.getElementById("signInOtpInput")?.focus();
         showToast(`8-digit code sent to ${email}!`);
       } else {
@@ -2808,7 +2808,7 @@ function setupKnowledgeChatWidget() {
       const message = friendlyCodeError(err);
       if (recoveryCodeSent && signInRecoveryMode) showInlineError(otpErr, message);
       else showInlineError(formErr, message);
-      signInSubmitBtn.textContent = !signInRecoveryMode ? "Sign In" : (recoveryCodeSent ? "Verify Code & Sign In" : "Send 8-Digit Sign-In Code");
+      signInSubmitBtn.textContent = !signInRecoveryMode ? "Sign In" : (recoveryCodeSent ? "Verify Code and Sign In" : "Send 8-Digit Sign-In Code");
     } finally {
       signInSubmitBtn.disabled = false;
     }
@@ -2832,7 +2832,7 @@ function setupKnowledgeChatWidget() {
       signUpCodeSent = true;
       document.getElementById("signUpEmail").value = email;
       document.getElementById("signUpVerifyCodeBox").classList.remove("hidden");
-      document.getElementById("signUpSubmitBtn").textContent = "Verify Code & Finish Creating Account";
+      document.getElementById("signUpSubmitBtn").textContent = "Verify Code and Finish Creating Account";
       document.getElementById("tabSignUpBtn").click();
       document.getElementById("signUpOtpCode")?.focus();
       showToast(`Verification code sent to ${email}!`);
@@ -2892,7 +2892,7 @@ function setupKnowledgeChatWidget() {
         if (error) throw error;
         signUpCodeSent = true;
         document.getElementById("signUpVerifyCodeBox").classList.remove("hidden");
-        signUpSubmitBtn.textContent = "Verify Code & Finish Creating Account";
+        signUpSubmitBtn.textContent = "Verify Code and Finish Creating Account";
         document.getElementById("signUpOtpCode")?.focus();
         showToast(`8-digit verification code sent to ${email}!`);
       } else {
@@ -2901,7 +2901,7 @@ function setupKnowledgeChatWidget() {
           showInlineError(otpErr, "Please enter the 8-digit code sent to your email.");
           return;
         }
-        signUpSubmitBtn.textContent = "Activating Account & PIN...";
+        signUpSubmitBtn.textContent = "Activating Account and PIN...";
         const { error: verifyErr } = await sb.auth.verifyOtp({
           email,
           token,
@@ -2909,7 +2909,7 @@ function setupKnowledgeChatWidget() {
         });
         if (verifyErr) {
           showInlineError(otpErr, friendlyCodeError(verifyErr));
-          signUpSubmitBtn.textContent = "Verify Code & Finish Creating Account";
+          signUpSubmitBtn.textContent = "Verify Code and Finish Creating Account";
           return;
         }
 
@@ -2924,7 +2924,7 @@ function setupKnowledgeChatWidget() {
     } catch (err) {
       showInlineError(formErr, friendlyCodeError(err));
       signUpSubmitBtn.textContent = signUpCodeSent
-        ? "Verify Code & Finish Creating Account"
+        ? "Verify Code and Finish Creating Account"
         : "Send Verification Code";
     } finally {
       signUpSubmitBtn.disabled = false;
@@ -3074,7 +3074,7 @@ function renderBadgesShowcase(data) {
       <div class="mt-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold ${
         b.unlocked ? "text-amber-700 dark:text-amber-400" : "text-slate-400"
       }">
-        ${b.unlocked ? "Earned & displayed on your Passport" : b.comingSoon ? "Coming soon" : "Not yet unlocked"}
+        ${b.unlocked ? "Earned and displayed on your Passport" : b.comingSoon ? "Coming soon" : "Not yet unlocked"}
       </div>
     </div>
   `).join("");

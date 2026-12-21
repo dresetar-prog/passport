@@ -65,16 +65,16 @@ export function openEditSessionModal(s, ctx) {
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold mb-1">Start Date &amp; Time (Local)</label>
+            <label class="block text-xs font-bold mb-1">Start Date and Time (Local)</label>
             <input id="editSessStart" type="datetime-local" required value="${toLocalDatetimeInputValue(s.starts_at)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           </div>
           <div>
-            <label class="block text-xs font-bold mb-1">End Date &amp; Time (Local)</label>
+            <label class="block text-xs font-bold mb-1">End Date and Time (Local)</label>
             <input id="editSessEnd" type="datetime-local" required value="${toLocalDatetimeInputValue(s.ends_at)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold mb-1">Session Agenda &amp; Description</label>
+          <label class="block text-xs font-bold mb-1">Session Agenda and Description</label>
           <textarea id="editSessDesc" rows="2" placeholder="Agenda and session details will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.description || "Agenda and session details will be posted prior to class.")}</textarea>
         </div>
         <div>
@@ -266,7 +266,7 @@ export async function loadAdminRoster(ctx) {
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" class="manage-cohorts-btn text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-90">Cohorts &amp; Status</button>
+                      <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" class="manage-cohorts-btn text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-90">Enroll</button>
                       <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" class="award-bonus-btn text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-emerald-300 text-emerald-800 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100">+ Bonus</button>
                       <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" data-sms="${u.sms_opt_in ? "1" : "0"}" class="send-dm-btn text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Message</button>
                       ${isCurrentUser
@@ -334,7 +334,99 @@ export async function loadAdminRoster(ctx) {
       );
     });
 
-    list.querySelectorAll(".toggle-role-btn").forEach(btn => {
+    list.querySelectorAll(".edit-profile-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const uid      = btn.getAttribute("data-uid") || "";
+      const email    = btn.getAttribute("data-email") || "";
+      const company  = btn.getAttribute("data-company") || "";
+      const phone    = btn.getAttribute("data-phone") || "";
+      const linkedin = btn.getAttribute("data-linkedin") || "";
+      const smsOn    = btn.getAttribute("data-sms") === "true";
+
+      document.getElementById("adminMemberProfileModal")?.remove();
+      const modal = document.createElement("div");
+      modal.id = "adminMemberProfileModal";
+      modal.className = "fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4";
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.innerHTML = `
+        <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl relative">
+          <button type="button" id="closeAdminProfileModal" aria-label="Close" class="absolute top-3 right-3 w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center font-bold">&times;</button>
+          <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Edit Member Profile</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 mb-4">${escapeHtml(email)}</p>
+          <form id="adminMemberProfileForm" class="space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Company Name</label>
+              <input id="ampCompany" type="text" value="${escapeHtml(company)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">Phone</label>
+              <input id="ampPhone" type="tel" value="${escapeHtml(phone)}" placeholder="(817) 555-1234" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">LinkedIn URL</label>
+              <input id="ampLinkedin" type="url" value="${escapeHtml(linkedin)}" placeholder="https://www.linkedin.com/in/..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+            </div>
+            <label class="flex items-center gap-2 pt-1 cursor-pointer">
+              <input id="ampSmsOptIn" type="checkbox" ${smsOn ? "checked" : ""} class="rounded border-slate-300" />
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">SMS notifications enabled</span>
+            </label>
+            <p id="ampError" class="hidden text-xs font-semibold text-red-600 dark:text-red-400"></p>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" id="cancelAdminProfileModal" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">Cancel</button>
+              <button type="submit" id="saveAdminProfileBtn" class="px-4 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      const close = () => { modal.remove(); document.removeEventListener("keydown", onKey); };
+      const onKey = (ev) => { if (ev.key === "Escape") close(); };
+      document.addEventListener("keydown", onKey);
+      modal.querySelector("#closeAdminProfileModal")?.addEventListener("click", close);
+      modal.querySelector("#cancelAdminProfileModal")?.addEventListener("click", close);
+      modal.addEventListener("click", (ev) => { if (ev.target === modal) close(); });
+
+      modal.querySelector("#adminMemberProfileForm")?.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const errEl = modal.querySelector("#ampError");
+        const saveBtn = modal.querySelector("#saveAdminProfileBtn");
+        errEl.classList.add("hidden");
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Saving...";
+
+        const nextCompany  = modal.querySelector("#ampCompany").value.trim();
+        const nextPhone    = modal.querySelector("#ampPhone").value.trim();
+        const nextLinkedin = modal.querySelector("#ampLinkedin").value.trim();
+        const nextSms      = modal.querySelector("#ampSmsOptIn").checked;
+
+        const { error } = await supabase.rpc("admin_update_member_profile", {
+          p_user_id: uid,
+          p_company_name: nextCompany,
+          p_phone: nextPhone,
+          p_linkedin_url: nextLinkedin,
+          p_sms_opt_in: nextSms
+        });
+
+        if (error) {
+          errEl.textContent = error.message;
+          errEl.classList.remove("hidden");
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save Changes";
+          return;
+        }
+
+        btn.setAttribute("data-company", nextCompany);
+        btn.setAttribute("data-phone", nextPhone);
+        btn.setAttribute("data-linkedin", nextLinkedin);
+        btn.setAttribute("data-sms", nextSms ? "true" : "false");
+        if (typeof showToast === "function") showToast(`Updated profile for ${nextCompany || email}.`);
+        close();
+      });
+    });
+  });
+  list.querySelectorAll(".toggle-role-btn").forEach(btn => {
       btn.onclick = async () => {
         const email = btn.getAttribute("data-email");
         const nextRole = btn.getAttribute("data-next-role");
@@ -373,7 +465,7 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl space-y-4">
       <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div class="min-w-0">
-          <h3 class="text-base font-extrabold">Manage Cohorts &amp; Leaderboard Visibility</h3>
+          <h3 class="text-base font-extrabold">Manage Cohorts and Leaderboard Visibility</h3>
           <p class="text-xs text-slate-500 truncate">${escapeHtml(alias)} (${escapeHtml(email)})</p>
         </div>
         <button type="button" id="closeCohortsModalBtn" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-300">Close</button>
@@ -499,7 +591,7 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
       }
 
       modal.classList.add("hidden");
-      showToast(`Updated cohort access & leaderboard visibility for ${alias}!`);
+      showToast(`Updated cohort access and leaderboard visibility for ${alias}!`);
       Object.keys(sessionStorage).filter(k => k.startsWith("passport_public_lb")).forEach(k => sessionStorage.removeItem(k));
       await loadAdminRoster(ctx);
     } catch (err) {
@@ -1312,7 +1404,7 @@ export function openActivityExportModal(ctx) {
         ].join(","));
       }
 
-      // UTF-8 BOM ensures Excel opens accented characters & verbatim paragraphs cleanly
+      // UTF-8 BOM ensures Excel opens accented characters and verbatim paragraphs cleanly
       const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
