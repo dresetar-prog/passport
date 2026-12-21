@@ -846,6 +846,10 @@ function renderAllProfileAccordions(data) {
       <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
         <div class="text-xs font-extrabold">Founder Headshot</div>
         <img id="previewAvatarImg" src="${escapeHtml(meRow.avatar_url || "")}" alt="Headshot preview" class="${meRow.avatar_url ? "" : "hidden "}w-14 h-14 rounded-full object-cover border border-slate-300" />
+            <div class="w-full mt-3 text-left">
+              <label for="settingsLinkedinInput" class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">LinkedIn URL (optional)</label>
+              <input id="settingsLinkedinInput" type="url" value="${escapeHtml(meRow.linkedin_url || "")}" placeholder="https://www.linkedin.com/in/your-name" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white" />
+            </div>
         <input type="file" id="uploadAvatarInput" accept="image/*" class="block w-full text-xs text-slate-600 dark:text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200 cursor-pointer" />
       </div>
       <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
@@ -1430,6 +1434,16 @@ function renderHomeView(data) {
           ? `<div class="mt-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 p-2.5 text-xs font-bold text-slate-600 dark:text-slate-300">Sessions: ${Number(sessDone)} / ${totalSess}</div>`
           : ""
         }
+        ${(() => {
+          const rawLi = String(row.linkedin_url || "").trim();
+          const safeLi = rawLi && /^https?:\/\//i.test(rawLi) ? rawLi : (rawLi ? `https://${rawLi}` : "");
+          const safeEmail = String(row.email || "").trim();
+          if (!safeLi && !safeEmail) return "";
+          return `<div class="mt-4 flex items-center justify-center gap-2">
+            ${safeLi ? `<a href="${esc(safeLi)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 transition">LinkedIn</a>` : ""}
+            ${safeEmail ? `<a href="mailto:${esc(safeEmail)}" class="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 transition">Email</a>` : ""}
+          </div>`;
+        })()}
         <button type="button" id="memberModalDoneBtn" class="mt-5 w-full py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white text-xs font-extrabold transition">Done</button>
       </div>
     `;
@@ -3135,3 +3149,18 @@ function hideTopNavBadgesButton() {
 if (typeof document !== "undefined") {
   document.addEventListener("DOMContentLoaded", hideTopNavBadgesButton);
 }
+
+function bindLinkedinAutoSave() {
+  document.addEventListener("change", async (e) => {
+    const el = e.target;
+    if (!el || el.id !== "settingsLinkedinInput") return;
+    if (typeof supabase === "undefined") return;
+    const val = String(el.value || "").trim();
+    const { error } = await supabase.rpc("update_my_linkedin_url", { p_linkedin_url: val });
+    if (typeof showToast === "function") {
+      if (error) showToast(error.message, true);
+      else showToast(val ? "LinkedIn URL saved." : "LinkedIn URL cleared.");
+    }
+  });
+}
+if (typeof document !== "undefined") bindLinkedinAutoSave();

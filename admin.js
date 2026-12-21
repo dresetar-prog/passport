@@ -271,7 +271,7 @@ export async function loadAdminRoster(ctx) {
                       <button type="button" data-uid="${escapeHtml(u.id)}" data-alias="${escapeHtml(u.public_alias)}" data-email="${escapeHtml(u.email)}" data-sms="${u.sms_opt_in ? "1" : "0"}" class="send-dm-btn text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">Message</button>
                       ${isCurrentUser
                         ? ""
-                        : `<button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-semibold px-2 py-1.5 rounded-lg text-slate-500 hover:text-brand-charcoal dark:hover:text-white">${u.role === "admin" ? "Revoke Admin" : "Make Admin"}</button>`
+                        : `<button type="button" data-uid="${escapeHtml(u.id || u.user_id || "")}" data-email="${escapeHtml(u.email)}" data-linkedin="${escapeHtml(u.linkedin_url || "")}" class="edit-linkedin-btn text-[11px] font-semibold px-2 py-1.5 rounded-lg text-slate-500 hover:text-brand-charcoal dark:hover:text-white">LinkedIn</button><button type="button" data-email="${escapeHtml(u.email)}" data-next-role="${u.role === "admin" ? "member" : "admin"}" class="toggle-role-btn text-[11px] font-semibold px-2 py-1.5 rounded-lg text-slate-500 hover:text-brand-charcoal dark:hover:text-white">${u.role === "admin" ? "Revoke Admin" : "Make Admin"}</button>`
                       }
                     </div>
                   </div>
@@ -1581,3 +1581,27 @@ export async function openAdminAuditExportModal(ctx) {
     }
   });
 }
+
+document.addEventListener("click", async (e) => {
+  const btn = e.target?.closest?.(".edit-linkedin-btn");
+  if (!btn) return;
+  const uid = btn.getAttribute("data-uid");
+  const email = btn.getAttribute("data-email") || "this member";
+  const current = btn.getAttribute("data-linkedin") || "";
+  if (!uid) {
+    if (typeof showToast === "function") showToast("Missing user ID for " + email, true);
+    return;
+  }
+  const nextVal = prompt(`Enter LinkedIn URL for ${email} (leave blank to clear):`, current);
+  if (nextVal === null) return;
+  const { error } = await supabase.rpc("admin_update_member_linkedin_url", {
+    p_user_id: uid,
+    p_linkedin_url: nextVal.trim()
+  });
+  if (error) {
+    if (typeof showToast === "function") showToast(error.message, true);
+  } else {
+    btn.setAttribute("data-linkedin", nextVal.trim());
+    if (typeof showToast === "function") showToast(`Updated LinkedIn URL for ${email}.`);
+  }
+});
