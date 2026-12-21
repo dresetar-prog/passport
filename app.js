@@ -1440,18 +1440,8 @@ function renderHomeView(data) {
           const safeEmail = String(row.email || "").trim();
           if (!safeLi && !safeEmail) return "";
           return `<div class="mt-4 flex items-center justify-center gap-2">
-            ${safeLi ? `<a href="${esc(safeLi)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 transition">LinkedIn</a>` : ""}
-            ${safeEmail ? `<a href="mailto:${esc(safeEmail)}" class="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 transition">Email</a>` : ""}
-          </div>`;
-        })()}
-        ${(() => {
-          const rawLi = String(row.linkedin_url || "").trim();
-          const safeLi = rawLi && /^https?:\/\//i.test(rawLi) ? rawLi : (rawLi ? `https://${rawLi}` : "");
-          const safeEmail = String(row.email || "").trim();
-          if (!safeLi && !safeEmail) return "";
-          return `<div class="mt-4 flex items-center justify-center gap-2">
-            ${safeLi ? `<a href="${esc(safeLi)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 transition">LinkedIn</a>` : ""}
-            ${safeEmail ? `<a href="mailto:${esc(safeEmail)}" class="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 transition">Email</a>` : ""}
+            ${safeLi ? `<a href="${esc(safeLi)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 text-center transition">LinkedIn</a>` : ""}
+            ${safeEmail ? `<a href="mailto:${esc(safeEmail)}" class="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 text-center transition">Email</a>` : ""}
           </div>`;
         })()}
         <button type="button" id="memberModalDoneBtn" class="mt-5 w-full py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white text-xs font-extrabold transition">Done</button>
