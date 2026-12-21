@@ -1,4 +1,4 @@
-export const PROGRAM_TIME_ZONE = "America/Los_Angeles";
+﻿export const PROGRAM_TIME_ZONE = "America/Los_Angeles";
 export const OPEN_LEAD_MINUTES = 15;
 export const CLOSE_GRACE_MINUTES = 15;
 
@@ -59,4 +59,12 @@ export function programTzAbbreviation(date = new Date()) {
       .formatToParts(date)
       .find((p) => p.type === "timeZoneName")?.value || "PT"
   );
+}
+
+export function getCheckInWindow(sessionStartIso, sessionEndIso, now = new Date()) {
+  const start = new Date(sessionStartIso);
+  const end = sessionEndIso ? new Date(sessionEndIso) : new Date(start.getTime() + 90 * 60 * 1000);
+  const opensAt = new Date(start.getTime() - OPEN_LEAD_MINUTES * 60 * 1000);
+  const closesAt = new Date(end.getTime() + CLOSE_GRACE_MINUTES * 60 * 1000);
+  return { state: windowState(opensAt, closesAt, now), opensAt, closesAt };
 }

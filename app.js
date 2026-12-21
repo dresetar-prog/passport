@@ -3058,3 +3058,15 @@ function syncSmsStatusBadge() {
     init();
   }
 })();
+
+function hideTopNavBadgesButton() {
+  document.querySelectorAll('nav button, header button, [data-tab="badges"]').forEach((btn) => {
+    const label = (btn.textContent || "").trim().toLowerCase();
+    if (btn.getAttribute("data-tab") === "badges" || label === "badges") {
+      btn.classList.add("hidden");
+    }
+  });
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", hideTopNavBadgesButton);
+}
