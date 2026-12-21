@@ -476,184 +476,121 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
   let shell = panel.querySelector(":scope > .rr-profile-shell");
   if (shell) shell.remove();
 
-  const member = data?.member || data?.profile || {};
-  const cohorts = Array.isArray(data?.cohorts) ? data.cohorts : (data?.enrolled_cohorts || []);
+  // Resolve current member row using the real get_member_dashboard fields
+  const lb = Array.isArray(data?.leaderboard) ? data.leaderboard : (Array.isArray(data?.standings) ? data.standings : []);
+  const meRow = lb.find((r) => r.is_me || r.is_current_user) ||
+    lb.find((r) => data?.alias && String(r.alias || r.company_name || "").replace(/^@+/, "").trim().toLowerCase() === String(data.alias).replace(/^@+/, "").trim().toLowerCase()) ||
+    data?.me || data?.profile || data?.member || {};
+
   const sessions = Array.isArray(data?.sessions) ? data.sessions : [];
-  const fullName = (member.full_name || member.name || "Founder").toString();
-  const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join("") || "F";
-  const company = member.company_name || member.business_name || "";
-  const locationText = [member.city, member.state].filter(Boolean).join(", ") || "Founders First CDC";
-  const avatarUrl = member.avatar_url || "";
-  const totalPoints = Number(member.total_points ?? data?.stats?.total_points ?? 0);
-  const completedSessions = sessions.filter(s => s.completed || s.status === "completed" || s.attendance_logged);
+  const companyName = String(data?.alias || meRow.company_name || meRow.business_name || "Founder").replace(/^@+/, "").trim();
+  const displayName = String(meRow.full_name || meRow.name || companyName || "Founder").trim();
+  const avatarUrl = meRow.avatar_url || data?.avatar_url || "";
+  const totalPoints = Number(meRow.total_points ?? meRow.points ?? data?.points ?? data?.stats?.total_points ?? 0);
+  const cohortLabel = String(data?.cohort?.name || data?.cohort_name || "Masterclass 5").trim();
+  const cohorts = Array.isArray(data?.cohorts) ? data.cohorts : (Array.isArray(data?.enrolled_cohorts) ? data.enrolled_cohorts : []);
+  const cohortCount = Math.max(1, cohorts.length);
+
   const now = new Date();
-  const pastList = sessions.filter(s => {
-    const dt = s.starts_at ? new Date(s.starts_at) : null;
-    return dt && dt < now;
-  }).sort((a, b) => new Date(b.starts_at) - new Date(a.starts_at));
-  const nextList = sessions.filter(s => {
-    const dt = s.starts_at ? new Date(s.starts_at) : null;
-    return dt && dt >= now;
-  }).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+  const isCompleted = (s) => Boolean(s.completed || s.status === "completed" || s.attendance_logged || s.checked_in);
+  const isLive = (s) => {
+    if (!s.starts_at) return false;
+    const start = new Date(s.starts_at).getTime();
+    const end = s.ends_at ? new Date(s.ends_at).getTime() : start + 90 * 60 * 1000;
+    return now.getTime() >= start - 15 * 60 * 1000 && now.getTime() <= end + 15 * 60 * 1000;
+  };
+  const getStatus = (s) => {
+    if (isLive(s)) return "Live";
+    if (isCompleted(s)) return "Done";
+    if (s.starts_at && new Date(s.starts_at) < now) return "Past";
+    return "Upcoming";
+  };
 
-  const currentYear = now.getFullYear();
-  const years = [currentYear - 4, currentYear - 3, currentYear - 2, currentYear - 1, currentYear];
-  const yearCounts = {};
-  const monthGrid = {};
-  years.forEach(y => {
-    yearCounts[y] = 0;
-    monthGrid[y] = Array(12).fill(0);
-  });
+  const completedCount = sessions.filter(isCompleted).length;
+  const totalSessionCount = sessions.length || 8;
+  const sortedSessions = [...sessions].sort((a, b) => new Date(a.starts_at || 0) - new Date(b.starts_at || 0));
 
-  sessions.forEach(s => {
-    if (!s.starts_at) return;
-    const d = new Date(s.starts_at);
-    const y = d.getFullYear();
-    const m = d.getMonth();
-    if (yearCounts[y] !== undefined) {
-      yearCounts[y] += 1;
-      monthGrid[y][m] += 1;
-    }
-  });
-
-  const maxYearCount = Math.max(1, ...Object.values(yearCounts));
-  const monthLabels = ["J","F","M","A","M","J","J","A","S","O","N","D"];
   const esc = (v) => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const shortDate = (iso) => {
+    if (!iso) return "Date TBA";
+    return new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  };
+  const shortTime = (iso) => {
+    if (!iso) return "";
+    return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  };
+  const shortTopic = (s, idx) => {
+    const raw = String(s.title || s.name || `Session ${idx + 1}`).trim();
+    return raw.replace(/^Passport Community Masterclass\s*\d*\s*:\s*/i, "").trim() || raw;
+  };
+
+  const avatarHtml = typeof renderAvatarCircle === "function"
+    ? renderAvatarCircle(avatarUrl, companyName, "w-16 h-16 text-lg ring-4 ring-white dark:ring-slate-900 shrink-0")
+    : `<div class="w-16 h-16 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-lg font-extrabold text-slate-700 dark:text-slate-200 shrink-0">${esc((companyName || "F")[0].toUpperCase())}</div>`;
+
+  // Pick default selected session: Live -> Next Upcoming -> Most Recent Past
+  let defaultIdx = sortedSessions.findIndex((s) => isLive(s));
+  if (defaultIdx < 0) defaultIdx = sortedSessions.findIndex((s) => s.starts_at && new Date(s.starts_at) >= now);
+  if (defaultIdx < 0 && sortedSessions.length) defaultIdx = sortedSessions.length - 1;
 
   shell = document.createElement("div");
   shell.className = "rr-profile-shell space-y-4 mb-5";
   shell.innerHTML = `
     <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
-      <div class="h-24 sm:h-28 bg-gradient-to-r from-slate-800 via-slate-700 to-slate-900 relative"></div>
-      <div class="px-5 pb-4 pt-0 flex flex-col sm:flex-row sm:items-end justify-between gap-3 -mt-10 relative">
-        <div class="flex items-end gap-4">
-          <div class="w-20 h-20 rounded-full ring-4 ring-white dark:ring-slate-900 bg-slate-200 dark:bg-slate-800 overflow-hidden flex items-center justify-center text-xl font-extrabold text-slate-700 dark:text-slate-200 shrink-0">
-            ${avatarUrl ? `<img src="${esc(avatarUrl)}" alt="${esc(fullName)}" class="w-full h-full object-cover" />` : esc(initials)}
-          </div>
-          <div class="pb-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">${esc(fullName)}</h2>
-              ${company ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${esc(company)}</span>` : ""}
-            </div>
-            <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">${esc(locationText)}</p>
+      <div class="h-16 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900"></div>
+      <div class="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-4 min-w-0">
+          ${avatarHtml}
+          <div class="min-w-0">
+            <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white truncate">${esc(displayName)}</h2>
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">${esc(companyName)} · ${esc(cohortLabel)}</p>
           </div>
         </div>
-        <div class="flex items-center gap-2 pb-1">
-          <span class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${totalPoints} pts</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="text-xs font-extrabold px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800">${totalPoints} pts</span>
         </div>
       </div>
       <div class="px-5 border-t border-slate-100 dark:border-slate-800 flex gap-6 text-sm font-bold">
-        <button type="button" data-rr-tab="past" class="rr-tab-btn py-3 border-b-2 border-red-600 text-red-600 dark:text-red-400">Past Masterclasses</button>
+        <button type="button" data-rr-tab="calendar" class="rr-tab-btn py-3 border-b-2 border-red-600 text-red-600 dark:text-red-400">Calendar</button>
         <button type="button" data-rr-tab="settings" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Settings</button>
       </div>
     </div>
 
-    <div class="rr-tab-panel rr-past-panel space-y-4">
+    <div class="rr-tab-panel rr-calendar-panel space-y-4">
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
         <div class="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800">
           <div class="p-4 sm:p-5">
-            <div class="text-2xl sm:text-3xl font-extrabold text-red-600 dark:text-red-400">${completedSessions.length || pastList.length}</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-red-600 dark:text-red-400">${completedCount} / ${totalSessionCount}</div>
             <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">Sessions</div>
           </div>
           <div class="p-4 sm:p-5">
-            <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${Math.max(1, cohorts.length)}</div>
-            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">Cohorts</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${cohortCount}</div>
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${cohortCount === 1 ? "Cohort" : "Cohorts"}</div>
           </div>
-          <div class="p-4 sm:p-5 flex items-start justify-between">
-            <div>
-              <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${totalPoints}</div>
-              <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">Total Points</div>
-            </div>
-            <button type="button" id="rrToggleChartsBtn" class="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1" aria-label="Toggle charts">^</button>
+          <div class="p-4 sm:p-5">
+            <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${totalPoints}</div>
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">Points</div>
           </div>
         </div>
       </div>
 
-      <div id="rrChartsRow" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Sessions per year</h3>
-            <span class="text-[11px] font-medium text-slate-400">Tap a year</span>
-          </div>
-          <div class="flex items-end justify-between gap-2 h-32 pt-4">
-            ${years.map(y => {
-              const cnt = yearCounts[y];
-              const pct = Math.round((cnt / maxYearCount) * 100);
-              return `
-                <button type="button" data-rr-year="${y}" class="rr-year-bar flex-1 flex flex-col items-center gap-1.5 group">
-                  <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${cnt}</span>
-                  <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-md h-20 flex items-end overflow-hidden">
-                    <div class="w-full rounded-md bg-slate-500 group-hover:bg-red-600 transition-all" style="height:${cnt > 0 ? Math.max(12, pct) : 4}%"></div>
-                  </div>
-                  <span class="text-[11px] font-semibold text-slate-500">${y}</span>
-                </button>
-              `;
-            }).join("")}
-          </div>
-        </div>
-
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Masterclass calendar</h3>
-            <span class="text-[11px] font-medium text-slate-400">Monthly activity</span>
-          </div>
-          <div class="space-y-1.5">
-            <div class="grid grid-cols-13 gap-1 text-[10px] font-bold text-slate-400 text-center">
-              <span></span>
-              ${monthLabels.map(l => `<span>${l}</span>`).join("")}
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <div class="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Masterclass Calendar</h3>
+            <div class="flex items-center gap-1 text-[11px] font-bold">
+              <button type="button" data-cal-filter="all" class="cal-filter-btn px-2.5 py-1 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900">All</button>
+              <button type="button" data-cal-filter="past" class="cal-filter-btn px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">Past</button>
+              <button type="button" data-cal-filter="upcoming" class="cal-filter-btn px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">Upcoming</button>
             </div>
-            ${[...years].reverse().map(y => `
-              <div class="grid grid-cols-13 gap-1 items-center">
-                <span class="text-[10px] font-semibold text-slate-500 pr-1">${y}</span>
-                ${monthGrid[y].map(v => {
-                  const cls = v >= 2 ? "bg-red-600" : (v === 1 ? "bg-red-300 dark:bg-red-500/60" : "bg-slate-100 dark:bg-slate-800");
-                  return `<span class="h-4 rounded-sm ${cls}" title="${y}: ${v}"></span>`;
-                }).join("")}
-              </div>
-            `).join("")}
           </div>
-          <div class="mt-3 flex items-center justify-end gap-1.5 text-[10px] font-semibold text-slate-400">
-            <span>0</span>
-            <span class="w-3 h-3 rounded-sm bg-slate-100 dark:bg-slate-800 inline-block"></span>
-            <span class="w-3 h-3 rounded-sm bg-red-300 dark:bg-red-500/60 inline-block"></span>
-            <span class="w-3 h-3 rounded-sm bg-red-600 inline-block"></span>
-            <span>2+</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
-          <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200">
-            Past Masterclasses
-          </div>
-          <div id="rrPastEventsList" class="divide-y divide-slate-100 dark:divide-slate-800">
-            ${pastList.length ? pastList.slice(0, 8).map(s => `
-              <div class="px-5 py-3 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${esc(s.title || s.name || "Masterclass Session")}</div>
-                  <div class="text-[11px] text-slate-500">${esc(s.starts_at ? new Date(s.starts_at).toLocaleDateString() : "")}</div>
-                </div>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">${s.completed || s.attendance_logged ? "Done" : "Past"}</span>
-              </div>
-            `).join("") : `<div class="px-5 py-4 text-xs text-slate-500">No past sessions yet.</div>`}
-          </div>
+          <div id="rrCalendarGrid" class="space-y-2"></div>
         </div>
 
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
-          <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-xs font-extrabold text-slate-700 dark:text-slate-200">
-            Next Masterclasses
-          </div>
-          <div class="divide-y divide-slate-100 dark:divide-slate-800">
-            ${nextList.length ? nextList.slice(0, 5).map(s => `
-              <div class="px-5 py-3 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${esc(s.title || s.name || "Upcoming Session")}</div>
-                  <div class="text-[11px] text-slate-500">${esc(s.starts_at ? new Date(s.starts_at).toLocaleDateString() : "")}</div>
-                </div>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 shrink-0">Upcoming</span>
-              </div>
-            `).join("") : `<div class="px-5 py-4 text-xs text-slate-500">No upcoming sessions found.</div>`}
+        <div class="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+          <div class="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-3">Selected Session</div>
+          <div id="rrSessionDetail" class="space-y-3">
+            <p class="text-xs text-slate-500">Select a session to see details.</p>
           </div>
         </div>
       </div>
@@ -662,14 +599,114 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
 
   panel.insertBefore(shell, accordionsWrap);
 
-  // Wire sub-tabs (default shows Past Masterclasses, Settings shows existing 5 accordions)
-  const pastPanel = shell.querySelector(".rr-past-panel");
+  const calGrid = shell.querySelector("#rrCalendarGrid");
+  const detailBox = shell.querySelector("#rrSessionDetail");
+  let activeFilter = "all";
+  let selectedIdx = defaultIdx >= 0 ? defaultIdx : 0;
+
+  const badgeCls = (status) => {
+    if (status === "Live") return "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300";
+    if (status === "Done") return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+    if (status === "Past") return "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400";
+    return "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300";
+  };
+
+  const renderDetail = (idx) => {
+    const s = sortedSessions[idx];
+    if (!s || !detailBox) {
+      if (detailBox) detailBox.innerHTML = `<p class="text-xs text-slate-500">No session selected.</p>`;
+      return;
+    }
+    const status = getStatus(s);
+    const topic = shortTopic(s, idx);
+    const zoomUrl = s.zoom_url || s.zoom_link || s.meeting_url || "";
+    const canJoin = Boolean(zoomUrl) && isLive(s);
+
+    detailBox.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeCls(status)}">${esc(status)}</span>
+        <span class="text-xs font-semibold text-slate-500">${esc(shortDate(s.starts_at))}</span>
+      </div>
+      <h4 class="text-base font-extrabold text-slate-900 dark:text-white leading-snug">${esc(topic)}</h4>
+      <div class="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
+        <div><span class="font-bold text-slate-900 dark:text-white">Time:</span> ${esc(shortTime(s.starts_at) || "TBA")}</div>
+        <div><span class="font-bold text-slate-900 dark:text-white">Login:</span> ${canJoin ? "Open now in Zoom" : "Opens 15 minutes before start"}</div>
+      </div>
+      <div class="pt-2">
+        ${canJoin
+          ? `<a href="${esc(zoomUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center w-full px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">Join Zoom</a>`
+          : `<span class="inline-flex items-center justify-center w-full px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold">${status === "Past" || status === "Done" ? "Session closed" : "Zoom pending"}</span>`
+        }
+      </div>
+    `;
+  };
+
+  const renderCalendarRows = () => {
+    if (!calGrid) return;
+    const filtered = sortedSessions.map((s, idx) => ({ s, idx, status: getStatus(s) })).filter(({ status }) => {
+      if (activeFilter === "past") return status === "Past" || status === "Done";
+      if (activeFilter === "upcoming") return status === "Upcoming" || status === "Live";
+      return true;
+    });
+
+    if (!filtered.length) {
+      calGrid.innerHTML = `<p class="text-xs text-slate-500 py-3">No sessions in this view.</p>`;
+      return;
+    }
+
+    calGrid.innerHTML = filtered.map(({ s, idx, status }) => {
+      const active = idx === selectedIdx;
+      const ringCls = active
+        ? "border-slate-900 dark:border-white bg-slate-50 dark:bg-slate-800/80"
+        : "border-slate-100 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700";
+      return `
+        <button type="button" data-cal-idx="${idx}" class="rr-cal-row w-full text-left px-3.5 py-2.5 rounded-xl border ${ringCls} transition flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${esc(shortTopic(s, idx))}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${esc(shortDate(s.starts_at))}</div>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeCls(status)}">${esc(status)}</span>
+        </button>
+      `;
+    }).join("");
+
+    calGrid.querySelectorAll(".rr-cal-row").forEach((btn) => {
+      const idx = Number(btn.dataset.calIdx);
+      btn.addEventListener("click", () => {
+        selectedIdx = idx;
+        renderCalendarRows();
+        renderDetail(idx);
+      });
+      btn.addEventListener("mouseenter", () => renderDetail(idx));
+    });
+  };
+
+  shell.querySelectorAll(".cal-filter-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeFilter = btn.dataset.calFilter;
+      shell.querySelectorAll(".cal-filter-btn").forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("bg-slate-900", on);
+        b.classList.toggle("text-white", on);
+        b.classList.toggle("dark:bg-white", on);
+        b.classList.toggle("dark:text-slate-900", on);
+        b.classList.toggle("text-slate-500", !on);
+      });
+      renderCalendarRows();
+    });
+  });
+
+  renderCalendarRows();
+  renderDetail(selectedIdx);
+
+  // Wire sub-tabs (Calendar default, Settings keeps all 5 existing collapsed accordions)
+  const calPanel = shell.querySelector(".rr-calendar-panel");
   const tabBtns = shell.querySelectorAll(".rr-tab-btn");
   const setTab = (mode) => {
-    const isPast = mode === "past";
-    pastPanel.classList.toggle("hidden", !isPast);
-    accordionsWrap.classList.toggle("hidden", isPast);
-    tabBtns.forEach(b => {
+    const isCal = mode === "calendar";
+    calPanel.classList.toggle("hidden", !isCal);
+    accordionsWrap.classList.toggle("hidden", isCal);
+    tabBtns.forEach((b) => {
       const active = b.dataset.rrTab === mode;
       b.classList.toggle("border-red-600", active);
       b.classList.toggle("text-red-600", active);
@@ -678,35 +715,8 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
       b.classList.toggle("text-slate-500", !active);
     });
   };
-  tabBtns.forEach(b => b.addEventListener("click", () => setTab(b.dataset.rrTab)));
-  setTab("past");
-
-  // Wire chart collapse toggle
-  const toggleBtn = shell.querySelector("#rrToggleChartsBtn");
-  const chartsRow = shell.querySelector("#rrChartsRow");
-  toggleBtn?.addEventListener("click", () => {
-    const hidden = chartsRow.classList.toggle("hidden");
-    toggleBtn.textContent = hidden ? "v" : "^";
-  });
-
-  // Wire year bar filter
-  shell.querySelectorAll(".rr-year-bar").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const yr = Number(btn.dataset.rrYear);
-      const listEl = shell.querySelector("#rrPastEventsList");
-      if (!listEl) return;
-      const filtered = pastList.filter(s => s.starts_at && new Date(s.starts_at).getFullYear() === yr);
-      listEl.innerHTML = filtered.length ? filtered.map(s => `
-        <div class="px-5 py-3 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-slate-900 dark:text-white truncate">${esc(s.title || s.name || "Masterclass Session")}</div>
-            <div class="text-[11px] text-slate-500">${esc(s.starts_at ? new Date(s.starts_at).toLocaleDateString() : "")}</div>
-          </div>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">${yr}</span>
-        </div>
-      `).join("") : `<div class="px-5 py-4 text-xs text-slate-500">No sessions in ${yr}.</div>`;
-    });
-  });
+  tabBtns.forEach((b) => b.addEventListener("click", () => setTab(b.dataset.rrTab)));
+  setTab("calendar");
 }
 function renderAllProfileAccordions(data) {
   const panel = document.getElementById("settingsPanel");
