@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222081427");
+    adminModulePromise = import("./admin.min.js?v=20261222081946");
   }
   return adminModulePromise;
 }
@@ -3395,4 +3395,59 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
   const obs = new MutationObserver(tryMount);
   obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(tryMount, 250);
+})();
+
+(function wireStartHereAndCompactDirectory() {
+  const openBtn = document.getElementById("openStartHereBtn");
+  const modal = document.getElementById("startHereModal");
+  const closeBtn = document.getElementById("closeStartHereBtn");
+  const doneBtn = document.getElementById("doneStartHereBtn");
+  const rulesBtn = document.getElementById("startHereOpenRulesBtn");
+
+  if (openBtn && modal && !openBtn.dataset.wired) {
+    openBtn.dataset.wired = "1";
+    openBtn.addEventListener("click", () => modal.classList.remove("hidden"));
+    closeBtn?.addEventListener("click", () => modal.classList.add("hidden"));
+    doneBtn?.addEventListener("click", () => modal.classList.add("hidden"));
+    rulesBtn?.addEventListener("click", () => {
+      modal.classList.add("hidden");
+      document.getElementById("openProgramRulesBtn")?.click();
+    });
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.add("hidden");
+    });
+  }
+
+  const MAX_VISIBLE = 8;
+  const applyDirectoryCollapse = () => {
+    const home = document.getElementById("homeContainer");
+    if (!home) return;
+    const grids = home.querySelectorAll(".grid");
+    grids.forEach((grid) => {
+      const cards = Array.from(grid.children);
+      if (cards.length <= MAX_VISIBLE) return;
+      if (grid.dataset.collapseWired === "1") return;
+      grid.dataset.collapseWired = "1";
+      let expanded = false;
+
+      const btnWrap = document.createElement("div");
+      btnWrap.className = "mt-3 text-center";
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "px-4 py-1.5 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition";
+      btnWrap.appendChild(toggle);
+      grid.insertAdjacentElement("afterend", btnWrap);
+
+      const sync = () => {
+        cards.forEach((c, idx) => c.classList.toggle("hidden", !expanded && idx >= MAX_VISIBLE));
+        toggle.textContent = expanded ? "Show Less" : `Show All (${cards.length})`;
+      };
+      toggle.addEventListener("click", () => { expanded = !expanded; sync(); });
+      sync();
+    });
+  };
+
+  const obs = new MutationObserver(applyDirectoryCollapse);
+  obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(applyDirectoryCollapse, 400);
 })();
