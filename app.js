@@ -18,8 +18,8 @@
       <div class="bg-slate-900 text-white rounded-2xl px-4 py-3 flex items-center gap-3">
         <span class="w-8 h-8 rounded-xl badge-shimmer text-slate-950 font-extrabold text-xs flex items-center justify-center shrink-0">NEW</span>
         <div class="min-w-0">
-          <div class="text-xs font-extrabold tracking-tight">Badge Unlocked</div>
-          <div class="text-[11px] text-slate-300">View it in Profile under Badges.</div>
+          <div class="text-xs font-extrabold tracking-tight">New Passport Stamp</div>
+          <div class="text-[11px] text-slate-300">View it in Profile under Your Passport.</div>
         </div>
         <button type="button" id="dismissBadgePop" class="text-slate-400 hover:text-white text-lg font-bold leading-none ml-1">&times;</button>
       </div>
@@ -177,7 +177,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222073416");
+    adminModulePromise = import("./admin.min.js?v=20261222073826");
   }
   return adminModulePromise;
 }
@@ -688,7 +688,7 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
       </div>
       <div class="px-5 border-t border-slate-100 dark:border-slate-800 flex gap-6 text-sm font-bold">
         <button type="button" data-rr-tab="calendar" class="rr-tab-btn py-3 border-b-2 border-red-600 text-red-600 dark:text-red-400">Calendar</button>
-        <button type="button" data-rr-tab="badges" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Badges</button>
+        <button type="button" data-rr-tab="badges" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Your Passport</button>
         <button type="button" data-rr-tab="settings" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Settings</button>
       </div>
     </div>
@@ -743,10 +743,10 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
     <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
       <div class="flex items-center justify-between gap-3">
         <div>
-          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Badges</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Earned awards from completed sessions.</p>
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Your Passport</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Collect stamps across your cohort.</p>
         </div>
-        <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${esc(liveBadgesCount ? liveBadgesCount.textContent : "0 / 8 Unlocked")}</span>
+        <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${esc(liveBadgesCount ? liveBadgesCount.textContent : "0 / 8 Stamped")}</span>
       </div>
       <div id="rrBadgesMount" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
     </div>
@@ -1278,7 +1278,7 @@ function openPastCohortsModal(data, enrolled) {
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="sessions" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurrent ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" : "bg-brand-charcoal dark:bg-amber-600 text-white"}">${isCurrent ? "Active" : "Open"}</button>
-                  <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Badges</button>
+                  <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Your Passport</button>
                 </div>
               </div>
             `;
@@ -1355,7 +1355,7 @@ function openPastCohortsModal(data, enrolled) {
 
         <div class="flex items-center gap-1.5">
           <button type="button" data-pc-tab="sessions" class="${pillCls} ${view === "sessions" ? activePill : idlePill}">Sessions and Materials</button>
-          <button type="button" data-pc-tab="badges" class="${pillCls} ${view === "badges" ? activePill : idlePill}">Badges</button>
+          <button type="button" data-pc-tab="badges" class="${pillCls} ${view === "badges" ? activePill : idlePill}">Your Passport</button>
         </div>
 
         <div class="overflow-y-auto space-y-2.5 pr-1 flex-1 min-h-0">
@@ -1788,7 +1788,7 @@ function setupTopNavigationAndAdmin(data) {
       <button type="button" data-nav="home" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Home</button>
       <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
-      <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Badges</button>
+      <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Your Passport</button>
       <button type="button" data-nav="profile" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Profile</button>
       ${data.is_admin ? `<button type="button" data-nav="admin" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-amber-700 dark:text-amber-400 hover:bg-amber-100/70 transition">Admin</button>` : ""}
     `;
@@ -3110,7 +3110,7 @@ function renderBadgesShowcase(data) {
     {
       id: "century-club",
       code: "100",
-      title: "100-Point Club",
+      title: "100-Point Visa",
       tag: "Milestone",
       desc: "Reach 100 points in this cohort.",
       unlocked: pts >= 100
@@ -3118,7 +3118,7 @@ function renderBadgesShowcase(data) {
     {
       id: "activity-work-pro",
       code: "SW",
-      title: "Activity Executor",
+      title: "Action Stamp",
       tag: "100\u2013150 pts / wk",
       desc: "Submit Activity (+50 bonus if on time).",
       unlocked: hasActivity
@@ -3126,7 +3126,7 @@ function renderBadgesShowcase(data) {
     {
       id: "momentum-3week",
       code: "3W",
-      title: "3-Week Momentum",
+      title: "3-Week Streak",
       tag: "Consistency",
       desc: "Check in 3 sessions in a row.",
       unlocked: bestRun >= 3
@@ -3134,7 +3134,7 @@ function renderBadgesShowcase(data) {
     {
       id: "weekly-top-executor",
       code: "WK",
-      title: "Weekly Top Executor",
+      title: "Weekly Stamp",
       tag: "Workshop Spotlight",
       desc: "Top weekly points leader.",
       unlocked: false,
@@ -3152,7 +3152,7 @@ function renderBadgesShowcase(data) {
     {
       id: "breakout-champion",
       code: "BG",
-      title: "Top Breakout Group",
+      title: "Team Stamp",
       tag: "Team Award",
       desc: "Top breakout group.",
       unlocked: false,
@@ -3170,7 +3170,7 @@ function renderBadgesShowcase(data) {
   ];
 
   const unlockedCount = catalog.filter((b) => b.unlocked).length;
-  if (counter) counter.textContent = `${unlockedCount} / ${catalog.length} Unlocked`;
+  if (counter) counter.textContent = `${unlockedCount} / ${catalog.length} Stamped`;
 
   grid.innerHTML = catalog.map((b) => `
     <div class="rounded-2xl border p-4 flex flex-col justify-between transition ${
@@ -3189,7 +3189,7 @@ function renderBadgesShowcase(data) {
             b.unlocked
               ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
               : "bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-          }">${b.unlocked ? "Unlocked" : b.tag}</span>
+          }">${b.unlocked ? "Stamped" : b.tag}</span>
         </div>
         <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(b.title)}</h3>
         <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">${escapeHtml(b.desc)}</p>
@@ -3197,7 +3197,7 @@ function renderBadgesShowcase(data) {
       <div class="mt-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold ${
         b.unlocked ? "text-amber-700 dark:text-amber-400" : "text-slate-400"
       }">
-        ${b.unlocked ? "Earned and displayed on your Passport" : b.comingSoon ? "Coming soon" : "Not yet unlocked"}
+        ${b.unlocked ? "Earned and displayed on your Passport" : b.comingSoon ? "Coming soon" : "Not yet stamped"}
       </div>
     </div>
   `).join("");
@@ -3297,3 +3297,9 @@ function bindLinkedinAutoSave() {
   });
 }
 if (typeof document !== "undefined") bindLinkedinAutoSave();
+
+document.querySelectorAll("header button, nav button").forEach(b => {
+  if (b.textContent.trim() === "Badges" && !b.closest("#profileView, #profilePanel, [data-profile-tabs]")) {
+    b.remove();
+  }
+});
