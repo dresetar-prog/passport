@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222080834");
+    adminModulePromise = import("./admin.min.js?v=20261222081427");
   }
   return adminModulePromise;
 }
@@ -1051,7 +1051,7 @@ async function loadAuthenticatedDashboard() {
   const standings = data.standings || [];
   const me = standings.find((s) => s.is_me);
   const myScore = me ? Number(me.score) : 50;
-  const myRank = me ? `#${me.rank} of ${standings.length}` : "\u2014";
+  const myRank = me ? `${formatRankLabel(me.rank)} of ${standings.length}` : "\u2014";
   const cleanAlias = String(data.alias || "").replace(/^@+/, "");
 
   document.getElementById("navPointsBadge").textContent = `${myScore} pts`;
@@ -2412,7 +2412,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
         ${detailDrawerHtml}
 
         <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-2">
-          <span>Select any company to view progress details.</span>
+          <span>Select a company to view stamps and milestones.</span>
           <span>${standings.length} Member${standings.length === 1 ? "" : "s"}</span>
         </div>
 
