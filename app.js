@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222082320");
+    adminModulePromise = import("./admin.min.js?v=20261222082739");
   }
   return adminModulePromise;
 }
@@ -3450,4 +3450,63 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
   const obs = new MutationObserver(applyDirectoryCollapse);
   obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(applyDirectoryCollapse, 400);
+})();
+
+(function applyHomeUxPolish() {
+  const localTz = (() => {
+    try {
+      const part = new Intl.DateTimeFormat("en-US", { timeZoneName: "short" })
+        .formatToParts(new Date())
+        .find(p => p.type === "timeZoneName");
+      return part ? part.value : "";
+    } catch (_) { return ""; }
+  })();
+
+  const syncHomePolish = () => {
+    // 1. Standardize the sub-bar "Next:" timestamp to local timezone so it matches the Home card
+    const nextEl = document.getElementById("statNextClass");
+    const data = window.__lastDashboardData;
+    const nextStart = data?.next_session?.starts_at;
+    if (nextEl && nextStart) {
+      const d = new Date(nextStart);
+      if (!isNaN(d.getTime())) {
+        const formatted = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+          + " • "
+          + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+          + (localTz ? ` ${localTz}` : "");
+        if (nextEl.textContent !== formatted) nextEl.textContent = formatted;
+      }
+    }
+
+    // 2. Append local timezone label to the Upcoming card date & add the 3-step action hint
+    const home = document.getElementById("homeContainer");
+    if (!home) return;
+    home.querySelectorAll("div, p, span").forEach(el => {
+      if (localTz && el.children.length === 0) {
+        const t = el.textContent.trim();
+        if (/^[A-Z][a-z]{2},\s+[A-Z][a-z]{2}\s+\d{1,2},\s+20\d{2}\s*[·•]\s*\d{1,2}:\d{2}\s*(AM|PM)$/.test(t)) {
+          el.textContent = `${t} ${localTz}`;
+        }
+      }
+    });
+
+    if (!document.getElementById("homeActionLoopHint")) {
+      const openMcBtn = Array.from(home.querySelectorAll("button, a"))
+        .find(b => b.textContent.trim() === "Open Masterclass");
+      const card = openMcBtn?.closest(".rounded-2xl, .border") || home.firstElementChild;
+      const titleEl = card?.querySelector("h2, h3, h4");
+      if (titleEl && !titleEl.parentElement.querySelector("#homeActionLoopHint")) {
+        const hint = document.createElement("p");
+        hint.id = "homeActionLoopHint";
+        hint.className = "text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1.5";
+        hint.textContent = "1. Attend  →  2. Check-In Survey (+100)  →  3. Activity (+100)";
+        titleEl.insertAdjacentElement("afterend", hint);
+      }
+    }
+  };
+
+  const obs = new MutationObserver(syncHomePolish);
+  obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(syncHomePolish, 300);
+  setTimeout(syncHomePolish, 1000);
 })();
