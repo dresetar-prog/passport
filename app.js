@@ -208,7 +208,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222074740");
+    adminModulePromise = import("./admin.min.js?v=20261222075237");
   }
   return adminModulePromise;
 }
@@ -3339,21 +3339,25 @@ document.querySelectorAll("header button, nav button").forEach(b => {
   const tryMount = () => {
     const mount = document.getElementById("interactiveProfileCalendarMount");
     if (!mount || mount.dataset.mounted === "1") return;
-    const calCard = mount.closest(".rounded-2xl, .grid") || mount.parentElement;
-    const sessList = (window.__lastDashboardData?.all_sessions?.length
-      ? window.__lastDashboardData.all_sessions
-      : window.__lastDashboardData?.sessions) || [];
-    if (sessList.length && typeof renderInteractiveMonthCalendar === "function") {
-      mount.dataset.mounted = "1";
-      // Hide the old vertical list sibling inside the same card if present
-      if (calCard) {
-        calCard.querySelectorAll(".space-y-2, .space-y-2\\.5").forEach(el => {
-          if (!el.contains(mount)) el.classList.add("hidden");
-        });
-      }
-      renderInteractiveMonthCalendar(mount, sessList, window.__lastDashboardData?.active_track || "");
+    const data = window.__lastDashboardData;
+    const sessList = (data?.all_sessions?.length ? data.all_sessions : data?.sessions) || [];
+    if (!sessList.length || typeof renderInteractiveMonthCalendar !== "function") return;
+
+    mount.dataset.mounted = "1";
+    const gridWrap = mount.closest(".grid") || mount.parentElement?.parentElement;
+    if (gridWrap) {
+      gridWrap.classList.remove("grid-cols-1", "lg:grid-cols-2", "md:grid-cols-2", "gap-4", "gap-6");
+      gridWrap.innerHTML = `<div id="interactiveProfileCalendarFull"></div>`;
+      renderInteractiveMonthCalendar(
+        document.getElementById("interactiveProfileCalendarFull"),
+        sessList,
+        data?.active_track || ""
+      );
+    } else {
+      renderInteractiveMonthCalendar(mount, sessList, data?.active_track || "");
     }
   };
   const obs = new MutationObserver(tryMount);
   obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(tryMount, 400);
 })();
