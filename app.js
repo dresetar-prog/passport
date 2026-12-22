@@ -31,21 +31,27 @@
     localStorage.setItem(key, String(unlockedCount));
   }
 }
-function renderInteractiveMonthCalendar(container, sessions) {
-  if (!container || !Array.isArray(sessions) || !sessions.length) return;
+function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
+  if (!container) return;
+  const list = Array.isArray(sessions) ? sessions : [];
+  if (!list.length) {
+    container.innerHTML = `<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center text-xs text-slate-500">No sessions scheduled yet.</div>`;
+    return;
+  }
+
   let activeDate = new Date();
-  const upcoming = sessions.find(s => new Date(s.starts_at) >= new Date());
+  const upcoming = list.find(s => new Date(s.starts_at) >= new Date());
   if (upcoming) activeDate = new Date(upcoming.starts_at);
   let viewYear = activeDate.getFullYear();
   let viewMonth = activeDate.getMonth();
-  let selectedId = (upcoming || sessions[0]).id;
+  let selectedId = (upcoming || list[0]).id;
 
   const paint = () => {
     const firstDay = new Date(viewYear, viewMonth, 1).getDay();
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const monthName = new Date(viewYear, viewMonth, 1).toLocaleString("en-US", { month: "long", year: "numeric" });
     const byDay = new Map();
-    sessions.forEach(s => {
+    list.forEach(s => {
       const d = new Date(s.starts_at);
       if (d.getFullYear() === viewYear && d.getMonth() === viewMonth) {
         const day = d.getDate();
@@ -53,54 +59,79 @@ function renderInteractiveMonthCalendar(container, sessions) {
         byDay.get(day).push(s);
       }
     });
-    const sel = sessions.find(s => s.id === selectedId) || sessions[0];
+
+    const sel = list.find(s => s.id === selectedId) || list[0];
     const selDate = new Date(sel.starts_at);
-    const isPast = new Date(sel.ends_at) < new Date();
-    const statusLabel = isPast ? "Completed" : (sel.force_active ? "Live" : "Upcoming");
-    const statusCls = isPast ? "bg-emerald-100 text-emerald-800" : (sel.force_active ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700");
+    const now = new Date();
+    const isPast = new Date(sel.ends_at || sel.starts_at) < now;
+    const isFuture = selDate > now;
+    const isEnrolled = !enrolledTrack || !sel.track_label || sel.track_label === enrolledTrack || sel.is_locked === false;
+
+    const statusLabel = isPast ? "Past" : (sel.force_active ? "Live" : (isEnrolled ? "Upcoming" : "Open"));
+    const statusCls = isPast
+      ? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+      : (sel.force_active
+        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+        : (isEnrolled
+          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+          : "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"));
 
     let cells = "";
-    for (let i = 0; i < firstDay; i++) cells += `<div class="h-11 rounded-lg"></div>`;
+    for (let i = 0; i < firstDay; i++) cells += `<div class="h-12 rounded-xl"></div>`;
     for (let d = 1; d <= daysInMonth; d++) {
       const items = byDay.get(d) || [];
       const hasSel = items.some(x => x.id === selectedId);
-      const isToday = (new Date().getFullYear() === viewYear && new Date().getMonth() === viewMonth && new Date().getDate() === d);
+      const isToday = (now.getFullYear() === viewYear && now.getMonth() === viewMonth && now.getDate() === d);
+      const dotColor = hasSel ? "bg-amber-400" : (items.some(x => new Date(x.ends_at || x.starts_at) < now) ? "bg-slate-400" : "bg-amber-600");
       cells += `<button type="button" ${items.length ? `data-cal-sid="${items[0].id}"` : "disabled"}
-        class="h-11 rounded-xl flex flex-col items-center justify-center text-xs font-bold transition ${items.length ? "cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/40" : "opacity-40 cursor-default"} ${hasSel ? "bg-brand-charcoal text-white" : (isToday ? "border border-amber-500 text-amber-700 dark:text-amber-300" : "text-slate-700 dark:text-slate-300")}">
+        class="h-12 rounded-xl flex flex-col items-center justify-center text-xs font-bold transition ${items.length ? "cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/40" : "opacity-35 cursor-default"} ${hasSel ? "bg-brand-charcoal text-white shadow-sm" : (isToday ? "border border-amber-500 text-amber-700 dark:text-amber-300" : "text-slate-700 dark:text-slate-300")}">
         <span>${d}</span>
-        ${items.length ? `<span class="w-1.5 h-1.5 rounded-full mt-0.5 ${hasSel ? "bg-amber-400" : "bg-amber-600"}"></span>` : ""}
+        ${items.length ? `<span class="flex gap-0.5 mt-0.5"><span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>${items.length > 1 ? `<span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>` : ""}</span>` : ""}
       </button>`;
     }
 
+    const actionHtml = (isFuture && !isEnrolled)
+      ? `<div class="space-y-2 pt-1">
+           <p class="text-[11px] text-slate-600 dark:text-slate-300">Not enrolled yet? Sign up here:</p>
+           <a href="https://foundersfirstcdc.org/passport-community" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold text-center transition">Sign Up for Passport</a>
+         </div>`
+      : (sel.zoom_join_url && !sel.is_locked && !isPast
+        ? `<a href="${sel.zoom_join_url}" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold text-center transition">Join Zoom</a>`
+        : `<div class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold text-center">${isPast ? "Session completed" : "Opens 15 min before start"}</div>`);
+
     container.innerHTML = `
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-          <div class="flex items-center justify-between mb-3">
-            <h4 class="text-sm font-extrabold">${monthName}</h4>
-            <div class="flex gap-1.5">
-              <button type="button" id="calPrevMonth" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">&larr;</button>
-              <button type="button" id="calNextMonth" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">&rarr;</button>
+        <div class="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="text-sm sm:text-base font-extrabold">${monthName}</h4>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="calTodayBtn" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800">Today</button>
+              <button type="button" id="calPrevMonth" aria-label="Previous month" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">&larr;</button>
+              <button type="button" id="calNextMonth" aria-label="Next month" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800">&rarr;</button>
             </div>
           </div>
-          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1.5">
             <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
           </div>
           <div class="grid grid-cols-7 gap-1">${cells}</div>
         </div>
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col justify-between space-y-3">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between space-y-4">
           <div>
             <div class="flex items-center justify-between mb-2">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Selected Session</span>
               <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${statusCls}">${statusLabel}</span>
             </div>
-            <h4 class="text-sm font-extrabold">${sel.title || "Session"}</h4>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${selDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })} • ${selDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>
-            <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-2">${sel.track_label || ""}</p>
+            <h4 class="text-base font-extrabold leading-snug">${sel.title || "Session"}</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">${selDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })} • ${selDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>
+            <p class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-2">${sel.track_label || ""}</p>
           </div>
-          ${sel.zoom_join_url && !sel.is_locked ? `<a href="${sel.zoom_join_url}" target="_blank" rel="noopener" class="w-full py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold text-center">Join Zoom</a>` : `<div class="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-bold text-center">Opens 15 min before start</div>`}
+          ${actionHtml}
         </div>
       </div>`;
 
+    container.querySelector("#calTodayBtn")?.addEventListener("click", () => {
+      const t = new Date(); viewYear = t.getFullYear(); viewMonth = t.getMonth(); paint();
+    });
     container.querySelector("#calPrevMonth")?.addEventListener("click", () => {
       viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } paint();
     });
@@ -177,7 +208,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222073826");
+    adminModulePromise = import("./admin.min.js?v=20261222074407");
   }
   return adminModulePromise;
 }
@@ -3299,7 +3330,7 @@ function bindLinkedinAutoSave() {
 if (typeof document !== "undefined") bindLinkedinAutoSave();
 
 document.querySelectorAll("header button, nav button").forEach(b => {
-  if (b.textContent.trim() === "Badges" && !b.closest("#profileView, #profilePanel, [data-profile-tabs]")) {
+  const txt = b.textContent.trim(); if ((txt === "Badges" || txt === "Your Passport") && b.closest("header")) {
     b.remove();
   }
 });
