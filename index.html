@@ -95,23 +95,19 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-          <div id="heroModuleTrackerWrap" class="relative"></div>
-          <button type="button" id="openStartHereBtn"
-            class="px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-[11px] font-extrabold text-amber-800 dark:text-amber-300 transition">
-            Start Here
-          </button>
+          <div id="heroModuleTrackerWrap" class="relative hidden" style="display:none !important"></div>
           <button type="button" id="openProgramRulesBtn"
             class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition">
             Rules
           </button>
-          <a id="heroZoomBtn" href="#" target="_blank" rel="noopener"
+          <a id="heroZoomBtn" style="display:none !important" href="#" target="_blank" rel="noopener"
             class="hidden inline-flex items-center gap-1.5 bg-brand-charcoal dark:bg-amber-600 hover:bg-slate-800 text-white font-bold text-[11px] px-3 py-1 rounded-lg transition">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span>Join Zoom</span>
           </a>
         </div>
       </div>
-      <div id="heroModuleDropdown" class="hidden border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div id="heroModuleDropdown" style="display:none !important" class="hidden border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div id="heroModuleDropdownInner" class="max-w-6xl mx-auto px-4 sm:px-6 py-3"></div>
       </div>
     </div>
@@ -224,7 +220,14 @@
   <main id="dashboardView" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 pb-24 space-y-5">
     <div id="liveWorkshopCallout" class="hidden"></div>
 
-    <section id="homePanel" class="dash-panel space-y-5">
+        <section id="homePanel" class="dash-panel space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-extrabold text-brand-charcoal dark:text-white">Welcome</h2>
+        <button type="button" id="openStartHereBtn"
+          class="px-3.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-extrabold text-amber-800 dark:text-amber-300 transition">
+          Start Here
+        </button>
+      </div>
       <div id="homeContainer" class="space-y-5"></div>
     </section>
 
@@ -525,7 +528,7 @@
     </div>
   </footer>
 
-  <script type="module" src="./app.min.js?v=20261222082114"></script>
+  <script type="module" src="./app.min.js?v=20261222082320"></script>
   <!-- Modal: Start Here (Welcome Video & Quick Rules) -->
   <div id="startHereModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center overflow-y-auto p-0 sm:p-4">
     <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[calc(100dvh-1rem)] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
@@ -548,4 +551,4 @@
   </div>
 </body>
 </html>
-<!-- build: 2026-12-22T14:21:18Z -->
+<!-- build: 2026-12-22T14:23:24Z -->
