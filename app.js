@@ -208,7 +208,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222074407");
+    adminModulePromise = import("./admin.min.js?v=20261222074740");
   }
   return adminModulePromise;
 }
@@ -746,6 +746,7 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
         <div class="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Masterclass Calendar</h3>
+<div id="interactiveProfileCalendarMount" class="mt-2"></div>
             <div class="flex items-center gap-1 text-[11px] font-bold">
               <button type="button" data-cal-filter="all" class="cal-filter-btn px-2.5 py-1 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900">All</button>
               <button type="button" data-cal-filter="past" class="cal-filter-btn px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">Past</button>
@@ -1819,7 +1820,6 @@ function setupTopNavigationAndAdmin(data) {
       <button type="button" data-nav="home" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm transition">Home</button>
       <button type="button" data-nav="sessions" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Masterclass</button>
       <button type="button" data-nav="leaderboard" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Leaderboard</button>
-      <button type="button" data-nav="badges" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Your Passport</button>
       <button type="button" data-nav="profile" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-charcoal dark:hover:text-white transition">Profile</button>
       ${data.is_admin ? `<button type="button" data-nav="admin" class="top-nav-link px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-amber-700 dark:text-amber-400 hover:bg-amber-100/70 transition">Admin</button>` : ""}
     `;
@@ -3334,3 +3334,26 @@ document.querySelectorAll("header button, nav button").forEach(b => {
     b.remove();
   }
 });
+
+(function autoMountProfileCalendar() {
+  const tryMount = () => {
+    const mount = document.getElementById("interactiveProfileCalendarMount");
+    if (!mount || mount.dataset.mounted === "1") return;
+    const calCard = mount.closest(".rounded-2xl, .grid") || mount.parentElement;
+    const sessList = (window.__lastDashboardData?.all_sessions?.length
+      ? window.__lastDashboardData.all_sessions
+      : window.__lastDashboardData?.sessions) || [];
+    if (sessList.length && typeof renderInteractiveMonthCalendar === "function") {
+      mount.dataset.mounted = "1";
+      // Hide the old vertical list sibling inside the same card if present
+      if (calCard) {
+        calCard.querySelectorAll(".space-y-2, .space-y-2\\.5").forEach(el => {
+          if (!el.contains(mount)) el.classList.add("hidden");
+        });
+      }
+      renderInteractiveMonthCalendar(mount, sessList, window.__lastDashboardData?.active_track || "");
+    }
+  };
+  const obs = new MutationObserver(tryMount);
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
