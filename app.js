@@ -1,4 +1,21 @@
-﻿function formatPinForAuth(rawPin) {
+﻿function formatRankLabel(rankNum) {
+  const n = Number(rankNum) || 0;
+  if (n === 1) return "1st";
+  if (n === 2) return "2nd";
+  if (n === 3) return "3rd";
+  if (n > 3) return `${n}th`;
+  return "—";
+}
+function formatPacingPill(rankNum, scoreNum) {
+  const n = Number(rankNum) || 0;
+  const s = Number(scoreNum) || 0;
+  if (n <= 3) return formatRankLabel(n);
+  if (s >= 150) return "On Track";
+  if (s >= 100) return "Momentum";
+  return "Getting Started";
+}
+
+function formatPinForAuth(rawPin) {
   const clean = String(rawPin || "").trim();
   return /^\d{4}$/.test(clean) ? `ff${clean}` : clean;
 }
@@ -44,7 +61,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261221115958");
+    adminModulePromise = import("./admin.min.js?v=20261222072655");
   }
   return adminModulePromise;
 }
