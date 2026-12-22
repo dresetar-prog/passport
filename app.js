@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222082739");
+    adminModulePromise = import("./admin.min.js?v=20261222083041");
   }
   return adminModulePromise;
 }
@@ -1438,10 +1438,10 @@ function renderHomeView(data) {
   `;
 
   host.querySelector("#homeGoSessionsBtn")?.addEventListener("click", () => {
-    document.querySelector('[data-tab="sessions"]')?.click();
+    document.querySelector('[data-nav="sessions"]')?.click();
   });
   host.querySelector("#homeGoLeaderboardBtn")?.addEventListener("click", () => {
-    document.querySelector('[data-tab="leaderboard"]')?.click();
+    document.querySelector('[data-nav="leaderboard"]')?.click();
   });
 
   const openMemberModal = (row, rankIdx) => {
@@ -3509,4 +3509,75 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
   obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(syncHomePolish, 300);
   setTimeout(syncHomePolish, 1000);
+})();
+
+(function applyOrderingRanksAndHomeNavFix() {
+  const numOf = (el) => {
+    const m = (el.textContent || "").match(/Masterclass\s+(\d+)/i);
+    return m ? parseInt(m[1], 10) : 999;
+  };
+
+  const toOrdinal = (n) => {
+    const v = n % 100;
+    if (v >= 11 && v <= 13) return `${n}th`;
+    const r = n % 10;
+    if (r === 1) return `${n}st`;
+    if (r === 2) return `${n}nd`;
+    if (r === 3) return `${n}rd`;
+    return `${n}th`;
+  };
+
+  const sync = () => {
+    // 1. Sort Masterclass 1-15 pill tabs numerically ascending
+    const lb = document.getElementById("leaderboardContainer");
+    if (lb) {
+      lb.querySelectorAll("div").forEach((wrap) => {
+        const btns = Array.from(wrap.children).filter(
+          (c) => c.tagName === "BUTTON" && /Masterclass\s+\d+/i.test(c.textContent || "")
+        );
+        if (btns.length >= 3) {
+          const sorted = [...btns].sort((a, b) => numOf(a) - numOf(b));
+          const alreadyOrdered = btns.every((b, idx) => b === sorted[idx]);
+          if (!alreadyOrdered) {
+            sorted.forEach((b) => wrap.appendChild(b));
+          }
+        }
+      });
+
+      // 2. Standardize any remaining "#4", "#5", etc. rank labels to "4th", "5th"
+      lb.querySelectorAll("span, div").forEach((el) => {
+        if (el.children.length > 0) return;
+        const txt = (el.textContent || "").trim();
+        const m = txt.match(/^#(\d+)$/);
+        if (m) el.textContent = toOrdinal(parseInt(m[1], 10));
+      });
+    }
+
+    // 3. Ensure "Open Masterclass" & "View Standings" buttons on Home always switch tabs
+    const home = document.getElementById("homeContainer");
+    if (home) {
+      home.querySelectorAll("button, a").forEach((btn) => {
+        if (btn.dataset.homeNavFixed === "1") return;
+        const label = (btn.textContent || "").trim();
+        if (label === "Open Masterclass") {
+          btn.dataset.homeNavFixed = "1";
+          btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            document.querySelector('[data-nav="sessions"], [data-nav="masterclass"], [data-tab="sessions"]')?.click();
+          });
+        } else if (label === "View Standings") {
+          btn.dataset.homeNavFixed = "1";
+          btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            document.querySelector('[data-nav="leaderboard"], [data-tab="leaderboard"]')?.click();
+          });
+        }
+      });
+    }
+  };
+
+  const obs = new MutationObserver(sync);
+  obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(sync, 250);
+  setTimeout(sync, 900);
 })();
