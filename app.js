@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222080508");
+    adminModulePromise = import("./admin.min.js?v=20261222080834");
   }
   return adminModulePromise;
 }
@@ -3302,7 +3302,7 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
 
     const actionHtml = (!isEnrolled && !isPast)
       ? `<a href="https://foundersfirstcdc.org/passport-community" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold text-center transition">Sign Up Here</a>`
-      : (sel.zoom_join_url && !isPast
+      : (sel.zoom_join_url && !isPast && (sel.force_active || now >= new Date(selDate.getTime() - 15 * 60000))
         ? `<a href="${sel.zoom_join_url}" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold text-center transition">Join Zoom</a>`
         : `<div class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold text-center">${isPast ? "Session completed" : "Opens 15 min before start"}</div>`);
 
