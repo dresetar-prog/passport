@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222075922");
+    adminModulePromise = import("./admin.min.js?v=20261222080508");
   }
   return adminModulePromise;
 }
@@ -3231,7 +3231,8 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
   }
 
   let activeDate = new Date();
-  const upcoming = list.find(s => new Date(s.starts_at) >= new Date());
+  const upcoming = list.find(s => new Date(s.starts_at) >= new Date() && s.is_enrolled !== false)
+    || list.find(s => new Date(s.starts_at) >= new Date());
   if (upcoming) activeDate = new Date(upcoming.starts_at);
   let viewYear = activeDate.getFullYear();
   let viewMonth = activeDate.getMonth();
@@ -3255,8 +3256,9 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
     const selDate = new Date(sel.starts_at);
     const now = new Date();
     const isPast = new Date(sel.ends_at || sel.starts_at) < now;
-    const isFuture = selDate > now;
-    const isEnrolled = !enrolledTrack || !sel.track_label || sel.track_label === enrolledTrack || sel.is_locked === false;
+    const isEnrolled = sel.is_enrolled !== undefined
+      ? Boolean(sel.is_enrolled)
+      : (!enrolledTrack || !sel.track_label || sel.track_label === enrolledTrack);
 
     const statusLabel = isPast ? "Past" : (sel.force_active ? "Live" : (isEnrolled ? "Upcoming" : "Open"));
     const statusCls = isPast
@@ -3275,22 +3277,32 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
     for (let i = 0; i < firstDay; i++) cells += `<div class="h-12 rounded-xl"></div>`;
     for (let d = 1; d <= daysInMonth; d++) {
       const items = byDay.get(d) || [];
-      const hasSel = items.some(x => x.id === selectedId);
+      const enrolledItem = items.find(x => x.is_enrolled !== false);
+      const anyItem = enrolledItem || items[0];
+      const hasSel = enrolledItem && items.some(x => x.id === selectedId);
       const isToday = (now.getFullYear() === viewYear && now.getMonth() === viewMonth && now.getDate() === d);
-      const dotColor = hasSel ? "bg-amber-400" : (items.some(x => new Date(x.ends_at || x.starts_at) < now) ? "bg-slate-400" : "bg-amber-600");
-      cells += `<button type="button" ${items.length ? `data-cal-sid="${items[0].id}"` : "disabled"}
-        class="h-12 w-full rounded-xl flex flex-col items-center justify-center text-xs font-bold transition ${items.length ? "cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/40" : "opacity-35 cursor-default"} ${hasSel ? "bg-brand-charcoal text-white shadow-sm" : (isToday ? "border border-amber-500 text-amber-700 dark:text-amber-300" : "text-slate-700 dark:text-slate-300")}">
-        <span>${d}</span>
-        ${items.length ? `<span class="w-1.5 h-1.5 rounded-full mt-1 ${dotColor}"></span>` : ""}
-      </button>`;
+
+      if (!items.length) {
+        cells += `<div class="h-12 w-full rounded-xl flex items-center justify-center text-xs font-bold opacity-35 ${isToday ? "border border-amber-500 text-amber-700 opacity-100" : "text-slate-700 dark:text-slate-300"}">${d}</div>`;
+      } else if (enrolledItem) {
+        const dotColor = hasSel ? "bg-amber-400" : (new Date(enrolledItem.ends_at || enrolledItem.starts_at) < now ? "bg-slate-400" : "bg-amber-600");
+        cells += `<button type="button" data-cal-sid="${enrolledItem.id}" title="${enrolledItem.title || "Session"} (${enrolledItem.track_label || ""})"
+          class="h-12 w-full rounded-xl flex flex-col items-center justify-center text-xs font-bold cursor-pointer transition hover:bg-amber-50 dark:hover:bg-amber-950/40 ${hasSel ? "bg-brand-charcoal text-white shadow-sm" : (isToday ? "border border-amber-500 text-amber-700 dark:text-amber-300" : "text-slate-700 dark:text-slate-300")}">
+          <span>${d}</span>
+          <span class="w-1.5 h-1.5 rounded-full mt-1 ${dotColor}"></span>
+        </button>`;
+      } else {
+        cells += `<a href="https://foundersfirstcdc.org/passport-community" target="_blank" rel="noopener" title="Sign up for ${anyItem.track_label || "Masterclass"}: ${anyItem.title || ""}"
+          class="h-12 w-full rounded-xl flex flex-col items-center justify-center text-xs font-bold cursor-pointer transition hover:bg-sky-50 dark:hover:bg-sky-950/40 ${isToday ? "border border-amber-500 text-amber-700 dark:text-amber-300" : "text-slate-600 dark:text-slate-400"}">
+          <span>${d}</span>
+          <span class="w-1.5 h-1.5 rounded-full mt-1 bg-sky-500"></span>
+        </a>`;
+      }
     }
 
-    const actionHtml = (isFuture && !isEnrolled)
-      ? `<div class="space-y-2 pt-2">
-           <p class="text-[11px] text-slate-600 dark:text-slate-300">Not enrolled yet? Sign up here:</p>
-           <a href="https://foundersfirstcdc.org/passport-community" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold text-center transition">Sign Up for Passport</a>
-         </div>`
-      : (sel.zoom_join_url && !sel.is_locked && !isPast
+    const actionHtml = (!isEnrolled && !isPast)
+      ? `<a href="https://foundersfirstcdc.org/passport-community" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold text-center transition">Sign Up Here</a>`
+      : (sel.zoom_join_url && !isPast
         ? `<a href="${sel.zoom_join_url}" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold text-center transition">Join Zoom</a>`
         : `<div class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold text-center">${isPast ? "Session completed" : "Opens 15 min before start"}</div>`);
 
@@ -3309,6 +3321,11 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
             <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
           </div>
           <div class="grid grid-cols-7 gap-1">${cells}</div>
+          <div class="flex flex-wrap items-center gap-4 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-600"></span>Enrolled</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-400"></span>Past</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Sign up</span>
+          </div>
         </div>
         <div class="w-full lg:w-80 shrink-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4">
           <div>
@@ -3341,50 +3358,26 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
 }
 
 (function autoMountProfileCalendar() {
-  const parseSessionsFromDom = (root) => {
-    const out = [];
-    const seenDates = new Set();
-    root.querySelectorAll("button, div, li").forEach((el) => {
-      if (el.children.length > 4) return;
-      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (!txt || txt.length > 140) return;
-      const m = txt.match(/((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+20\d{2})/i);
-      if (!m) return;
-      const d = new Date(m[1]);
-      if (isNaN(d.getTime())) return;
-      const dateKey = d.toISOString().slice(0, 10);
-      if (seenDates.has(dateKey)) return;
-      seenDates.add(dateKey);
-      const rawTitle = txt.split(m[1])[0]
-        .replace(/\b(Upcoming|Past|Live|Completed)\b/gi, "")
-        .replace(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat),?\s*$/i, "")
-        .replace(/[•–—-]+$/, "")
-        .trim();
-      out.push({
-        id: `dom-${out.length + 1}`,
-        title: rawTitle || "Masterclass Session",
-        starts_at: d.toISOString(),
-        ends_at: new Date(d.getTime() + 90 * 60000).toISOString(),
-        track_label: window.__lastDashboardData?.active_track || "Masterclass 5",
-        is_locked: false,
-        force_active: /live/i.test(txt)
-      });
-    });
-    return out;
-  };
-
-  const tryMount = () => {
+  const tryMount = async () => {
     const mount = document.getElementById("interactiveProfileCalendarMount");
     if (!mount || mount.dataset.mounted === "1") return;
     if (typeof renderInteractiveMonthCalendar !== "function") return;
-
-    const data = window.__lastDashboardData;
-    const gridWrap = mount.closest(".grid") || mount.parentElement?.parentElement;
-    let sessList = (data?.all_sessions?.length ? data.all_sessions : data?.sessions) || [];
-    if (!sessList.length && gridWrap) sessList = parseSessionsFromDom(gridWrap);
-    if (!sessList.length) return;
-
     mount.dataset.mounted = "1";
+
+    let sessList = [];
+    try {
+      if (typeof supabase !== "undefined" && supabase?.rpc) {
+        const { data } = await supabase.rpc("get_member_calendar_sessions");
+        if (Array.isArray(data) && data.length) sessList = data;
+      }
+    } catch (_) {}
+
+    if (!sessList.length) {
+      const d = window.__lastDashboardData;
+      sessList = (d?.all_sessions?.length ? d.all_sessions : d?.sessions) || [];
+    }
+
+    const gridWrap = mount.closest(".grid") || mount.parentElement?.parentElement;
     if (gridWrap) {
       gridWrap.style.display = "block";
       gridWrap.style.width = "100%";
@@ -3392,15 +3385,14 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
       renderInteractiveMonthCalendar(
         document.getElementById("interactiveProfileCalendarFull"),
         sessList,
-        data?.active_track || ""
+        window.__lastDashboardData?.active_track || ""
       );
     } else {
-      renderInteractiveMonthCalendar(mount, sessList, data?.active_track || "");
+      renderInteractiveMonthCalendar(mount, sessList, window.__lastDashboardData?.active_track || "");
     }
   };
 
   const obs = new MutationObserver(tryMount);
   obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(tryMount, 250);
-  setTimeout(tryMount, 900);
 })();
