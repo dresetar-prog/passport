@@ -208,7 +208,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222075237");
+    adminModulePromise = import("./admin.min.js?v=20261222075638");
   }
   return adminModulePromise;
 }
@@ -3336,18 +3336,53 @@ document.querySelectorAll("header button, nav button").forEach(b => {
 });
 
 (function autoMountProfileCalendar() {
+  const parseSessionsFromDom = (root) => {
+    const out = [];
+    const seen = new Set();
+    root.querySelectorAll("button, div, li").forEach((el) => {
+      if (el.children.length > 4) return;
+      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (!txt || txt.length > 140) return;
+      const m = txt.match(/((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+20\d{2})/i);
+      if (!m) return;
+      const d = new Date(m[1]);
+      if (isNaN(d.getTime())) return;
+      const title = txt.split(m[1])[0].replace(/Upcoming|Past|Live|Completed/gi, "").replace(/[•–—-]+$/, "").trim() || "Masterclass Session";
+      const key = `${title}|${d.toISOString().slice(0, 10)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({
+        id: `dom-${out.length + 1}`,
+        title,
+        starts_at: d.toISOString(),
+        ends_at: new Date(d.getTime() + 90 * 60000).toISOString(),
+        track_label: window.__lastDashboardData?.active_track || "Masterclass 5",
+        is_locked: false,
+        force_active: /live/i.test(txt)
+      });
+    });
+    return out;
+  };
+
   const tryMount = () => {
     const mount = document.getElementById("interactiveProfileCalendarMount");
     if (!mount || mount.dataset.mounted === "1") return;
+    if (typeof renderInteractiveMonthCalendar !== "function") return;
+
     const data = window.__lastDashboardData;
-    const sessList = (data?.all_sessions?.length ? data.all_sessions : data?.sessions) || [];
-    if (!sessList.length || typeof renderInteractiveMonthCalendar !== "function") return;
+    const gridWrap = mount.closest(".grid") || mount.parentElement?.parentElement;
+    let sessList = (data?.all_sessions?.length ? data.all_sessions : data?.sessions) || [];
+
+    // Fallback: parse the visible session cards so the calendar ALWAYS renders
+    if (!sessList.length && gridWrap) {
+      sessList = parseSessionsFromDom(gridWrap);
+    }
+    if (!sessList.length) return;
 
     mount.dataset.mounted = "1";
-    const gridWrap = mount.closest(".grid") || mount.parentElement?.parentElement;
     if (gridWrap) {
       gridWrap.classList.remove("grid-cols-1", "lg:grid-cols-2", "md:grid-cols-2", "gap-4", "gap-6");
-      gridWrap.innerHTML = `<div id="interactiveProfileCalendarFull"></div>`;
+      gridWrap.innerHTML = `<div id="interactiveProfileCalendarFull" class="w-full"></div>`;
       renderInteractiveMonthCalendar(
         document.getElementById("interactiveProfileCalendarFull"),
         sessList,
@@ -3357,7 +3392,9 @@ document.querySelectorAll("header button, nav button").forEach(b => {
       renderInteractiveMonthCalendar(mount, sessList, data?.active_track || "");
     }
   };
+
   const obs = new MutationObserver(tryMount);
   obs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(tryMount, 400);
+  setTimeout(tryMount, 300);
+  setTimeout(tryMount, 1000);
 })();
