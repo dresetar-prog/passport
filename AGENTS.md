@@ -35,3 +35,13 @@ Whenever you encounter a bug, discover a mismatch, or solve a new issue:
 1. Append a dated entry to docs/CHANGELOG_AND_LESSONS.md (Date | Issue | Root Cause | Fix | Verification).
 2. Add a single one-line imperative rule to this AGENTS.md only if it prevents a repeat mistake.
 3. Keep AGENTS.md under 200 lines. Move long reference material into docs/.
+
+## 6. Infrastructure, Security & Integrity Checklist (Required on Every Audit)
+- Keep-Alive: .github/workflows/supabase-keepalive.yml pings /rest/v1/public_leaderboard every 3 days (14:00 UTC) using the SUPABASE_ANON_KEY GitHub Actions secret to prevent Supabase free-tier pausing. Do not remove it.
+- Key Rotation: Only the anon/publishable key belongs in client code or GitHub Actions. Never commit service_role keys. If the anon key is rotated, update SUPABASE_ANON_KEY in GitHub -> Settings -> Secrets and variables -> Actions.
+- Free-Tier Backups: Supabase free tier has NO automated backups and a 2 GB disk cap (read-only at 95%). Take a manual schema/data backup before any destructive migration or cohort launch.
+- SECURITY DEFINER Hygiene: Every new or edited RPC must include SET search_path TO 'public', check auth.uid() immediately, and never authorize admin actions via user_metadata (use profiles.role or server-side helpers).
+- Legacy RPC Drift: submit_session_survey still exists alongside submit_attendance_checkin; always verify which RPC the frontend calls and ensure unused RPCs cannot bypass survey gates or session_submission_window().
+- Storage Security: Keep cohort-activity-work private with storage.objects policies scoped by auth.uid(); use short-lived signed URLs and enforce upload size limits to prevent disk exhaustion or cross-member leaks.
+- Auth Redirect Allowlist: Keep Supabase Auth URL Configuration locked strictly to https://leaderboard.foundersfirstcdc.org/ (no wildcards or stale localhost URLs in production).
+- Post-Migration Check: After any SQL change, run Supabase Security Advisor and verify zero tables have rls_enabled = false.

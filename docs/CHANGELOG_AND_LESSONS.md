@@ -30,3 +30,11 @@ Every AI or human contributor must append a dated entry here after solving a bug
   - Status: Verified Supabase Auth templates (Confirm sign up and Magic link or OTP) both specify 8-digit codes.
 - Database RLS & Schedules (Issue 10)
   - Status: Verified 12/12 public tables have rls_enabled = true. Verified Masterclass 5 (2027-01-12 to 2027-03-02) and Masterclass 6 (2027-03-16 to 2027-05-04) have zero overlap and proper DST handling.
+
+## 2026-12-29 - Keep-Alive Automation & Security Hardening Checklist
+- Free-Tier Inactivity Pause Prevention
+  - Root Cause: Supabase free-tier projects pause after 7 days of inactivity, which can happen between Masterclass cohorts.
+  - Fix: Added .github/workflows/supabase-keepalive.yml (cron: 0 14 */3 * * + workflow_dispatch) sending a read-only GET to /rest/v1/public_leaderboard?select=rank&limit=1 using the SUPABASE_ANON_KEY GitHub Actions secret.
+  - Verification: Manual run succeeded (HTTP 200) after adding SUPABASE_ANON_KEY in GitHub Actions Secrets.
+- Security & Integrity Checklist Added to AGENTS.md
+  - Added mandatory checks for free-tier backups, SECURITY DEFINER search_path/auth.uid(), storage bucket privacy, legacy RPC drift (submit_session_survey), key rotation, Auth redirect allowlist, and Supabase Security Advisor runs after migrations.
