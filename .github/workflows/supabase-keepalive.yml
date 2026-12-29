@@ -1,0 +1,32 @@
+﻿name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs at 14:00 UTC every 3 days (well inside Supabase's 7-day free-tier pause window)
+    - cron: "0 14 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API (read-only)
+        env:
+          SUPABASE_URL: https://fswpydvpmymyfwehzjqp.supabase.co
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "ERROR: SUPABASE_ANON_KEY secret is not set in GitHub repo settings."
+            exit 1
+          fi
+          HTTP_STATUS=$(curl -sS -o /tmp/resp.txt -w "%{http_code}" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/public_leaderboard?select=rank&limit=1")
+          echo "Supabase HTTP status: $HTTP_STATUS"
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+            echo "Keep-alive ping succeeded."
+          else
+            cat /tmp/resp.txt
+            exit 1
+          fi
