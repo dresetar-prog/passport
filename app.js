@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261222083041");
+    adminModulePromise = import("./admin.min.js?v=20261229114350");
   }
   return adminModulePromise;
 }
@@ -434,6 +434,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (_e) {}
     const sb = await ensureSupabase();
     await sb.auth.signOut();
+      const _p = document.getElementById('signInPin'); if (_p) _p.value = '';
+      const _e = document.getElementById('signInEmail'); if (_e) _e.value = '';
     window.location.reload();
   });
 
@@ -1059,7 +1061,7 @@ async function loadAuthenticatedDashboard() {
   document.getElementById("navUserControls").classList.remove("hidden"); document.getElementById("headerSubBar")?.classList.remove("hidden");
   document.getElementById("heroTrackLabel").textContent = data.active_track;
   ensurePastCohortsButton(data);
-  if (document.getElementById("dashWelcomeTitle")) document.getElementById("dashWelcomeTitle").textContent = `Welcome, ${cleanAlias}`;
+  if (document.getElementById("dashWelcomeTitle")) document.getElementById("dashWelcomeTitle").textContent = cleanAlias ? `Welcome, ${cleanAlias}` : "Welcome";
   document.getElementById("statCurrentRank").textContent = myRank;
   document.getElementById("statTotalPoints").textContent = myScore;
 
@@ -1236,9 +1238,9 @@ function openPastCohortsModal(data, enrolled) {
     const sessionsHtml = sessions.length
       ? sessions.map((s) => {
           const title = escapeHtml(s.title || `${track} — Session ${s.session_number || ""}`);
-          const dt = s.session_date ? escapeHtml(s.session_date) : "";
-          const slides = s.slides_url || s.deck_url || "";
-          const workbook = s.workbook_url || "";
+          const dt = (s.session_date || s.starts_at) ? escapeHtml(s.session_date || s.starts_at) : "";
+          const slides = s.slides_pdf_url || s.slides_url || s.deck_url || "";
+          const workbook = s.workbook_pdf_url || s.workbook_url || "";
           const video = s.recording_url || s.video_url || "";
           const activity = s.activity_url || s.deliverable_url || "";
           return `
@@ -1293,7 +1295,7 @@ function openPastCohortsModal(data, enrolled) {
         const url = btn.getAttribute("data-pc-video");
         const title = btn.getAttribute("data-pc-title") || "Session Recording";
         if (typeof openRecordingModal === "function") {
-          openRecordingModal(url, title);
+          openRecordingModal({ recording_url: url, title });
         } else {
           window.open(url, "_blank", "noopener");
         }
@@ -3581,3 +3583,8 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
   setTimeout(sync, 250);
   setTimeout(sync, 900);
 })();
+
+document.getElementById("signUpAlias")?.addEventListener("input", (e) => {
+  const c = document.getElementById("signUpAliasCounter");
+  if (c) c.textContent = `${e.target.value.length} / 60`;
+});
