@@ -19,7 +19,7 @@
         <span class="w-8 h-8 rounded-xl badge-shimmer text-slate-950 font-extrabold text-xs flex items-center justify-center shrink-0">NEW</span>
         <div class="min-w-0">
           <div class="text-xs font-extrabold tracking-tight">New Passport Stamp</div>
-          <div class="text-[11px] text-slate-300">View it in Profile under Your Passport.</div>
+          <div class="text-[11px] text-slate-300">View it in Profile under Passport.</div>
         </div>
         <button type="button" id="dismissBadgePop" class="text-slate-400 hover:text-white text-lg font-bold leading-none ml-1">&times;</button>
       </div>
@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261229114350");
+    adminModulePromise = import("./admin.min.js?v=20261230075552");
   }
   return adminModulePromise;
 }
@@ -349,7 +349,7 @@ function renderHeroModuleCompletionTracker(data) {
 
   let nextActionHtml = "";
   if (focusSession.checkin_open && !(focusSession.checked_in || focusSession.checked_in_live)) {
-    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="checkin" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">Check In Now</button>`;
+    nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="checkin" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">Check-in Now</button>`;
   } else if (win.state === "open" && !focusSession.survey_done) {
     nextActionHtml = `<button type="button" id="heroTrackerActionBtn" data-action="survey" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-brand-charcoal dark:bg-amber-600 text-white transition">Take Survey (+100 pts)</button>`;
   } else if (win.state === "open" && !focusSession.activity_work_done) {
@@ -608,7 +608,7 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
       </div>
       <div class="px-5 border-t border-slate-100 dark:border-slate-800 flex gap-6 text-sm font-bold">
         <button type="button" data-rr-tab="calendar" class="rr-tab-btn py-3 border-b-2 border-red-600 text-red-600 dark:text-red-400">Calendar</button>
-        <button type="button" data-rr-tab="badges" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Your Passport</button>
+        <button type="button" data-rr-tab="badges" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Passport</button>
         <button type="button" data-rr-tab="settings" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Settings</button>
       </div>
     </div>
@@ -664,7 +664,7 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
     <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
       <div class="flex items-center justify-between gap-3">
         <div>
-          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Your Passport</h3>
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Passport</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">Collect stamps across your cohort.</p>
         </div>
         <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${esc(liveBadgesCount ? liveBadgesCount.textContent : "0 / 8 Stamped")}</span>
@@ -1199,7 +1199,7 @@ function openPastCohortsModal(data, enrolled) {
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="sessions" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurrent ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" : "bg-brand-charcoal dark:bg-amber-600 text-white"}">${isCurrent ? "Active" : "Open"}</button>
-                  <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Your Passport</button>
+                  <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Passport</button>
                 </div>
               </div>
             `;
@@ -1276,7 +1276,7 @@ function openPastCohortsModal(data, enrolled) {
 
         <div class="flex items-center gap-1.5">
           <button type="button" data-pc-tab="sessions" class="${pillCls} ${view === "sessions" ? activePill : idlePill}">Sessions and Materials</button>
-          <button type="button" data-pc-tab="badges" class="${pillCls} ${view === "badges" ? activePill : idlePill}">Your Passport</button>
+          <button type="button" data-pc-tab="badges" class="${pillCls} ${view === "badges" ? activePill : idlePill}">Passport</button>
         </div>
 
         <div class="overflow-y-auto space-y-2.5 pr-1 flex-1 min-h-0">
@@ -1325,7 +1325,7 @@ function injectHomeFiveSteps() {
       </div>
       <div class="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
         <div class="text-[10px] font-extrabold text-slate-500">STEP 2</div>
-        <div class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">Check In</div>
+        <div class="text-xs font-extrabold text-slate-900 dark:text-white mt-0.5">Check-in</div>
         <div class="text-[11px] text-slate-500 mt-0.5">15 min pre to 15 min post</div>
       </div>
       <div class="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
@@ -1423,14 +1423,14 @@ function renderHomeView(data) {
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <button type="button" id="homeGoSessionsBtn" class="px-4 py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 hover:opacity-95 text-white text-xs font-extrabold transition">Open Masterclass</button>
-          <button type="button" id="homeGoLeaderboardBtn" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">View Standings</button>
+          <button type="button" id="homeGoLeaderboardBtn" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">Open Leaderboard</button>
         </div>
       </div>
     </div>
 
     <div class="space-y-3">
       <div class="flex items-center justify-between gap-2 px-1">
-        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Cohort Directory</h3>
+        <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Members</h3>
         <span class="text-[11px] font-semibold text-slate-500">${lb.length} ${lb.length === 1 ? "Member" : "Members"}</span>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
@@ -1624,7 +1624,7 @@ function renderAdminSessionsList(data) {
         <div class="flex flex-wrap items-center gap-1 pt-1">
           ${s.description && !String(s.description).startsWith("Agenda and session details will be posted")
             ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">\u2713 Agenda</span>`
-            : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Placeholder Agenda</span>`}
+            : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Agenda</span>`}
           ${s.slides_pdf_url
             ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">\u2713 Slides PDF</span>`
             : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">No Slides</span>`}
@@ -1734,8 +1734,8 @@ function setupTopNavigationAndAdmin(data) {
   adminPanel.innerHTML = `
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
       <div>
-        <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Admin Console</h3>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Edit sessions and manage admin roles.</p>
+        <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Admin</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Manage sessions, members, and admins.</p>
       </div>
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <form id="promoteAdminForm" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
@@ -1744,7 +1744,7 @@ function setupTopNavigationAndAdmin(data) {
           <button type="button" id="reloadAdminRosterBtn" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
           <button type="button" id="adminBulkEnrollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
           <button type="button" id="adminAuditExportBtn" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold hover:bg-slate-50 dark:hover:bg-slate-700 transition">Export Audit CSV</button>
-          <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Activity Submissions</button>
+          <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Activity</button>
           <button type="button" id="adminExportCsvBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Activity CSV</button>
         </form>
       </div>
@@ -1763,7 +1763,7 @@ function setupTopNavigationAndAdmin(data) {
       </div>
       <div id="adminSessionsCollapseBody" class="hidden space-y-3 pt-1">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400">Select Masterclass Cohort</span>
+          <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400">Cohort</span>
           <div id="adminCohortPills" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
         <div id="adminSessionsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
@@ -1773,12 +1773,12 @@ function setupTopNavigationAndAdmin(data) {
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Registered Members</h4>
-          <p class="text-[11px] text-slate-600 dark:text-slate-400">Manage cohort status and visibility.</p>
+          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Members</h4>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Edit cohort access.</p>
         </div>
         <button type="button" id="toggleAdminRosterBtn" aria-expanded="false" aria-controls="adminRosterCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
-          Show Registered Members
+          Show Members
         </button>
       </div>
       <div id="adminRosterCollapseBody" class="hidden">
@@ -1789,8 +1789,8 @@ function setupTopNavigationAndAdmin(data) {
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">5-Step Module Completion Matrix</h4>
-          <p class="text-[11px] text-slate-600 dark:text-slate-400">Audit Zoom, Check-In, Workbook, Survey, Activity, and confirmation emails.</p>
+          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Completion</h4>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Track all 5 steps and emails.</p>
         </div>
         <button type="button" id="toggleAdminCompletionsBtn" aria-expanded="false" aria-controls="adminCompletionsCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
@@ -1805,8 +1805,8 @@ function setupTopNavigationAndAdmin(data) {
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Growth and Hiring Outcomes</h4>
-          <p class="text-[11px] text-slate-600 dark:text-slate-400">Track 7-day cash receipts and W-2 hires.</p>
+          <h4 class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">Outcomes</h4>
+          <p class="text-[11px] text-slate-600 dark:text-slate-400">Cash receipts and W-2 hires.</p>
         </div>
         <button type="button" id="toggleAdminOutcomesBtn" aria-expanded="false" aria-controls="adminOutcomesCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
@@ -1826,7 +1826,7 @@ function setupTopNavigationAndAdmin(data) {
     if (body) body.classList.toggle("hidden", !open);
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Masterclass Sessions" : "Show Masterclass Sessions";
+      toggleBtn.textContent = open ? "Hide Sessions" : "Show Masterclass Sessions";
     }
     if (open) renderAdminSessionsList(data);
   };
@@ -1840,7 +1840,7 @@ function setupTopNavigationAndAdmin(data) {
     if (body) body.classList.toggle("hidden", !open);
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Registered Members" : "Show Registered Members";
+      toggleBtn.textContent = open ? "Hide Members" : "Show Members";
     }
     if (open) {
       const adminMod = await getAdminModule();
@@ -1858,7 +1858,7 @@ function setupTopNavigationAndAdmin(data) {
     if (body) body.classList.toggle("hidden", !open);
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Module Completion Matrix" : "Show Module Completion Matrix";
+      toggleBtn.textContent = open ? "Hide Completion" : "Show Module Completion Matrix";
     }
     if (open) {
       const adminMod = await getAdminModule();
@@ -1875,7 +1875,7 @@ function setupTopNavigationAndAdmin(data) {
     if (body) body.classList.toggle("hidden", !open);
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Growth and Hiring Report" : "Show Growth and Hiring Report";
+      toggleBtn.textContent = open ? "Hide Outcomes" : "Show Growth and Hiring Report";
     }
     if (open) {
       const adminMod = await getAdminModule();
@@ -1985,7 +1985,7 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
     <div class="flex flex-wrap items-center gap-2 shrink-0">
       ${liveSession.checked_in
         ? `<span class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Checked In \u2022 Live</span>`
-        : `<button type="button" id="bannerCheckInBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check In to Workshop</button>`
+        : `<button type="button" id="bannerCheckInBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check-in to Workshop</button>`
       }
       ${liveSession.survey_open && !liveSession.survey_done
         ? `<button type="button" id="bannerSurveyBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm">Take Session Survey</button>`
@@ -2175,7 +2175,7 @@ function renderSessions(sessions) {
     const cleanShortTitle = String(s.title || "").replace(/^Passport Community\s+/i, "");
 
     const isCheckedIn = Boolean(s.checked_in || s.checked_in_live);
-    const checkInLabel = isCheckedIn ? "Checked In \u2713" : "Check In";
+    const checkInLabel = isCheckedIn ? "Checked In \u2713" : "Check-in";
     const surveyLabel = s.survey_done
       ? "Survey Submitted \u2713"
       : canSubmit
@@ -2201,7 +2201,7 @@ function renderSessions(sessions) {
 
     const recordingBtnHtml = s.recording_url
       ? `<button type="button" data-action="recording" data-id="${escapeHtml(s.id)}" class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-extrabold border border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 transition">Watch Recording</button>`
-      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 opacity-50 cursor-not-allowed">Recording — Coming Soon</button>`;
+      : `<button type="button" disabled class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-800 text-slate-400 opacity-50 cursor-not-allowed">Recording: Soon</button>`;
 
 
     card.innerHTML = `
@@ -2219,7 +2219,7 @@ function renderSessions(sessions) {
 
       <div data-session-body="${escapeHtml(s.id)}" class="${isExpanded ? "" : "hidden"} px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-4">
         <p class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl">
-          ${escapeHtml(s.description || "Agenda and session details will be posted prior to class.")}
+          ${escapeHtml(s.description || "Agenda posts before class.")}
         </p>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -2391,7 +2391,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
       <div class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div class="flex items-center gap-2">
-            <h3 class="text-base sm:text-lg font-extrabold">${isLocked ? "Final Standings" : "Cohort Standings"} \u2022 ${escapeHtml(trackLabel)}</h3>
+            <h3 class="text-base sm:text-lg font-extrabold">${isLocked ? "Final Standings" : "Leaderboard"} \u2022 ${escapeHtml(trackLabel)}</h3>
             <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isLocked ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"}">
               ${isLocked ? "Final" : "Live"}
             </span>
@@ -2414,7 +2414,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
         ${detailDrawerHtml}
 
         <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-2">
-          <span>Select a company to view stamps and milestones.</span>
+          <span>Tap a company to see stamps.</span>
           <span>${standings.length} Member${standings.length === 1 ? "" : "s"}</span>
         </div>
 
@@ -3219,7 +3219,7 @@ function bindLinkedinAutoSave() {
 if (typeof document !== "undefined") bindLinkedinAutoSave();
 
 document.querySelectorAll("header button, nav button").forEach(b => {
-  const txt = b.textContent.trim(); if ((txt === "Badges" || txt === "Your Passport") && b.closest("header")) {
+  const txt = b.textContent.trim(); if ((txt === "Badges" || txt === "Passport") && b.closest("header")) {
     b.remove();
   }
 });
@@ -3306,7 +3306,7 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
       ? `<a href="https://foundersfirstcdc.org/passport-community" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold text-center transition">Sign Up Here</a>`
       : (sel.zoom_join_url && !isPast && (sel.force_active || now >= new Date(selDate.getTime() - 15 * 60000))
         ? `<a href="${sel.zoom_join_url}" target="_blank" rel="noopener" class="block w-full py-2.5 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold text-center transition">Join Zoom</a>`
-        : `<div class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold text-center">${isPast ? "Session completed" : "Opens 15 min before start"}</div>`);
+        : `<div class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold text-center">${isPast ? "Session completed" : "Opens 15 minutes early."}</div>`);
 
     container.innerHTML = `
       <div class="w-full flex flex-col lg:flex-row gap-4 items-stretch">
@@ -3555,7 +3555,7 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
       });
     }
 
-    // 3. Ensure "Open Masterclass" & "View Standings" buttons on Home always switch tabs
+    // 3. Ensure "Open Masterclass" & "Open Leaderboard" buttons on Home always switch tabs
     const home = document.getElementById("homeContainer");
     if (home) {
       home.querySelectorAll("button, a").forEach((btn) => {
@@ -3567,7 +3567,7 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
             e.preventDefault();
             document.querySelector('[data-nav="sessions"], [data-nav="masterclass"], [data-tab="sessions"]')?.click();
           });
-        } else if (label === "View Standings") {
+        } else if (label === "Open Leaderboard") {
           btn.dataset.homeNavFixed = "1";
           btn.addEventListener("click", (e) => {
             e.preventDefault();

@@ -75,7 +75,7 @@ export function openEditSessionModal(s, ctx) {
         </div>
         <div>
           <label class="block text-xs font-bold mb-1">Session Agenda and Description</label>
-          <textarea id="editSessDesc" rows="2" placeholder="Agenda and session details will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.description || "Agenda and session details will be posted prior to class.")}</textarea>
+          <textarea id="editSessDesc" rows="2" placeholder="Agenda posts before class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.description || "Agenda posts before class.")}</textarea>
         </div>
         <div>
           <label class="block text-xs font-bold mb-1">Zoom Join URL</label>
@@ -223,7 +223,7 @@ export async function loadAdminRoster(ctx) {
       <div class="space-y-3">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400">
-            Registered Members (${filtered.length}${filtered.length !== users.length ? ` of ${users.length}` : ""})
+            Members (${filtered.length}${filtered.length !== users.length ? ` of ${users.length}` : ""})
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <input id="rosterSearchInput" type="search" value="${escapeHtml(searchQuery)}" placeholder="Search company or email..." class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 min-w-[200px]" />
@@ -803,7 +803,7 @@ export async function openAdminActivityWorkModal(ctx) {
       <div class="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h3 class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white">Activity Submissions</h3>
+            <h3 class="text-base sm:text-lg font-extrabold text-brand-charcoal dark:text-white">Activity</h3>
             <span id="swReviewTotalBadge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Loading...</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Organized by Masterclass and Session (newest submissions first).</p>
@@ -1202,7 +1202,7 @@ export async function loadAdminOutcomesReport(ctx) {
             </select>
             <label class="flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
               <input id="outcomesPositiveOnlyCheck" type="checkbox" ${onlyPositive ? "checked" : ""} class="rounded text-emerald-600" />
-              <span>Only Higher Receipts or New Hires</span>
+              <span>Growth Only</span>
             </label>
           </div>
         </div>
@@ -1466,8 +1466,8 @@ export async function loadAdminModuleCompletions(ctx) {
       <div class="space-y-3">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">5/5 Completed Modules: ${totalComplete}</span>
-            <span class="px-2.5 py-1 rounded-full font-extrabold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">Confirmation Emails Sent: ${totalEmailed}</span>
+            <span class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Completed: ${totalComplete}</span>
+            <span class="px-2.5 py-1 rounded-full font-extrabold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">Emails Sent: ${totalEmailed}</span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <input id="matrixSearchInput" type="search" value="${escapeHtml(searchQuery)}" placeholder="Search founder or module..." class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 min-w-[180px]" />
