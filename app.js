@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230075552");
+    adminModulePromise = import("./admin.min.js?v=20261230080306");
   }
   return adminModulePromise;
 }
@@ -1758,7 +1758,7 @@ function setupTopNavigationAndAdmin(data) {
         </div>
         <button type="button" id="toggleAdminSessionsBtn" aria-expanded="false" aria-controls="adminSessionsCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
-          Show Masterclass Sessions
+          Show Sessions
         </button>
       </div>
       <div id="adminSessionsCollapseBody" class="hidden space-y-3 pt-1">
@@ -1794,7 +1794,7 @@ function setupTopNavigationAndAdmin(data) {
         </div>
         <button type="button" id="toggleAdminCompletionsBtn" aria-expanded="false" aria-controls="adminCompletionsCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
-          Show Module Completion Matrix
+          Show Completion
         </button>
       </div>
       <div id="adminCompletionsCollapseBody" class="hidden">
@@ -1810,7 +1810,7 @@ function setupTopNavigationAndAdmin(data) {
         </div>
         <button type="button" id="toggleAdminOutcomesBtn" aria-expanded="false" aria-controls="adminOutcomesCollapseBody"
           class="text-xs font-extrabold px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-charcoal transition">
-          Show Growth and Hiring Report
+          Show Outcomes
         </button>
       </div>
       <div id="adminOutcomesCollapseBody" class="hidden">
@@ -1826,7 +1826,7 @@ function setupTopNavigationAndAdmin(data) {
     if (body) body.classList.toggle("hidden", !open);
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Sessions" : "Show Masterclass Sessions";
+      toggleBtn.textContent = open ? "Hide Sessions" : "Show Sessions";
     }
     if (open) renderAdminSessionsList(data);
   };
@@ -1858,7 +1858,7 @@ function setupTopNavigationAndAdmin(data) {
     if (body) body.classList.toggle("hidden", !open);
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Completion" : "Show Module Completion Matrix";
+      toggleBtn.textContent = open ? "Hide Completion" : "Show Completion";
     }
     if (open) {
       const adminMod = await getAdminModule();
@@ -1875,7 +1875,7 @@ function setupTopNavigationAndAdmin(data) {
     if (body) body.classList.toggle("hidden", !open);
     if (toggleBtn) {
       toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      toggleBtn.textContent = open ? "Hide Outcomes" : "Show Growth and Hiring Report";
+      toggleBtn.textContent = open ? "Hide Outcomes" : "Show Outcomes";
     }
     if (open) {
       const adminMod = await getAdminModule();
@@ -2177,7 +2177,7 @@ function renderSessions(sessions) {
     const isCheckedIn = Boolean(s.checked_in || s.checked_in_live);
     const checkInLabel = isCheckedIn ? "Checked In \u2713" : "Check-in";
     const surveyLabel = s.survey_done
-      ? "Survey Submitted \u2713"
+      ? "Survey Done \u2713"
       : canSubmit
         ? "Session Survey (+100 pts)"
         : isUpcoming
@@ -3501,7 +3501,7 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
         const hint = document.createElement("p");
         hint.id = "homeActionLoopHint";
         hint.className = "text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1.5";
-        hint.textContent = "1. Attend  →  2. Check-In Survey (+100)  →  3. Activity (+100)";
+        hint.textContent = "1. Attend  →  2. Survey (+100)  →  3. Activity (+100)";
         titleEl.insertAdjacentElement("afterend", hint);
       }
     }
