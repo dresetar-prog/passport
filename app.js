@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230105522");
+    adminModulePromise = import("./admin.min.js?v=20261230110116");
   }
   return adminModulePromise;
 }
@@ -575,7 +575,7 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
   };
   const shortTime = (iso) => {
     if (!iso) return "";
-    return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
   };
   const shortTopic = (s, idx) => {
     const raw = String(s.title || s.name || `Session ${idx + 1}`).trim();
@@ -1423,7 +1423,7 @@ function renderHomeView(data) {
     ? new Date(focus.starts_at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
     : "Date TBA";
   const focusTime = focus?.starts_at
-    ? new Date(focus.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    ? new Date(focus.starts_at).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" })
     : "";
   const isLiveNow = (() => {
     if (!focus?.starts_at) return false;
@@ -3331,7 +3331,7 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
 
     const dateStr = selDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
     const hasRealTime = !(selDate.getHours() === 0 && selDate.getMinutes() === 0);
-    const timeStr = hasRealTime ? ` • ${selDate.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "";
+    const timeStr = hasRealTime ? ` • ${selDate.toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}` : "";
 
     let cells = "";
     for (let i = 0; i < firstDay; i++) cells += `<div class="h-12 rounded-xl"></div>`;
@@ -3528,7 +3528,7 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
 (function applyHomeUxPolish() {
   const localTz = (() => {
     try {
-      const part = new Intl.DateTimeFormat("en-US", { timeZoneName: "short" })
+      const part = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", timeZoneName: "short" })
         .formatToParts(new Date())
         .find(p => p.type === "timeZoneName");
       return part ? part.value : "";
@@ -3545,7 +3545,7 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
       if (!isNaN(d.getTime())) {
         const formatted = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
           + " • "
-          + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+          + d.toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" })
           + (localTz ? ` ${localTz}` : "");
         if (nextEl.textContent !== formatted) nextEl.textContent = formatted;
       }
