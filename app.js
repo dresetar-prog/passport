@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230095526");
+    adminModulePromise = import("./admin.min.js?v=20261230104829");
   }
   return adminModulePromise;
 }
@@ -881,16 +881,59 @@ function renderAllProfileAccordions(data) {
       });
     });
   }
-  wrap.appendChild(buildProfileAccordionItem({
+  const unreadCount = messages.filter((m) => !m.is_read).length;
+  const msgAccordion = buildProfileAccordionItem({
     key: "messages",
     title: "Program Messages",
     subtitle: "Read notes from program coordinators.",
-    badgeText: messages.length ? `${messages.length} New` : "None",
-    badgeClass: messages.length
+    badgeText: unreadCount ? `${unreadCount} New` : (messages.length ? "Read" : "None"),
+    badgeClass: unreadCount
       ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
       : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
     bodyEl: msgBody
-  }));
+  });
+  wrap.appendChild(msgAccordion);
+
+  // Subtle top-bar pill on the Profile nav button when unread messages exist
+  const syncTopNavMsgPill = (count) => {
+    const profileBtn = Array.from(document.querySelectorAll("header button, nav button, header a, nav a"))
+      .find((el) => el.textContent.trim().replace(/\d+$/, "").trim() === "Profile");
+    if (!profileBtn) return;
+    let pill = profileBtn.querySelector(".top-nav-msg-pill");
+    if (count > 0) {
+      if (!pill) {
+        pill = document.createElement("span");
+        pill.className = "top-nav-msg-pill ml-1.5 inline-flex items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px] leading-none";
+        profileBtn.appendChild(pill);
+      }
+      pill.textContent = String(count);
+    } else if (pill) {
+      pill.remove();
+    }
+  };
+  syncTopNavMsgPill(unreadCount);
+
+  // Auto-mark messages read when the Program Messages accordion is opened
+  if (unreadCount > 0) {
+    let marked = false;
+    msgAccordion.addEventListener("click", async () => {
+      if (marked) return;
+      marked = true;
+      messages.forEach((m) => { m.is_read = true; });
+      syncTopNavMsgPill(0);
+      const badgeEl = msgAccordion.querySelector("span.rounded-full");
+      if (badgeEl) {
+        badgeEl.textContent = "Read";
+        badgeEl.className = "rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400";
+      }
+      try {
+        const sb = await ensureSupabase();
+        await sb.rpc("mark_my_messages_read");
+      } catch (e) {
+        console.warn("mark_my_messages_read failed:", e);
+      }
+    }, { once: true });
+  }
 
   // 2. Leaderboard Profile (Collapsed)
   const meRow = (data?.standings || []).find((s) => s.is_me) || {};
