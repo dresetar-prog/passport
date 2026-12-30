@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230095324");
+    adminModulePromise = import("./admin.min.js?v=20261230095526");
   }
   return adminModulePromise;
 }
@@ -324,7 +324,7 @@ function renderHeroModuleCompletionTracker(data) {
     sessions.find((s) => s.checkin_open) ||
     sessions.find((s) => {
       const w = getSessionWindowFor(s);
-      return w.state === "open" && (!s.survey_done || !(s.successwork_done || s.activity_work_done));
+      return w.state === "open" && (!s.survey_done || !s.activity_work_done);
     }) ||
     sessions.find((s) => getSessionWindowFor(s).state === "upcoming") ||
     sessions[sessions.length - 1];
@@ -2185,7 +2185,7 @@ function renderSessions(sessions) {
         : isUpcoming
           ? `Session Survey \u2014 Opens ${opensShortText}`
           : "Session Survey \u2014 Closed";
-    const swLabel = (s.successwork_done || s.activity_work_done)
+    const swLabel = s.activity_work_done
       ? "Activity Submitted \u2713"
       : canSubmit
         ? "Submit Activity (+100 pts)"
@@ -3008,7 +3008,7 @@ function renderBadgesShowcase(data) {
     (a, b) => (a.session_number || 0) - (b.session_number || 0)
   );
   const checkedIn = sessionsSorted.some((s) => s.survey_done || s.checked_in);
-  const hasActivity = sessionsSorted.some((s) => (s.successwork_done || s.activity_work_done));
+  const hasActivity = sessionsSorted.some((s) => s.activity_work_done);
   const hasBonus = Boolean(
     meRow?.has_bonus ||
     Number(meRow?.bonus_points || 0) > 0 ||
