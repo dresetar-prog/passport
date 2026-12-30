@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230080306");
+    adminModulePromise = import("./admin.min.js?v=20261230080824");
   }
   return adminModulePromise;
 }
@@ -608,7 +608,7 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
       </div>
       <div class="px-5 border-t border-slate-100 dark:border-slate-800 flex gap-6 text-sm font-bold">
         <button type="button" data-rr-tab="calendar" class="rr-tab-btn py-3 border-b-2 border-red-600 text-red-600 dark:text-red-400">Calendar</button>
-        <button type="button" data-rr-tab="badges" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Passport</button>
+        <button type="button" data-rr-tab="badges" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Badges</button>
         <button type="button" data-rr-tab="settings" class="rr-tab-btn py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">Settings</button>
       </div>
     </div>
@@ -664,8 +664,8 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
     <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
       <div class="flex items-center justify-between gap-3">
         <div>
-          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Passport</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Collect stamps across your cohort.</p>
+          <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Badges</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Collect stamps across your Masterclass.</p>
         </div>
         <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${esc(liveBadgesCount ? liveBadgesCount.textContent : "0 / 8 Stamped")}</span>
       </div>
@@ -1199,7 +1199,7 @@ function openPastCohortsModal(data, enrolled) {
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="sessions" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isCurrent ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" : "bg-brand-charcoal dark:bg-amber-600 text-white"}">${isCurrent ? "Active" : "Open"}</button>
-                  <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Passport</button>
+                  <button type="button" data-pc-open="${escapeHtml(t)}" data-pc-view="badges" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Badges</button>
                 </div>
               </div>
             `;
@@ -1259,7 +1259,7 @@ function openPastCohortsModal(data, enrolled) {
         }).join("")
       : `<div class="p-6 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl">No archived session materials are loaded for ${escapeHtml(track)} yet.</div>`;
 
-    const badgesHtml = `<div class="p-5 text-center text-xs text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-800/40">Earned badges for <strong>${escapeHtml(track)}</strong> will appear here as cohort standings finalize.</div>`;
+    const badgesHtml = `<div class="p-5 text-center text-xs text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-800/40">Stamped in your passports for <strong>${escapeHtml(track)}</strong> will appear here as cohort standings finalize.</div>`;
 
     modal.innerHTML = `
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col p-6 shadow-2xl space-y-4">
@@ -1276,7 +1276,7 @@ function openPastCohortsModal(data, enrolled) {
 
         <div class="flex items-center gap-1.5">
           <button type="button" data-pc-tab="sessions" class="${pillCls} ${view === "sessions" ? activePill : idlePill}">Sessions and Materials</button>
-          <button type="button" data-pc-tab="badges" class="${pillCls} ${view === "badges" ? activePill : idlePill}">Passport</button>
+          <button type="button" data-pc-tab="badges" class="${pillCls} ${view === "badges" ? activePill : idlePill}">Badges</button>
         </div>
 
         <div class="overflow-y-auto space-y-2.5 pr-1 flex-1 min-h-0">
@@ -3117,7 +3117,7 @@ function renderBadgesShowcase(data) {
       <div class="mt-4 pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold ${
         b.unlocked ? "text-amber-700 dark:text-amber-400" : "text-slate-400"
       }">
-        ${b.unlocked ? "Earned and displayed on your Passport" : b.comingSoon ? "Coming soon" : "Not yet stamped"}
+        ${b.unlocked ? "Stamped in your passport" : b.comingSoon ? "Coming soon" : "Not yet stamped"}
       </div>
     </div>
   `).join("");
