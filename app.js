@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230080824");
+    adminModulePromise = import("./admin.min.js?v=20261230081313");
   }
   return adminModulePromise;
 }
@@ -3442,6 +3442,19 @@ function renderInteractiveMonthCalendar(container, sessions, enrolledTrack) {
 
       const sync = () => {
         cards.forEach((c, idx) => c.classList.toggle("hidden", !expanded && idx >= MAX_VISIBLE));
+        if (!expanded) {
+          grid.style.webkitMaskImage = "linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)";
+          grid.style.maskImage = "linear-gradient(to bottom, rgba(0,0,0,1) 48%, rgba(0,0,0,0) 100%)";
+          btnWrap.style.marginTop = "-1.5rem";
+          btnWrap.style.position = "relative";
+          btnWrap.style.zIndex = "10";
+        } else {
+          grid.style.webkitMaskImage = "";
+          grid.style.maskImage = "";
+          btnWrap.style.marginTop = "";
+          btnWrap.style.position = "";
+          btnWrap.style.zIndex = "";
+        }
         toggle.textContent = expanded ? "Show Less" : `Show All (${cards.length})`;
       };
       toggle.addEventListener("click", () => { expanded = !expanded; sync(); });
