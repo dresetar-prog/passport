@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230110451");
+    adminModulePromise = import("./admin.min.js?v=20261230111045");
   }
   return adminModulePromise;
 }
@@ -853,7 +853,7 @@ function renderAllProfileAccordions(data) {
                 <button type="button" data-delete-msg-id="${escapeHtml(m.id)}" class="delete-direct-msg-btn text-[11px] font-bold text-red-600 hover:underline">Delete</button>
               </div>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">${escapeHtml(m.body)}</p>
+            <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line break-words">${escapeHtml(m.body)}</p>
           </div>
         `).join("")}
       </div>
