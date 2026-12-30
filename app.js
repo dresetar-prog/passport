@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230081313");
+    adminModulePromise = import("./admin.min.js?v=20261230081720");
   }
   return adminModulePromise;
 }
@@ -469,8 +469,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sb = await ensureSupabase();
   sb.auth.onAuthStateChange(async (_event, session) => {
     if (session?.user) {
-      currentUserId = session.user.id;
-      await loadAuthenticatedDashboard();
+      const sameUser = currentUserId === session.user.id;
+    currentUserId = session.user.id;
+    if (sameUser && (_event === "TOKEN_REFRESHED" || _event === "SIGNED_IN" || _event === "INITIAL_SESSION")) return;
+    await loadAuthenticatedDashboard();
     }
   });
 });
