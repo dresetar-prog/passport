@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230104829");
+    adminModulePromise = import("./admin.min.js?v=20261230105522");
   }
   return adminModulePromise;
 }
@@ -920,6 +920,9 @@ function renderAllProfileAccordions(data) {
       if (marked) return;
       marked = true;
       messages.forEach((m) => { m.is_read = true; });
+      msgBody.querySelectorAll(".bg-amber-50\\/60").forEach((row) => {
+        row.classList.remove("bg-amber-50/60", "dark:bg-amber-950/20", "px-3", "rounded-xl");
+      });
       syncTopNavMsgPill(0);
       const badgeEl = msgAccordion.querySelector("span.rounded-full");
       if (badgeEl) {
