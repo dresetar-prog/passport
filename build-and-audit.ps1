@@ -5,7 +5,7 @@
 )
 
 $ErrorActionPreference = "Continue"
-$ProjectRoot = "C:\Users\David Resetar\OneDrive\Documents\passport-community"
+$ProjectRoot = "C:\Projects\passport-community"
 Set-Location $ProjectRoot
 
 $Report = [System.Text.StringBuilder]::new()
