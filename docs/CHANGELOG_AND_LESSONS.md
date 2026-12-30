@@ -38,3 +38,15 @@ Every AI or human contributor must append a dated entry here after solving a bug
   - Verification: Manual run succeeded (HTTP 200) after adding SUPABASE_ANON_KEY in GitHub Actions Secrets.
 - Security & Integrity Checklist Added to AGENTS.md
   - Added mandatory checks for free-tier backups, SECURITY DEFINER search_path/auth.uid(), storage bucket privacy, legacy RPC drift (submit_session_survey), key rotation, Auth redirect allowlist, and Supabase Security Advisor runs after migrations.
+
+## 2026-12-30 - Scaling Baseline, DB Index Audit & Burst Load Test
+- Database Optimization Audit (Verified 9.5/10)
+  - Total DB size: 12.71 MB (0.6% of Supabase 2 GB free-tier disk cap).
+  - Indexes verified across all 7 core tables: activity_work_submissions, attendance_logs, live_checkins, member_enrollments, module_completions, module_engagement_events, and profiles (all have pkey plus composite/unique lookup indexes).
+  - Minor note: Harmless duplicate indexes exist (idx_live_checkins_user_session vs unique_user_live_checkin; idx_profiles_public_alias vs profiles_public_alias_key). Leave as-is unless DB grows significantly.
+- Frontend Concurrent Burst Test (Verified 7/10)
+  - Simulated 50 simultaneous GET requests to https://leaderboard.foundersfirstcdc.org/.
+  - Result: 50/50 HTTP 200 | Avg: 441ms | Max: 2224ms (0 errors/timeouts).
+- Scaling Decision (Do Not Over-Engineer)
+  - No Redis, AWS ECS, or Kubernetes needed for 30-100 founder cohorts.
+  - Upgrade trigger: Move to Supabase Pro ($25/mo) for automated daily backups and Supavisor connection pooling if active cohort size approaches ~250+ members or before high-stakes multi-cohort overlap.
