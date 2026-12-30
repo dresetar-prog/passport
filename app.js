@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230090538");
+    adminModulePromise = import("./admin.min.js?v=20261230093514");
   }
   return adminModulePromise;
 }
@@ -3009,6 +3009,14 @@ function renderBadgesShowcase(data) {
   );
   const checkedIn = sessionsSorted.some((s) => s.survey_done || s.checked_in);
   const hasActivity = sessionsSorted.some((s) => s.activity_work_done);
+  const hasBonus = Boolean(
+    meRow?.has_bonus ||
+    Number(meRow?.bonus_points || 0) > 0 ||
+    Number(meRow?.admin_bonus_points || 0) > 0 ||
+    Number(data?.profile?.bonus_points || 0) > 0 ||
+    (Array.isArray(data?.bonus_events) && data.bonus_events.length > 0) ||
+    (Array.isArray(data?.points_history) && data.points_history.some((e) => /bonus/i.test(String(e?.type || e?.reason || e?.source || ""))))
+  );
   let bestRun = 0;
   let run = 0;
   for (const s of sessionsSorted) {
@@ -3077,7 +3085,7 @@ function renderBadgesShowcase(data) {
       title: "Top Performer Stamp",
       tag: "Bonus Award",
       desc: "Earned from facilitator bonus points.",
-      unlocked: false,
+      unlocked: hasBonus,
       comingSoon: false
     },
     {
