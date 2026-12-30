@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230081720");
+    adminModulePromise = import("./admin.min.js?v=20261230090538");
   }
   return adminModulePromise;
 }
@@ -3073,12 +3073,12 @@ function renderBadgesShowcase(data) {
     },
     {
       id: "breakout-champion",
-      code: "BG",
-      title: "Team Stamp",
-      tag: "Team Award",
-      desc: "Top breakout group.",
+      code: "TP",
+      title: "Top Performer Stamp",
+      tag: "Bonus Award",
+      desc: "Earned from facilitator bonus points.",
       unlocked: false,
-      comingSoon: true
+      comingSoon: false
     },
     {
       id: "golden-passport",
