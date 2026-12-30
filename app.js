@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230110116");
+    adminModulePromise = import("./admin.min.js?v=20261230110451");
   }
   return adminModulePromise;
 }
@@ -903,7 +903,26 @@ function renderAllProfileAccordions(data) {
     if (count > 0) {
       if (!pill) {
         pill = document.createElement("span");
-        pill.className = "top-nav-msg-pill ml-1.5 inline-flex items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px] leading-none";
+        pill.title = "View unread Program Messages";
+        pill.className = "top-nav-msg-pill ml-1.5 inline-flex items-center justify-center rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold px-1.5 min-w-[18px] h-[18px] leading-none cursor-pointer transition";
+        pill.addEventListener("click", (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          profileBtn.click();
+          setTimeout(() => {
+            const settingsTab = Array.from(document.querySelectorAll("button"))
+              .find((b) => b.textContent.trim() === "Settings");
+            if (settingsTab) settingsTab.click();
+            setTimeout(() => {
+              const msgCard = Array.from(document.querySelectorAll("button, div"))
+                .find((el) => el.textContent.includes("Program Messages") && el.getAttribute("aria-expanded") !== null);
+              if (msgCard) {
+                msgCard.scrollIntoView({ behavior: "smooth", block: "center" });
+                if (msgCard.getAttribute("aria-expanded") === "false") msgCard.click();
+              }
+            }, 60);
+          }, 40);
+        });
         profileBtn.appendChild(pill);
       }
       pill.textContent = String(count);
