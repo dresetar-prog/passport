@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230093514");
+    adminModulePromise = import("./admin.min.js?v=20261230094547");
   }
   return adminModulePromise;
 }
@@ -669,7 +669,7 @@ function renderRaceResultProfileSection(panel, data, accordionsWrap) {
           <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">Badges</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">Collect stamps across your Masterclass.</p>
         </div>
-        <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${esc(liveBadgesCount ? liveBadgesCount.textContent : "0 / 8 Stamped")}</span>
+        <span id="rrBadgesCount" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${esc(liveBadgesCount ? liveBadgesCount.textContent : "0 / 8 Stamped")}</span>
       </div>
       <div id="rrBadgesMount" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
     </div>
@@ -2380,7 +2380,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${tierLabel}</span>
               </div>
               <div class="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                ${scoreVal.toLocaleString()} total pts \u2022 ~${estSessions} completed activities in ${escapeHtml(trackLabel)}
+                ${scoreVal.toLocaleString()} total pts in ${escapeHtml(trackLabel)}
               </div>
             </div>
           </div>
@@ -3101,6 +3101,8 @@ function renderBadgesShowcase(data) {
 
   const unlockedCount = catalog.filter((b) => b.unlocked).length;
   if (counter) counter.textContent = `${unlockedCount} / ${catalog.length} Stamped`;
+  const rrCounter = document.getElementById("rrBadgesCount");
+  if (rrCounter) rrCounter.textContent = `${unlockedCount} / ${catalog.length} Stamped`;
 
   grid.innerHTML = catalog.map((b) => `
     <div class="rounded-2xl border p-4 flex flex-col justify-between transition ${
