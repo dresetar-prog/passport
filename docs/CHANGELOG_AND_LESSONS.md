@@ -50,3 +50,19 @@ Every AI or human contributor must append a dated entry here after solving a bug
 - Scaling Decision (Do Not Over-Engineer)
   - No Redis, AWS ECS, or Kubernetes needed for 30-100 founder cohorts.
   - Upgrade trigger: Move to Supabase Pro ($25/mo) for automated daily backups and Supavisor connection pooling if active cohort size approaches ~250+ members or before high-stakes multi-cohort overlap.
+
+## 2026-12-30 - UI Copy Refactor and Writing Standards
+- Standardized UI copy across Home, Masterclass, Leaderboard, Profile, Rules, and Admin Console (no logic or points changes).
+- Fixed outdated Rules modal cutoff text ("15 minutes after final workshop starts" -> "7 days after the final class starts").
+- Added Section 7 (UI Copy and Writing Rules) to AGENTS.md enforcing Rule of 6, single-word headers, active voice, zero ampersands, no em dashes, and Wikipedia AI-writing avoidance.
+- Rollback tag created before edit: backup-before-copy-refactor-20261230.
+
+## 2026-12-30 - Tab-Focus Flicker Fix, Badges Rename, and Home Directory Fade
+- Tab-Focus Home Flicker Fix (Commit 2da1989)
+  - Root Cause: sb.auth.onAuthStateChange in app.js (line 470) unconditionally called loadAuthenticatedDashboard() whenever Supabase refreshed tokens on browser tab refocus.
+  - Fix: Added sameUser guard ignoring TOKEN_REFRESHED, SIGNED_IN, and INITIAL_SESSION for the already-loaded currentUserId.
+  - Verification: Lighthouse 100/100/100/100; zero flicker on tab refocus.
+- UI Polish & Copy Lessons
+  - Renamed Profile "Passport" tab back to "Badges" (kept passport-stamp theme, Passport Community, and Golden Passport intact).
+  - Added CSS maskImage vertical dissolve fade on Home Members directory (Row 1 sharp, Row 2 fades above Show All button).
+  - Lesson: Always visually audit screenshots after bulk string replacements because inline <strong> tags and HTML entities (&mdash;) can bypass plain-text matches.

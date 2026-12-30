@@ -45,3 +45,13 @@ Whenever you encounter a bug, discover a mismatch, or solve a new issue:
 - Storage Security: Keep cohort-activity-work private with storage.objects policies scoped by auth.uid(); use short-lived signed URLs and enforce upload size limits to prevent disk exhaustion or cross-member leaks.
 - Auth Redirect Allowlist: Keep Supabase Auth URL Configuration locked strictly to https://leaderboard.foundersfirstcdc.org/ (no wildcards or stale localhost URLs in production).
 - Post-Migration Check: After any SQL change, run Supabase Security Advisor and verify zero tables have rls_enabled = false.
+
+## 7. UI Copy and Writing Rules
+- Minimalist Rule of 6: Keep headers, labels, and short sentences to 1 to 6 words where possible.
+- Single-Word Headers: Prefer single-word section and tab headers (Rules, Members, Leaderboard, Passport, Admin, Completion, Outcomes).
+- Active, Objective Voice: Write clear, concrete, action-oriented American English. Replace vague phrasing (for example, use "Create your account" instead of "Verify your account").
+- One Word Per Concept: Use Leaderboard (not Standings), Members (not Directory/Registered Members), Check-in (attendance), Survey (feedback), Activity (assignment), and Badges (Profile tab; keep the passport-stamp theme, Passport Community, and Golden Passport as brand names).
+- No Ampersands or Em Dashes: Do not use "&" or em dashes ("—") in UI copy.
+- No AI Writing Tells: Follow Wikipedia's "Signs of AI writing" guidelines (no conjunction headers like "A and B", no inflated or promotional tone, no filler words).
+
+- Supabase Auth Listener Guard: In sb.auth.onAuthStateChange, ignore TOKEN_REFRESHED, SIGNED_IN, and INITIAL_SESSION events when currentUserId === session.user.id so refocusing the browser tab does not reset the UI to Home.
