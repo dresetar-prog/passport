@@ -645,7 +645,8 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
       if (error) throw error;
       const c = data?.checkins_deleted ?? 0;
       const s = data?.surveys_deleted ?? 0;
-      showToast(`Cleared ${c} check-in(s) and ${s} survey(s) for ${alias} in ${track}.`);
+      const a = data?.activities_deleted ?? 0;
+      showToast(`Cleared ${c} check-in(s), ${s} survey(s), and ${a} activity upload(s) for ${alias} in ${track}.`);
     } catch (err) {
       showToast(err.message || "Could not clear test activity.", true);
     } finally {
