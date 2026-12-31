@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230183425");
+    adminModulePromise = import("./admin.min.js?v=20261230183649");
   }
   return adminModulePromise;
 }
@@ -1962,6 +1962,14 @@ function setupTopNavigationAndAdmin(data) {
     const adminMod = await getAdminModule();
     await adminMod.openAdminActivityWorkModal(getAdminCtx());
   };
+
+  const adminLpBtn = document.getElementById("adminLivePollBtn");
+  if (adminLpBtn) {
+    adminLpBtn.onclick = async () => {
+      const adminMod = await getAdminModule();
+      await adminMod.openLivePollModal(getAdminCtx());
+    };
+  }
 
   document.getElementById("adminAuditExportBtn").onclick = async () => {
     const adminMod = await getAdminModule();
