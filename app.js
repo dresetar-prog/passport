@@ -3693,6 +3693,35 @@ document.getElementById("signUpAlias")?.addEventListener("input", (e) => {
 let _livePollChannel = null;
 let _currentUserIdForPoll = null;
 
+let _activeLivePoll = null;
+let _hasVotedPollIds = new Set();
+
+function syncMemberLivePollPill(sb, poll, voted = false) {
+  _activeLivePoll = poll || null;
+  if (poll?.id && voted) _hasVotedPollIds.add(poll.id);
+  const btn = document.getElementById("livePollHeaderBtn");
+  const dot = document.getElementById("livePollHeaderDot");
+  const lbl = document.getElementById("livePollHeaderLabel");
+  if (!btn || !dot || !lbl) return;
+  if (!poll?.id) {
+    btn.classList.add("hidden");
+    return;
+  }
+  const hasVoted = _hasVotedPollIds.has(poll.id);
+  btn.classList.remove("hidden");
+  if (hasVoted) {
+    btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 transition";
+    dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-500";
+    lbl.textContent = "Voted";
+  } else {
+    btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-[11px] font-extrabold text-amber-800 dark:text-amber-300 ring-1 ring-amber-300 transition";
+    dot.className = "w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse";
+    lbl.textContent = "Live Poll";
+  }
+  btn.onclick = () => {
+    if (_activeLivePoll?.id) showLivePollVoteModal(sb, _activeLivePoll);
+  };
+}
 function syncAdminLivePollIndicator(isOpen) {
   const btn = document.getElementById("adminLivePollBtn");
   const dot = document.getElementById("adminLivePollDot");
@@ -3715,17 +3744,20 @@ async function initLivePollRealtime(sb) {
     // 1. Check if a poll is already open right now
     const { data: openPoll } = await sb.rpc("get_open_live_poll");
     syncAdminLivePollIndicator(!!openPoll?.id);
+      syncMemberLivePollPill(sb, openPoll?.id ? openPoll : null, false);
       if (openPoll?.id) showLivePollVoteModal(sb, openPoll);
 
     // 2. Listen for newly opened or closed polls in real time
     _livePollChannel = sb.channel("passport-live-polls")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "live_polls" }, (payload) => {
         syncAdminLivePollIndicator(true);
+        syncMemberLivePollPill(sb, payload.new, false);
         if (payload.new?.status === "open") showLivePollVoteModal(sb, payload.new);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "live_polls" }, (payload) => {
         if (payload.new?.status === "closed") {
           if (payload.new?.status === "closed") syncAdminLivePollIndicator(false);
+        if (payload.new?.status === "closed") syncMemberLivePollPill(sb, null, false);
         const modal = document.getElementById("livePollVoteModal");
           if (modal) modal.classList.add("hidden");
           if (typeof showToast === "function") showToast("Live poll closed! Check Zoom for the winner.");
@@ -3805,7 +3837,7 @@ async function showLivePollVoteModal(sb, poll) {
         return;
       }
       grid.classList.add("hidden");
-      statusMsg.textContent = "Vote locked in! Watch the Zoom screen for live results.";
+      statusMsg.textContent = "Vote locked in! Watch the Zoom screen for live results."; syncMemberLivePollPill(sb, poll, true); const _noop = "'";
       statusMsg.classList.remove("hidden");
     });
   });
