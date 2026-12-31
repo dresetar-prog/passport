@@ -66,3 +66,31 @@ Every AI or human contributor must append a dated entry here after solving a bug
   - Renamed Profile "Passport" tab back to "Badges" (kept passport-stamp theme, Passport Community, and Golden Passport intact).
   - Added CSS maskImage vertical dissolve fade on Home Members directory (Row 1 sharp, Row 2 fades above Show All button).
   - Lesson: Always visually audit screenshots after bulk string replacements because inline <strong> tags and HTML entities (&mdash;) can bypass plain-text matches.
+
+---
+
+## Passport Community — Engineering Best Practices & Learnings (Dec 2026)
+
+### 1. Timezone Consistency
+- Always pass an explicit `timeZone: "America/Los_Angeles"` to every `toLocaleTimeString`, `toLocaleDateString`, and `Intl.DateTimeFormat` call rather than relying on the browser's local timezone.
+- Keep the top sub-bar, Home session cards, and Calendar views aligned on one authoritative timezone (Pacific Time) with an explicit `PST`/`PDT` label so members never misread session start times.
+
+### 2. Notifications & Unread State
+- Track unread counts strictly via `!m.is_read` (never total `messages.length`).
+- Use optimistic UI updates when a member opens messages: clear the badge, top-bar pill, and unread row highlight (`bg-amber-50/60`) immediately, then persist via `mark_my_messages_read()` RPC in the background.
+- On top-bar notification pills nested inside a nav button, call `e.stopPropagation()` and route directly to the target view (`Profile > Settings > Program Messages`) rather than falling through to the parent tab's default view.
+
+### 3. Input Guardrails & Layout Safety
+- Set explicit `maxlength` attributes on every free-text `<input>` and `<textarea>` (e.g., Alias `60`, Subject `100`, Message `1,000`, Survey Takeaway `500`, Activity Notes `2,000`, Concierge `300`) to prevent textarea lag, oversized RPC payloads, and runaway SMS segments.
+- Pair free-text display containers with `break-words` so long unbroken strings wrap safely without breaking card layouts.
+- Mirror critical limits with Postgres `CHECK (char_length(...) <= N)` constraints where backend enforcement matters.
+
+### 4. Supabase Security & Storage Hygiene
+- Enforce role checks inside `SECURITY DEFINER` admin RPCs (raising `P0001: Admin access required` for non-admin callers) and verify both via SQL and unauthenticated REST calls.
+- Never run direct SQL `DELETE` on `storage.objects`—Supabase blocks it with `protect_delete()` to prevent orphaned disk files. Always delete files via the Storage API or **Dashboard → Storage → Files**.
+- After removing legacy features/columns (e.g., `successwork` → `activity_work_done`), verify zero leftover references in both `pg_get_functiondef()` and frontend source files.
+
+### 5. Build, Cache-Bust & Deploy
+- Use regex-based replacements (or LF-normalized files) in PowerShell patch scripts so CRLF/LF differences don't cause silent misses.
+- Always run `npx esbuild` minification, bump `?v=<timestamp>` cache-bust strings, and deploy via `.\build-and-audit.ps1` to keep Lighthouse at 98–100 across all categories.
+- Keep `build-and-audit.ps1`'s `$ProjectRoot` synced to the active local folder path and retain a pre-refactor git rollback tag.
