@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230202402");
+    adminModulePromise = import("./admin.min.js?v=20261230202650");
   }
   return adminModulePromise;
 }

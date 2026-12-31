@@ -1803,6 +1803,9 @@ export async function openLivePollModal(ctx) {
   }
 
   await refreshActivePoll();
+  if (typeof window.__loadAdminLpHistory === "function") {
+    await window.__loadAdminLpHistory();
+  }
 
     const form = document.getElementById("adminLpCreateForm");
   const launchBtn = document.getElementById("launchAdminLpBtn");
@@ -1929,4 +1932,66 @@ export async function openLivePollModal(ctx) {
   };
   if (form) form.onsubmit = doLaunch;
   if (launchBtn) launchBtn.onclick = doLaunch;
+  // Always load Past Poll Results immediately on modal open (not only after launching)
+  (async () => {
+    let histEl = document.getElementById("adminLpHistory");
+    if (!histEl && form && form.parentElement) {
+      histEl = document.createElement("div");
+      histEl.id = "adminLpHistory";
+      histEl.className = "mt-4 pt-3 border-t border-slate-200 dark:border-slate-700";
+      form.parentElement.appendChild(histEl);
+    }
+    if (!histEl || !sb) return;
+    const { data: hist } = await sb.rpc("get_live_poll_history");
+    const rows = Array.isArray(hist) ? hist : [];
+    if (!rows.length) {
+      histEl.innerHTML = `<div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Past Poll Results</div><p class="text-xs text-slate-500 mt-1">No closed polls yet.</p>`;
+      return;
+    }
+    histEl.innerHTML = `
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Past Poll Results</div>
+      <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
+        ${rows.map((r) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold truncate">${r.title || "Live Poll"} <span class="text-slate-400 font-normal">(${r.session_id || ""})</span></div>
+              <div class="text-[11px] text-slate-500">Winner: <span class="font-semibold text-emerald-700 dark:text-emerald-400">${r.winner_name || "N/A"}</span> • ${r.total_votes || 0} votes</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-votes-poll="${r.id}" class="lp-votes-btn px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold hover:bg-amber-100">Votes</button>
+              <a href="./present.html?poll=${r.id}" target="_blank" rel="noopener" class="px-2 py-1 rounded bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-700">View ↗</a>
+              <button type="button" data-del-poll="${r.id}" class="lp-del-btn px-2 py-1 rounded bg-red-50 text-red-600 border border-red-200 text-[10px] font-bold hover:bg-red-100">Delete</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>`;
+    histEl.querySelectorAll(".lp-votes-btn").forEach((btn) => {
+      btn.onclick = async () => {
+        const pid = btn.dataset.votesPoll;
+        const row = btn.closest("div.flex.items-center.justify-between");
+        const existing = row?.nextElementSibling?.classList?.contains("lp-votes-drawer") ? row.nextElementSibling : null;
+        if (existing) { existing.remove(); return; }
+        btn.disabled = true;
+        const { data: details } = await sb.rpc("get_live_poll_votes_detail", { p_poll_id: pid });
+        btn.disabled = false;
+        const drawer = document.createElement("div");
+        drawer.className = "lp-votes-drawer px-3 py-2 -mt-1 rounded-b-lg bg-white dark:bg-slate-900 border border-t-0 border-slate-200 dark:border-slate-700 text-[11px] space-y-1";
+        const list = Array.isArray(details) ? details : [];
+        drawer.innerHTML = list.length
+          ? list.map((d) => `<div><span class="font-semibold">${d.voter_name}</span> <span class="text-slate-400">→</span> <span class="font-semibold text-emerald-700 dark:text-emerald-400">${d.nominee_name}</span></div>`).join("")
+          : `<div class="text-slate-400">No individual vote records found.</div>`;
+        row?.after(drawer);
+      };
+    });
+    histEl.querySelectorAll(".lp-del-btn").forEach((btn) => {
+      btn.onclick = async () => {
+        const pid = btn.dataset.delPoll;
+        if (!pid) return;
+        btn.disabled = true;
+        btn.textContent = "...";
+        await sb.rpc("delete_live_poll", { p_poll_id: pid });
+        btn.closest("div.flex.items-center.justify-between")?.remove();
+      };
+    });
+  })();
 }
