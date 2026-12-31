@@ -3799,6 +3799,20 @@ async function showLivePollVoteModal(sb, poll) {
   const grid = document.getElementById("lpCandidatesGrid");
   const statusMsg = document.getElementById("lpStatusMsg");
   statusMsg.classList.add("hidden");
+  if (_hasVotedPollIds.has(poll.id)) {
+    grid.classList.add("hidden");
+    const statusEl = modal.querySelector("#lpVoteStatus") || modal.querySelector(".text-emerald-400, .text-emerald-600");
+    if (statusEl) {
+      statusEl.textContent = "Vote locked in! This poll is still live — watch the Zoom screen for results.";
+      statusEl.classList.remove("hidden");
+    } else {
+      grid.classList.remove("hidden");
+      grid.innerHTML = `<p class="text-sm font-bold text-emerald-500 col-span-full text-center py-4">Vote locked in! This poll is still live — watch the Zoom screen for results.</p>`;
+    }
+    modal.classList.remove("hidden");
+    return;
+  }
+
   grid.classList.remove("hidden");
   grid.innerHTML = `<p class="text-xs text-slate-500 col-span-full">Loading cohort members...</p>`;
   modal.classList.remove("hidden");
