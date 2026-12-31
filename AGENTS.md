@@ -62,6 +62,8 @@ Whenever you encounter a bug, discover a mismatch, or solve a new issue:
 - Admin Modal Lifecycle: Load history/audit lists (like `get_live_poll_history`) on modal open, not inside submit handlers, and guard `finally` blocks before re-enabling locked buttons.
 - Presenter Closed & Tie States: Update `#totalVotes` inside `showWinner(tally)`, handle ties with equal bonus-point splits, and keep `live_polls`/`live_poll_votes` in `supabase_realtime` plus a 3s fallback poll.
 - Safe Patching: Prefer regex replacements over whitespace-sensitive string `.Replace()` when editing HTML/JS from PowerShell, and always confirm the match printed.
+- PowerShell Regex `$1` Trap: Never use double-quoted `"${1}"` inside `[regex]::Replace()` after an earlier match in the same script — PowerShell expands `$1` itself and can corrupt `index.html` script tags. Always use single-quoted `'$1'` or a match evaluator, and assert `app.min.js` exists in `index.html` before pushing.
+- Admin Reset RPC Parity: `admin_clear_user_session_activity` clears `live_checkins`, `attendance_logs`, and `activity_work_submissions`; whenever a table is added to it, update the **Reset Cohort Progress** modal copy, confirm dialog, and toast message in `admin.js` together.
 
 ## 8. WCAG 2.2 Level A & AA Accessibility Standards (Established 2026-12-31)
 
