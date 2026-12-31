@@ -1800,22 +1800,24 @@ function setupTopNavigationAndAdmin(data) {
 
   adminPanel.className = `${adminShowAll ? "" : "hidden "}dash-panel rounded-2xl border border-amber-300 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-6`;
   adminPanel.innerHTML = `
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-      <div>
-        <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Admin</h3>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Manage sessions, members, and admins.</p>
-      </div>
-      <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <form id="promoteAdminForm" class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="min-w-[180px] flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
-          <button type="submit" class="text-xs font-bold px-3.5 py-2 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800">Grant Admin</button>
-          <button type="button" id="reloadAdminRosterBtn" class="text-xs font-bold px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal">Reload Users</button>
-          <button type="button" id="adminBulkEnrollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
-          <button type="button" id="adminAuditExportBtn" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold hover:bg-slate-50 dark:hover:bg-slate-700 transition">Export Audit CSV</button>
-          <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Activity</button>
-          <button type="button" id="adminLivePollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 hover:bg-amber-700 text-white transition">Live Poll</button>
-          <button type="button" id="adminExportCsvBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Activity CSV</button>
+    <div class="space-y-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-extrabold text-brand-charcoal dark:text-white">Admin</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400">Manage sessions, members, and admins.</p>
+        </div>
+        <form id="promoteAdminForm" class="flex items-center gap-2 w-full sm:w-auto">
+          <input id="promoteEmailInput" type="email" required placeholder="teammate@foundersfirstcdc.org" class="w-full sm:w-60 text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+          <button type="submit" class="whitespace-nowrap shrink-0 text-xs font-bold px-3.5 py-1.5 rounded-lg bg-brand-charcoal text-white hover:bg-slate-800 transition">Grant Admin</button>
         </form>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="reloadAdminRosterBtn" class="whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Reload Users</button>
+        <button type="button" id="adminBulkEnrollBtn" class="whitespace-nowrap text-xs font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
+        <button type="button" id="adminReviewSwBtn" class="whitespace-nowrap text-xs font-extrabold px-3 py-1.5 rounded-lg border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Activity</button>
+        <button type="button" id="adminLivePollBtn" class="whitespace-nowrap text-xs font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition">Live Poll</button>
+        <button type="button" id="adminAuditExportBtn" class="whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Audit CSV</button>
+        <button type="button" id="adminExportCsvBtn" class="whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Activity CSV</button>
       </div>
     </div>
 
