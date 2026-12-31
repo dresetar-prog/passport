@@ -2065,7 +2065,7 @@ export async function openLivePollModal(ctx) {
           <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
             <div class="min-w-0 flex-1">
               <div class="text-xs font-bold text-slate-900 truncate">${r.title || "Poll"} ${r.session_code ? `<span class="text-slate-400 font-semibold">(${r.session_code})</span>` : ""}</div>
-              <div class="text-[11px] text-slate-500 truncate">Winner: <span class="font-bold text-emerald-700">${r.winner_alias || "—"}</span> • ${r.total_votes || 0} ${Number(r.total_votes) === 1 ? "vote" : "votes"}</div>
+              <div class="text-[11px] text-slate-500 truncate">Winner: <span class="font-bold text-emerald-700">${r.winner_name || "—"}</span> • ${r.total_votes || 0} ${Number(r.total_votes) === 1 ? "vote" : "votes"}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-lp-action="votes" data-lp-id="${r.id}" data-lp-title="${(r.title || "Poll").replace(/"/g, "&quot;")}" class="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[11px] font-bold hover:bg-amber-100">Votes</button>
@@ -2093,7 +2093,7 @@ export async function openLivePollModal(ctx) {
         } else if (action === "votes") {
           const { data: votes, error } = await sb.rpc("get_live_poll_votes_detail", { p_poll_id: id });
           if (error) { alert(error.message || "Could not load votes."); return; }
-          const lines = (Array.isArray(votes) ? votes : []).map(v => `${v.voter_alias || "Member"} → ${v.nominee_alias || "Member"}`);
+          const lines = (Array.isArray(votes) ? votes : []).map(v => `${v.voter_name || "Member"} → ${v.nominee_name || "Member"}`);
           alert(lines.length ? `${title} (${lines.length} votes)\n\n${lines.join("\n")}` : `${title}: No votes recorded.`);
         }
       });
