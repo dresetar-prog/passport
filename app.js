@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./  git add20261231120055");
+    adminModulePromise = import("./admin.min.js?v=20261230204958");
   }
   return adminModulePromise;
 }
