@@ -1839,7 +1839,7 @@ export async function openLivePollModal(ctx) {
       await refreshActivePoll();
 
   // Disable launch button while a poll is open
-  const syncLaunchLock = () => {
+  window.__syncLaunchLock = () => {
     const activeBox = document.getElementById("adminLpActiveBox");
     const isActive = activeBox && !activeBox.classList.contains("hidden");
     const lb = document.getElementById("launchAdminLpBtn");
@@ -1873,10 +1873,23 @@ export async function openLivePollModal(ctx) {
                 <div class="font-bold truncate">${r.title || "Live Poll"} <span class="text-slate-400 font-normal">(${r.session_id || ""})</span></div>
                 <div class="text-[11px] text-slate-500">Winner: <span class="font-semibold text-emerald-700 dark:text-emerald-400">${r.winner_name || "N/A"}</span> • ${r.total_votes || 0} votes</div>
               </div>
-              <a href="./present.html?poll=${r.id}" target="_blank" rel="noopener" class="shrink-0 px-2 py-1 rounded bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-700">View ↗</a>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <a href="./present.html?poll=${r.id}" target="_blank" rel="noopener" class="px-2 py-1 rounded bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-700">View ↗</a>
+                <button type="button" data-del-poll="${r.id}" class="lp-del-btn px-2 py-1 rounded bg-red-50 text-red-600 border border-red-200 text-[10px] font-bold hover:bg-red-100">Delete</button>
+              </div>
             </div>
           `).join("")}
         </div>`;
+      histEl.querySelectorAll(".lp-del-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          const pid = btn.dataset.delPoll;
+          if (!pid) return;
+          btn.disabled = true;
+          btn.textContent = "...";
+          await sb.rpc("delete_live_poll", { p_poll_id: pid });
+          btn.closest("div.flex.items-center.justify-between")?.remove();
+        };
+      });
     }
   }
     } catch (err) {
