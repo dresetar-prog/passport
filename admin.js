@@ -2035,7 +2035,7 @@ export async function openLivePollModal(ctx) {
             <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
               <div class="min-w-0">
                 <div class="font-bold truncate">${r.title || "Live Poll"} <span class="text-slate-400 font-normal">(${r.session_id || ""})</span></div>
-                <div class="text-[11px] text-slate-500">Winner: <span class="font-semibold text-emerald-700 dark:text-emerald-400">${r.winner_name || "N/A"}</span> • ${r.total_votes || 0} votes</div>
+                <div class="text-[11px] text-slate-500">Winner: <span class="font-semibold text-emerald-700 dark:text-emerald-400">${r.winner_name || "N/A"}</span> • ${r.total_votes || 0} ${Number(r.total_votes) === 1 ? "vote" : "votes"}</div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" data-votes-poll="${r.id}" class="lp-votes-btn px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold hover:bg-amber-100">Votes</button>
@@ -2116,7 +2116,7 @@ export async function openLivePollModal(ctx) {
           <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
             <div class="min-w-0">
               <div class="font-bold truncate">${r.title || "Live Poll"} <span class="text-slate-400 font-normal">(${r.session_id || ""})</span></div>
-              <div class="text-[11px] text-slate-500">Winner: <span class="font-semibold text-emerald-700 dark:text-emerald-400">${r.winner_name || "N/A"}</span> • ${r.total_votes || 0} votes</div>
+              <div class="text-[11px] text-slate-500">Winner: <span class="font-semibold text-emerald-700 dark:text-emerald-400">${r.winner_name || "N/A"}</span> • ${r.total_votes || 0} ${Number(r.total_votes) === 1 ? "vote" : "votes"}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-votes-poll="${r.id}" class="lp-votes-btn px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold hover:bg-amber-100">Votes</button>

@@ -1815,7 +1815,7 @@ function setupTopNavigationAndAdmin(data) {
         <button type="button" id="reloadAdminRosterBtn" class="whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Reload Users</button>
         <button type="button" id="adminBulkEnrollBtn" class="whitespace-nowrap text-xs font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
         <button type="button" id="adminReviewSwBtn" class="whitespace-nowrap text-xs font-extrabold px-3 py-1.5 rounded-lg border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Activity</button>
-        <button type="button" id="adminLivePollBtn" class="whitespace-nowrap text-xs font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition">Live Poll</button>
+        <button type="button" id="adminLivePollBtn" class="whitespace-nowrap inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition"><span id="adminLivePollDot" class="hidden w-2 h-2 rounded-full bg-white animate-pulse"></span><span>Live Poll</span></button>
         <button type="button" id="adminAuditExportBtn" class="whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Audit CSV</button>
         <button type="button" id="adminExportCsvBtn" class="whitespace-nowrap text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Activity CSV</button>
       </div>
@@ -3693,6 +3693,18 @@ document.getElementById("signUpAlias")?.addEventListener("input", (e) => {
 let _livePollChannel = null;
 let _currentUserIdForPoll = null;
 
+function syncAdminLivePollIndicator(isOpen) {
+  const btn = document.getElementById("adminLivePollBtn");
+  const dot = document.getElementById("adminLivePollDot");
+  if (!btn || !dot) return;
+  if (isOpen) {
+    dot.classList.remove("hidden");
+    btn.classList.add("ring-2", "ring-amber-300", "shadow-lg");
+  } else {
+    dot.classList.add("hidden");
+    btn.classList.remove("ring-2", "ring-amber-300", "shadow-lg");
+  }
+}
 async function initLivePollRealtime(sb) {
   if (_livePollChannel) return;
   try {
@@ -3702,16 +3714,19 @@ async function initLivePollRealtime(sb) {
 
     // 1. Check if a poll is already open right now
     const { data: openPoll } = await sb.rpc("get_open_live_poll");
-    if (openPoll?.id) showLivePollVoteModal(sb, openPoll);
+    syncAdminLivePollIndicator(!!openPoll?.id);
+      if (openPoll?.id) showLivePollVoteModal(sb, openPoll);
 
     // 2. Listen for newly opened or closed polls in real time
     _livePollChannel = sb.channel("passport-live-polls")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "live_polls" }, (payload) => {
+        syncAdminLivePollIndicator(true);
         if (payload.new?.status === "open") showLivePollVoteModal(sb, payload.new);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "live_polls" }, (payload) => {
         if (payload.new?.status === "closed") {
-          const modal = document.getElementById("livePollVoteModal");
+          if (payload.new?.status === "closed") syncAdminLivePollIndicator(false);
+        const modal = document.getElementById("livePollVoteModal");
           if (modal) modal.classList.add("hidden");
           if (typeof showToast === "function") showToast("Live poll closed! Check Zoom for the winner.");
         }
