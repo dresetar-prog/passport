@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230184105");
+    adminModulePromise = import("./admin.min.js?v=20261230184253");
   }
   return adminModulePromise;
 }
@@ -1813,6 +1813,7 @@ function setupTopNavigationAndAdmin(data) {
           <button type="button" id="adminBulkEnrollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white hover:bg-amber-700 transition">Bulk Enroll</button>
           <button type="button" id="adminAuditExportBtn" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-extrabold hover:bg-slate-50 dark:hover:bg-slate-700 transition">Export Audit CSV</button>
           <button type="button" id="adminReviewSwBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-amber-500 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 transition">Activity</button>
+          <button type="button" id="adminLivePollBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-600 hover:bg-amber-700 text-white transition">Live Poll</button>
           <button type="button" id="adminExportCsvBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-brand-charcoal transition">Export Activity CSV</button>
         </form>
       </div>
