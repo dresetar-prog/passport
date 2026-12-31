@@ -63,7 +63,7 @@ Whenever you encounter a bug, discover a mismatch, or solve a new issue:
 - Presenter Closed & Tie States: Update `#totalVotes` inside `showWinner(tally)`, handle ties with equal bonus-point splits, and keep `live_polls`/`live_poll_votes` in `supabase_realtime` plus a 3s fallback poll.
 - Safe Patching: Prefer regex replacements over whitespace-sensitive string `.Replace()` when editing HTML/JS from PowerShell, and always confirm the match printed.
 
-## WCAG 2.2 Level A & AA Accessibility Standards (Established 2026-12-31)
+## 8. WCAG 2.2 Level A & AA Accessibility Standards (Established 2026-12-31)
 
 When modifying UI, forms, modals, or styles in this repository, preserve the following rules:
 
