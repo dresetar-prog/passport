@@ -101,6 +101,17 @@ export function openEditSessionModal(s, ctx) {
           <label class="block text-xs font-bold mb-1">Activity Prompt</label>
           <textarea id="editSessSw" rows="2" placeholder="Activity prompt will be posted prior to class." class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">${escapeHtml(s.activity_work_prompt || "")}</textarea>
         </div>
+        <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Check-in Open
+          </label>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Survey Open
+          </label>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancelEditSessionBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
           <button type="submit" id="saveEditSessionBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal text-white hover:bg-slate-800">Save Session</button>
@@ -153,6 +164,16 @@ export function openEditSessionModal(s, ctx) {
         p_recording_url: document.getElementById("editSessRecording")?.value.trim() || ""
       });
       if (error) throw error;
+      const forceCheckinEl = document.getElementById("editSessForceCheckin");
+      const forceSurveyEl = document.getElementById("editSessForceSurvey");
+      if (forceCheckinEl && forceSurveyEl) {
+        const { error: ovErr } = await supabase.rpc("set_session_test_overrides", {
+          p_session_id: s.id,
+          p_force_checkin: forceCheckinEl.checked,
+          p_force_survey: forceSurveyEl.checked
+        });
+        if (ovErr) throw ovErr;
+      }
 
       modal.classList.add("hidden");
       showToast(`Saved changes to ${s.id}!`);
@@ -372,7 +393,18 @@ export async function loadAdminRoster(ctx) {
               <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">SMS notifications enabled</span>
             </label>
             <p id="ampError" class="hidden text-xs font-semibold text-red-600 dark:text-red-400"></p>
-            <div class="flex justify-end gap-2 pt-2">
+            <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Check-in Open
+          </label>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Survey Open
+          </label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
               <button type="button" id="cancelAdminProfileModal" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">Cancel</button>
               <button type="submit" id="saveAdminProfileBtn" class="px-4 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white text-xs font-extrabold">Save Changes</button>
             </div>
@@ -505,7 +537,18 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
         }).join("")}
       </div>
 
-      <div class="flex justify-end gap-2 pt-2">
+      <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Check-in Open
+          </label>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Survey Open
+          </label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
         <button type="button" id="cancelCohortsModalBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
         <button type="button" id="saveCohortsModalBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-95">Save Cohort Settings</button>
       </div>
@@ -672,6 +715,17 @@ export function openBonusPointsModal(userId, alias, ctx) {
           <label class="block text-xs font-bold mb-1">Reason (Internal Audit Note)</label>
           <input id="bonusReasonInput" type="text" required placeholder="e.g., Peer pitch spotlight / Milestone completion" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
         </div>
+        <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Check-in Open
+          </label>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Survey Open
+          </label>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancelBonusBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300">Cancel</button>
           <button type="submit" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">Award Points</button>
@@ -742,6 +796,17 @@ export function openDirectMessageModal(userId, alias, email, hasSms, ctx) {
           <label class="flex items-center gap-2 font-semibold ${hasSms ? "" : "text-slate-400"}">
             <input id="dmSendSmsCheck" type="checkbox" ${hasSms ? "" : "disabled"} class="rounded" />
             <span>Also send via SMS ${hasSms ? "(Opted In)" : "(Member not opted into SMS)"}</span>
+          </label>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Check-in Open
+          </label>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Survey Open
           </label>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1312,6 +1377,17 @@ export function openActivityExportModal(ctx) {
           <button type="button" data-range-days="3650" class="csv-preset-btn font-bold px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-brand-charcoal">All Time</button>
         </div>
 
+        <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Check-in Open
+          </label>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+            Force Survey Open
+          </label>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancelExportCsvBtn" class="text-xs font-bold px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700">Cancel</button>
           <button type="submit" id="runExportCsvBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-95">Download CSV</button>

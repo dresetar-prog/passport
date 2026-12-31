@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230202650");
+    adminModulePromise = import("./admin.min.js?v=20261230204550");
   }
   return adminModulePromise;
 }
@@ -223,7 +223,7 @@ function getActivityWorkDueLabel(session) {
 }
 
 function getSessionWindowFor(s) {
-  if (s && s.force_active) {
+  if (s && (s.force_active || s.force_survey_open)) {
     return { state: "open", opensAt: new Date(s.starts_at), closesAt: new Date(Date.now() + 365 * 24 * 3600 * 1000), isLastSession: false };
   }
   if (s.window_opens_at && s.window_closes_at) {
@@ -2234,7 +2234,7 @@ function renderSessions(sessions) {
 
   (sessions || []).forEach((s) => {
     const win = getSessionWindowFor(s);
-    const isLive = Boolean(s.checkin_open);
+    const isLive = Boolean(s.checkin_open || s.force_checkin_open);
     const isUpcoming = win.state === "upcoming";
     const canSubmit = win.state === "open";
     const isExpanded = window.__expandedSessions.has(s.id) || isLive;
