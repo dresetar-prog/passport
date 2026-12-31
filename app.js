@@ -1,4 +1,4 @@
-﻿function notifyNewBadges(unlockedCount) {
+function notifyNewBadges(unlockedCount) {
   const key = "passport_last_badge_count";
   const prev = Number(localStorage.getItem(key) || "0");
   if (unlockedCount > prev && prev >= 0) {
@@ -3801,3 +3801,68 @@ async function showLivePollVoteModal(sb, poll) {
     });
   });
 }
+
+/* === WCAG 2.2 AA: Modal Focus Management & Restoration === */
+(function initWcagModalFocus() {
+  const MODAL_IDS = [
+    "surveyModal",
+    "surveyMethodologyModal",
+    "activityWorkModal",
+    "programRulesModal",
+    "startHereModal"
+  ];
+  let lastTrigger = null;
+
+  function getFocusable(container) {
+    return Array.from(
+      container.querySelectorAll(
+        'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null || el.classList.contains("sr-only"));
+  }
+
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.type !== "attributes" || m.attributeName !== "class") continue;
+      const modal = m.target;
+      const isHidden = modal.classList.contains("hidden");
+      if (!isHidden) {
+        if (document.activeElement && !modal.contains(document.activeElement)) {
+          lastTrigger = document.activeElement;
+        }
+        const focusables = getFocusable(modal);
+        if (focusables.length > 0) {
+          requestAnimationFrame(() => focusables[0].focus());
+        }
+      } else if (lastTrigger && typeof lastTrigger.focus === "function") {
+        const toRestore = lastTrigger;
+        lastTrigger = null;
+        requestAnimationFrame(() => toRestore.focus());
+      }
+    }
+  });
+
+  MODAL_IDS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) observer.observe(el, { attributes: true, attributeFilter: ["class"] });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const openModal = MODAL_IDS.map((id) => document.getElementById(id)).find(
+      (el) => el && !el.classList.contains("hidden")
+    );
+    if (!openModal) return;
+    const focusables = getFocusable(openModal);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+})();
