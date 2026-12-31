@@ -2485,7 +2485,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
         
 
         <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-2">
-          <span>Tap a company to see stamps.</span>
+          <span></span>
           ${liveCount > 0 ? `
           <div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-full">
             <button type="button" id="lbFilterAllBtn" class="px-2.5 py-0.5 rounded-full font-bold transition ${!liveOnlyFilter ? "bg-white dark:bg-slate-900 text-brand-charcoal dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-brand-charcoal"}">All (${standings.length})</button>
