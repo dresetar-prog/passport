@@ -1,0 +1,172 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Poll Presentation — Passport Community</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { background: #0f172a; color: #f8fafc; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
+    .poll-bar { transition: height 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .bar-hidden .poll-bar { height: 6px !important; opacity: 0.35; }
+    .bar-hidden .vote-count { opacity: 0; }
+    .winner-pop { animation: popIn 650ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between p-8 select-none">
+  <div class="flex items-center justify-between">
+    <div>
+      <span id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold tracking-wide uppercase bg-amber-500/20 text-amber-300 border border-amber-400/30">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Live Poll
+      </span>
+      <h1 id="pollTitle" class="mt-3 text-3xl md:text-4xl font-black tracking-tight text-white">Most Helpful at Today's Session</h1>
+    </div>
+    <div class="text-right">
+      <div id="totalVotes" class="text-5xl font-black text-amber-400 tabular-nums">0</div>
+      <div class="text-xs font-bold uppercase tracking-widest text-slate-400">Votes Cast</div>
+    </div>
+  </div>
+
+  <!-- Live Bar Chart -->
+  <div id="chartStage" class="flex-1 flex items-end justify-center gap-8 md:gap-12 pt-16 pb-6 px-4">
+    <div class="text-slate-400 text-lg font-semibold">Waiting for votes...</div>
+  </div>
+
+  <!-- Winner Spotlight (shown when poll closes) -->
+  <div id="winnerStage" class="hidden flex-1 flex flex-col items-center justify-center text-center winner-pop">
+    <div class="text-sm font-extrabold uppercase tracking-[0.25em] text-amber-400 mb-4">Winner</div>
+    <img id="winnerAvatar" src="" alt="" class="w-36 h-36 rounded-full object-cover border-4 border-amber-400 shadow-2xl mb-5 bg-slate-800" />
+    <div id="winnerName" class="text-5xl md:text-6xl font-black text-white mb-3"></div>
+    <div id="winnerBonus" class="px-5 py-2 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xl font-extrabold"></div>
+  </div>
+
+  <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+    <span>Passport Community • Live Zoom View</span>
+    <span>Hotkeys: <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">R</kbd> Hide/Reveal Bars • <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">F</kbd> Fullscreen</span>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://fswpydvpmymyfwehzjqp.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const params = new URLSearchParams(window.location.search);
+    const pollId = params.get("poll");
+
+    const chartStage = document.getElementById("chartStage");
+    const winnerStage = document.getElementById("winnerStage");
+    const totalVotesEl = document.getElementById("totalVotes");
+    const pollTitleEl = document.getElementById("pollTitle");
+    const statusBadge = document.getElementById("statusBadge");
+
+    let candidateMap = new Map();
+    let bonusPoints = 200;
+
+    function renderBars(tally) {
+      const entries = Object.entries(tally)
+        .map(([id, count]) => ({
+          id,
+          count,
+          info: candidateMap.get(id) || { company_alias: "Member", avatar_url: "" }
+        }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+
+      const total = entries.reduce((sum, e) => sum + e.count, 0);
+      totalVotesEl.textContent = total;
+
+      if (!entries.length) {
+        chartStage.innerHTML = `<div class="text-slate-400 text-lg font-semibold">Waiting for votes...</div>`;
+        return;
+      }
+
+      const maxVotes = Math.max(...entries.map(e => e.count), 1);
+      const colors = ["bg-amber-400", "bg-sky-400", "bg-emerald-400", "bg-violet-400", "bg-rose-400", "bg-cyan-400", "bg-orange-400", "bg-lime-400"];
+
+      chartStage.innerHTML = entries.map((e, i) => {
+        const pct = Math.max(12, Math.round((e.count / maxVotes) * 100));
+        const name = e.info.company_alias || "Member";
+        const avatar = e.info.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(name)}`;
+        return `
+          <div class="flex flex-col items-center justify-end h-full w-28 md:w-36">
+            <div class="vote-count text-2xl font-black text-white mb-2 tabular-nums transition-opacity">${e.count}</div>
+            <div class="poll-bar w-full rounded-t-2xl ${colors[i % colors.length]} shadow-lg flex items-start justify-center pt-3" style="height: ${pct}%;">
+              <img src="${avatar}" alt="${name}" class="w-12 h-12 rounded-full object-cover border-2 border-white/80 shadow-md bg-slate-900" />
+            </div>
+            <div class="mt-3 text-center text-xs md:text-sm font-extrabold text-slate-200 line-clamp-2 leading-tight">${name}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function showWinner(tally) {
+      const entries = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) return;
+      const [winnerId] = entries[0];
+      const info = candidateMap.get(winnerId) || { company_alias: "Winner", avatar_url: "" };
+      const name = info.company_alias || "Winner";
+      const avatar = info.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(name)}`;
+
+      document.getElementById("winnerAvatar").src = avatar;
+      document.getElementById("winnerName").textContent = name;
+      document.getElementById("winnerBonus").textContent = `+${bonusPoints} Bonus Pts & Badge`;
+
+      statusBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold tracking-wide uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+      statusBadge.textContent = "Poll Closed";
+      chartStage.classList.add("hidden");
+      winnerStage.classList.remove("hidden");
+    }
+
+    async function loadState() {
+      const { data: candidates } = await sb.rpc("get_live_poll_candidates");
+      if (Array.isArray(candidates)) {
+        candidates.forEach(c => candidateMap.set(c.id, c));
+      }
+
+      if (!pollId) {
+        pollTitleEl.textContent = "Preview Mode — Live Poll Chart";
+        renderBars({ demo1: 5, demo2: 3, demo3: 2 });
+        return;
+      }
+
+      const { data: poll } = await sb.from("live_polls").select("*").eq("id", pollId).single();
+      if (poll) {
+        pollTitleEl.textContent = poll.title || "Most Helpful at Today's Session";
+        bonusPoints = poll.bonus_points || 200;
+      }
+
+      const { data: votes } = await sb.from("live_poll_votes").select("nominee_id").eq("poll_id", pollId);
+      const tally = {};
+      (votes || []).forEach(v => { tally[v.nominee_id] = (tally[v.nominee_id] || 0) + 1; });
+
+      if (poll?.status === "closed") {
+        showWinner(tally);
+      } else {
+        renderBars(tally);
+      }
+    }
+
+    loadState();
+
+    if (pollId) {
+      sb.channel("live-poll-present-" + pollId)
+        .on("postgres_changes", { event: "*", schema: "public", table: "live_poll_votes", filter: `poll_id=eq.${pollId}` }, loadState)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "live_polls", filter: `id=eq.${pollId}` }, loadState)
+        .subscribe();
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() === "r") chartStage.classList.toggle("bar-hidden");
+      if (e.key.toLowerCase() === "f") {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+        else document.exitFullscreen().catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
