@@ -1837,6 +1837,48 @@ export async function openLivePollModal(ctx) {
       msgEl.className = "text-xs font-semibold text-emerald-700 dark:text-emerald-400";
       msgEl.classList.remove("hidden");
       await refreshActivePoll();
+
+  // Disable launch button while a poll is open
+  const syncLaunchLock = () => {
+    const activeBox = document.getElementById("adminLpActiveBox");
+    const isActive = activeBox && !activeBox.classList.contains("hidden");
+    const lb = document.getElementById("launchAdminLpBtn");
+    if (lb) {
+      lb.disabled = !!isActive;
+      lb.title = isActive ? "Close the active poll before launching a new one." : "";
+    }
+  };
+  syncLaunchLock();
+
+  // Render Past Poll Results history
+  let histEl = document.getElementById("adminLpHistory");
+  if (!histEl && form && form.parentElement) {
+    histEl = document.createElement("div");
+    histEl.id = "adminLpHistory";
+    histEl.className = "mt-4 pt-3 border-t border-slate-200 dark:border-slate-700";
+    form.parentElement.appendChild(histEl);
+  }
+  if (histEl && sb) {
+    const { data: hist } = await sb.rpc("get_live_poll_history");
+    const rows = Array.isArray(hist) ? hist : [];
+    if (!rows.length) {
+      histEl.innerHTML = `<div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Past Poll Results</div><p class="text-xs text-slate-500 mt-1">No closed polls yet.</p>`;
+    } else {
+      histEl.innerHTML = `
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Past Poll Results</div>
+        <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
+          ${rows.map((r) => `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+              <div class="min-w-0">
+                <div class="font-bold truncate">${r.title || "Live Poll"} <span class="text-slate-400 font-normal">(${r.session_id || ""})</span></div>
+                <div class="text-[11px] text-slate-500">Winner: <span class="font-semibold text-emerald-700 dark:text-emerald-400">${r.winner_name || "N/A"}</span> • ${r.total_votes || 0} votes</div>
+              </div>
+              <a href="./present.html?poll=${r.id}" target="_blank" rel="noopener" class="shrink-0 px-2 py-1 rounded bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-700">View ↗</a>
+            </div>
+          `).join("")}
+        </div>`;
+    }
+  }
     } catch (err) {
       console.error("create_live_poll error:", err);
       msgEl.textContent = err?.message || "Could not launch poll. Check console.";
