@@ -2468,7 +2468,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
               ${isLocked ? "Final" : liveCount > 0 ? "Live" : "Active"}
             </span>
           </div>
-          ${tracks.length > 1 ? `
+          ${tracks.length > 0 ? `
           <div class="flex items-center gap-2 shrink-0">
             <label for="lbTrackSelect" class="sr-only">Select Cohort</label>
             <select id="lbTrackSelect" aria-label="Select Cohort" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white cursor-pointer focus:outline-none">
