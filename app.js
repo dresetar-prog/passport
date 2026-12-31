@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230111045");
+    adminModulePromise = import("./admin.min.js?v=20261230182908");
   }
   return adminModulePromise;
 }
@@ -1097,6 +1097,7 @@ function renderAllProfileAccordions(data) {
 }
 async function loadAuthenticatedDashboard() {
   const sb = await ensureSupabase();
+  initLivePollRealtime(sb);
   if (!currentUserId) {
     const { data: { user } } = await sb.auth.getUser();
     currentUserId = user?.id || null;
@@ -3678,3 +3679,110 @@ document.getElementById("signUpAlias")?.addEventListener("input", (e) => {
   const c = document.getElementById("signUpAliasCounter");
   if (c) c.textContent = `${e.target.value.length} / 60`;
 });
+
+/* === LIVE POLL REALTIME POPUP (Mentimeter-style, Supabase Free Tier) === */
+let _livePollChannel = null;
+let _currentUserIdForPoll = null;
+
+async function initLivePollRealtime(sb) {
+  if (_livePollChannel) return;
+  try {
+    const { data: { user } } = await sb.auth.getUser();
+    _currentUserIdForPoll = user?.id || null;
+    if (!_currentUserIdForPoll) return;
+
+    // 1. Check if a poll is already open right now
+    const { data: openPoll } = await sb.rpc("get_open_live_poll");
+    if (openPoll?.id) showLivePollVoteModal(sb, openPoll);
+
+    // 2. Listen for newly opened or closed polls in real time
+    _livePollChannel = sb.channel("passport-live-polls")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "live_polls" }, (payload) => {
+        if (payload.new?.status === "open") showLivePollVoteModal(sb, payload.new);
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "live_polls" }, (payload) => {
+        if (payload.new?.status === "closed") {
+          const modal = document.getElementById("livePollVoteModal");
+          if (modal) modal.classList.add("hidden");
+          if (typeof showToast === "function") showToast("Live poll closed! Check Zoom for the winner.");
+        }
+      })
+      .subscribe();
+  } catch (e) {
+    console.warn("Live poll realtime init skipped:", e);
+  }
+}
+
+async function showLivePollVoteModal(sb, poll) {
+  let modal = document.getElementById("livePollVoteModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "livePollVoteModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center p-0 sm:p-4";
+    modal.innerHTML = `
+      <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[calc(100dvh-1rem)] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Live Poll
+            </span>
+            <h3 id="lpModalTitle" class="text-base sm:text-lg font-extrabold mt-1.5"></h3>
+            <p class="text-xs text-slate-600 dark:text-slate-400">Winner earns +${Number(poll.bonus_points || 200)} bonus pts &amp; Badge.</p>
+          </div>
+          <button type="button" id="closeLpModalBtn" class="text-slate-400 text-2xl font-bold leading-none">&times;</button>
+        </div>
+        <div id="lpCandidatesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        <p id="lpStatusMsg" class="hidden text-xs font-bold text-center text-emerald-700 dark:text-emerald-400 py-2"></p>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    document.getElementById("closeLpModalBtn").onclick = () => modal.classList.add("hidden");
+  }
+
+  document.getElementById("lpModalTitle").textContent = poll.title || "Most Helpful at Today's Session";
+  const grid = document.getElementById("lpCandidatesGrid");
+  const statusMsg = document.getElementById("lpStatusMsg");
+  statusMsg.classList.add("hidden");
+  grid.classList.remove("hidden");
+  grid.innerHTML = `<p class="text-xs text-slate-500 col-span-full">Loading cohort members...</p>`;
+  modal.classList.remove("hidden");
+
+  // Load candidate list from profiles (excludes self)
+  const { data: candidatesRaw } = await sb.rpc("get_live_poll_candidates");
+  const candidates = Array.isArray(candidatesRaw) ? candidatesRaw : [];
+  if (!candidates.length) {
+    grid.innerHTML = `<p class="text-xs text-slate-500 col-span-full">No other members available to vote for right now.</p>`;
+    return;
+  }
+
+  grid.innerHTML = candidates.map((m) => {
+    const label = m.company_alias || "Member";
+    const avatar = m.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(label)}`;
+    return `
+      <button type="button" data-nominee-id="${m.id}"
+        class="lp-vote-btn flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-amber-500 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 text-left transition">
+        <img src="${avatar}" alt="${label}" class="w-9 h-9 rounded-full object-cover bg-slate-100 shrink-0" />
+        <span class="text-xs font-extrabold truncate">${label}</span>
+      </button>
+    `;
+  }).join("");
+
+  grid.querySelectorAll(".lp-vote-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const nomineeId = btn.dataset.nomineeId;
+      grid.querySelectorAll(".lp-vote-btn").forEach((b) => (b.disabled = true));
+      const { error } = await sb.rpc("cast_live_poll_vote", {
+        p_poll_id: poll.id,
+        p_nominee_user_id: nomineeId
+      });
+      if (error) {
+        if (typeof showToast === "function") showToast(error.message || "Could not submit vote.", true);
+        grid.querySelectorAll(".lp-vote-btn").forEach((b) => (b.disabled = false));
+        return;
+      }
+      grid.classList.add("hidden");
+      statusMsg.textContent = "Vote locked in! Watch the Zoom screen for live results.";
+      statusMsg.classList.remove("hidden");
+    });
+  });
+}
