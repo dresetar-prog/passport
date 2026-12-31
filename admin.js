@@ -2041,7 +2041,13 @@ export async function openLivePollModal(ctx) {
   if (form) form.onsubmit = doLaunch;
   if (launchBtn) launchBtn.onclick = doLaunch;
   // Always load Past Poll Results immediately on modal open (single source of truth)
+  let _lpHistoryInFlight = false;
+  let _lpHistoryLastRun = 0;
   window.__loadAdminLpHistory = async () => {
+    const now = Date.now();
+    if (_lpHistoryInFlight || (now - _lpHistoryLastRun) < 400) return;
+    _lpHistoryInFlight = true;
+    try {
     let histEl = document.getElementById("adminLpHistory");
     if (!histEl && form && form.parentElement) {
       histEl = document.createElement("div");
@@ -2096,6 +2102,7 @@ export async function openLivePollModal(ctx) {
         }
       });
     }
+    } finally { _lpHistoryInFlight = false; _lpHistoryLastRun = Date.now(); }
   };
   window.__loadAdminLpHistory();
 }
