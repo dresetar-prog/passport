@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -150,7 +150,7 @@
     }
 
     async function loadState() {
-      const { data: candidates } = await sb.rpc("get_live_poll_candidates");
+      const { data: candidates } = await sb.rpc("get_live_poll_candidates", { p_poll_id: pollId });
       if (Array.isArray(candidates)) {
         candidates.forEach(c => candidateMap.set(c.id, c));
       }
