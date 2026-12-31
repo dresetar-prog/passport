@@ -130,6 +130,16 @@ export function openEditSessionModal(s, ctx) {
     saveBtn.textContent = "Saving...";
 
     try {
+      const _fcEl = document.getElementById("editSessForceCheckin");
+      const _fsEl = document.getElementById("editSessForceSurvey");
+      if (_fcEl && _fsEl) {
+        const { error: _ovErr } = await supabase.rpc("set_session_test_overrides", {
+          p_session_id: s.id,
+          p_force_checkin: _fcEl.checked,
+          p_force_survey: _fsEl.checked
+        });
+        if (_ovErr) throw _ovErr;
+      }
       const startsIso = new Date(document.getElementById("editSessStart").value).toISOString();
       const endsIso = new Date(document.getElementById("editSessEnd").value).toISOString();
       let slidesUrl = document.getElementById("editSessSlidesUrl").value.trim();
