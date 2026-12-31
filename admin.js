@@ -1,3 +1,33 @@
+// === Pacific Time (America/Los_Angeles) helpers ===
+function toPtDatetimeInputValue(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Los_Angeles",
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hour12: false
+    }).formatToParts(d).map((p) => [p.type, p.value])
+  );
+  const hh = parts.hour === "24" ? "00" : parts.hour;
+  return `${parts.year}-${parts.month}-${parts.day}T${hh}:${parts.minute}`;
+}
+
+function ptDatetimeInputToIso(val) {
+  if (!val) return null;
+  const m = String(val).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return new Date(val).toISOString();
+  const [, y, mo, da, hh, mi] = m;
+  const guessUtc = Date.UTC(+y, +mo - 1, +da, +hh, +mi, 0);
+  const tzName = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    timeZoneName: "shortOffset"
+  }).formatToParts(new Date(guessUtc)).find((p) => p.type === "timeZoneName")?.value || "GMT-8";
+  const offMatch = tzName.match(/GMT([+-]\d{1,2})/);
+  const offsetHours = offMatch ? +offMatch[1] : -8;
+  return new Date(guessUtc - offsetHours * 3600 * 1000).toISOString();
+}
 export function toLocalDatetimeInputValue(isoStr) {
   const d = new Date(isoStr);
   const pad = n => String(n).padStart(2, "0");
@@ -65,12 +95,12 @@ export function openEditSessionModal(s, ctx) {
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold mb-1">Start Date and Time (Local)</label>
-            <input id="editSessStart" type="datetime-local" required value="${toLocalDatetimeInputValue(s.starts_at)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+            <label class="block text-xs font-bold mb-1">Start (PT)</label>
+            <input id="editSessStart" type="datetime-local" required value="${toPtDatetimeInputValue(s.starts_at)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           </div>
           <div>
-            <label class="block text-xs font-bold mb-1">End Date and Time (Local)</label>
-            <input id="editSessEnd" type="datetime-local" required value="${toLocalDatetimeInputValue(s.ends_at)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+            <label class="block text-xs font-bold mb-1">End (PT)</label>
+            <input id="editSessEnd" type="datetime-local" required value="${toPtDatetimeInputValue(s.ends_at)}" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           </div>
         </div>
         <div>
@@ -140,8 +170,8 @@ export function openEditSessionModal(s, ctx) {
         });
         if (_ovErr) throw _ovErr;
       }
-      const startsIso = new Date(document.getElementById("editSessStart").value).toISOString();
-      const endsIso = new Date(document.getElementById("editSessEnd").value).toISOString();
+      const startsIso = ptDatetimeInputToIso(document.getElementById("editSessStart").value);
+      const endsIso = ptDatetimeInputToIso(document.getElementById("editSessEnd").value);
       let slidesUrl = document.getElementById("editSessSlidesUrl").value.trim();
       let workbookUrl = document.getElementById("editSessWorkbookUrl").value.trim();
 
@@ -1354,11 +1384,11 @@ export function openActivityExportModal(ctx) {
       <form id="adminExportCsvForm" class="space-y-3.5">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="exportStartDate" class="block text-xs font-bold mb-1">Start Date (Local) *</label>
+            <label for="exportStartDate" class="block text-xs font-bold mb-1">Start Date (PT) *</label>
             <input id="exportStartDate" type="date" required value="${fmtDate(thirtyDaysAgo)}" class="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           </div>
           <div>
-            <label for="exportEndDate" class="block text-xs font-bold mb-1">End Date (Local) *</label>
+            <label for="exportEndDate" class="block text-xs font-bold mb-1">End Date (PT) *</label>
             <input id="exportEndDate" type="date" required value="${fmtDate(today)}" class="w-full text-xs font-bold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
           </div>
         </div>
