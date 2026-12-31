@@ -77,3 +77,6 @@ When modifying UI, forms, modals, or styles in this repository, preserve the fol
 - **Live Regions & Counters (`3.3.2`, `4.1.3`):** Link dynamic counters/helpers to inputs via `aria-describedby` and keep `aria-live="polite"` on `#statNextClass`, `#commentCharCounter`, and `#signUpAliasCounter`.
 - **Accordions (`4.1.2`):** Pair every `aria-expanded` toggle button with `aria-controls="<target-panel-id>"`.
 - **Build & Verify:** Run `.\build-and-audit.ps1 -DryRun` before pushing, then deploy with `.\build-and-audit.ps1 -CommitMessage "..."`. Hard-refresh (`Ctrl+Shift+R`) after deploy because GitHub Pages uses `Cache-Control: max-age=600`.
+- **Objective, Short, No Guessing:** Keep responses brief, factual, and direct. Never guess or fabricate when a concrete check (PowerShell, SQL, or file inspection) can verify the answer.
+- **Teach Industry Terms in Plain English:** Name the standard technical term for what we are doing, explain it simply (what and why), and include brief background (who created it or how it works) when helpful.
+- **Minimalist Visual UI (Rule of 6):** Keep website text to 1–6 words where possible. Prefer symbols, charts, tables, graphs, or font emphasis over long paragraphs or over-engineered explanations.
