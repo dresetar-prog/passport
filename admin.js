@@ -1935,7 +1935,15 @@ export async function openLivePollModal(ctx) {
           msgEl.classList.remove("hidden");
           return;
         }
-        msgEl.textContent = `Poll closed! Votes tallied: ${res?.votes ?? 0}.`;
+        const [{ data: vRows }, { data: cRows }] = await Promise.all([
+          sb.rpc("get_live_poll_votes_detail", { p_poll_id: openPoll.id }),
+          sb.rpc("get_live_poll_candidates", { p_poll_id: openPoll.id })
+        ]);
+        const totalCast = Array.isArray(vRows) ? vRows.length : (res?.votes ?? 0);
+        const totalEligible = Array.isArray(cRows) ? cRows.length : 0;
+        msgEl.textContent = totalEligible > 0
+          ? `Poll closed! Votes: ${totalCast} / ${totalEligible}.`
+          : `Poll closed! Votes tallied: ${totalCast}.`;
         msgEl.className = "text-xs font-semibold text-emerald-700 dark:text-emerald-400";
         msgEl.classList.remove("hidden");
         activeBox.classList.add("hidden");
