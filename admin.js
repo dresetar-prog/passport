@@ -2101,5 +2101,61 @@ export async function openLivePollModal(ctx) {
   if (form) form.onsubmit = doLaunch;
   if (launchBtn) launchBtn.onclick = doLaunch;
   // Always load Past Poll Results immediately on modal open (single source of truth)
-  if (typeof window.__loadAdminLpHistory === "function") window.__loadAdminLpHistory();
+  window.__loadAdminLpHistory = async () => {
+    let histEl = document.getElementById("adminLpHistory");
+    if (!histEl && form && form.parentElement) {
+      histEl = document.createElement("div");
+      histEl.id = "adminLpHistory";
+      histEl.className = "mt-4 pt-3 border-t border-slate-200 dark:border-slate-700";
+      form.parentElement.appendChild(histEl);
+    }
+    if (!histEl || !sb) return;
+    const { data: hist } = await sb.rpc("get_live_poll_history");
+    const rows = Array.isArray(hist) ? hist : [];
+    if (!rows.length) {
+      histEl.innerHTML = `<div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Past Poll Results</div><p class="text-xs text-slate-500 mt-1">No closed polls yet.</p>`;
+      return;
+    }
+    histEl.innerHTML = `
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Past Poll Results</div>
+      <div class="flex flex-col gap-2 max-h-60 overflow-y-auto pr-1">
+        ${rows.map(r => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-slate-900 truncate">${r.title || "Poll"} ${r.session_code ? `<span class="text-slate-400 font-semibold">(${r.session_code})</span>` : ""}</div>
+              <div class="text-[11px] text-slate-500 truncate">Winner: <span class="font-bold text-emerald-700">${r.winner_alias || "—"}</span> • ${r.total_votes || 0} ${Number(r.total_votes) === 1 ? "vote" : "votes"}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-lp-action="votes" data-lp-id="${r.id}" data-lp-title="${(r.title || "Poll").replace(/"/g, "&quot;")}" class="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[11px] font-bold hover:bg-amber-100">Votes</button>
+              <a href="present.html?poll=${r.id}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800">View ↗</a>
+              <button type="button" data-lp-action="delete" data-lp-id="${r.id}" data-lp-title="${(r.title || "Poll").replace(/"/g, "&quot;")}" class="px-2 py-1 rounded-lg border border-red-200 bg-red-50 text-red-600 text-[11px] font-bold hover:bg-red-100">Delete</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+    // Event delegation: one listener that never gets wiped out
+    if (!histEl.dataset.delegated) {
+      histEl.dataset.delegated = "1";
+      histEl.addEventListener("click", async (e) => {
+        const btn = e.target.closest("button[data-lp-action]");
+        if (!btn) return;
+        const action = btn.dataset.lpAction;
+        const id = btn.dataset.lpId;
+        const title = btn.dataset.lpTitle || "Poll";
+        if (action === "delete") {
+          if (!confirm(`Delete poll "${title}" and its votes?`)) return;
+          const { error } = await sb.rpc("delete_live_poll", { p_poll_id: id });
+          if (error) { alert(error.message || "Failed to delete poll."); return; }
+          await window.__loadAdminLpHistory();
+        } else if (action === "votes") {
+          const { data: votes, error } = await sb.rpc("get_live_poll_votes_detail", { p_poll_id: id });
+          if (error) { alert(error.message || "Could not load votes."); return; }
+          const lines = (Array.isArray(votes) ? votes : []).map(v => `${v.voter_alias || "Member"} → ${v.nominee_alias || "Member"}`);
+          alert(lines.length ? `${title} (${lines.length} votes)\n\n${lines.join("\n")}` : `${title}: No votes recorded.`);
+        }
+      });
+    }
+  };
+  window.__loadAdminLpHistory();
 }
