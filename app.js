@@ -3735,6 +3735,16 @@ function syncAdminLivePollIndicator(isOpen) {
   }
 }
 async function initLivePollRealtime(sb) {
+  // 30-second fallback sync in case Realtime WebSocket goes idle
+  if (!window.__lpFallbackInterval) {
+    window.__lpFallbackInterval = setInterval(async () => {
+      try {
+        const { data: op } = await sb.rpc("get_open_live_poll");
+        syncAdminLivePollIndicator(!!op?.id);
+        syncMemberLivePollPill(sb, op?.id ? op : null, false);
+      } catch (_) {}
+    }, 30000);
+  }
   if (_livePollChannel) return;
   try {
     const { data: { user } } = await sb.auth.getUser();

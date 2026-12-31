@@ -1922,6 +1922,7 @@ export async function openLivePollModal(ctx) {
       document.getElementById("adminLpPresentLink").href = `./present.html?poll=${encodeURIComponent(openPoll.id)}`;
       document.getElementById("adminLpCloseBtn").onclick = async () => {
         const { data: res, error } = await sb.rpc("close_live_poll", { p_poll_id: openPoll.id });
+        if (!error && typeof window.__loadAdminLpHistory === "function") { await window.__loadAdminLpHistory(); }
         if (error) {
           msgEl.textContent = error.message || "Failed to close poll.";
           msgEl.className = "text-xs font-semibold text-red-600";
