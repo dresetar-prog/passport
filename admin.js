@@ -1884,6 +1884,13 @@ export async function openLivePollModal(ctx) {
                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
             </div>
           </div>
+          <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 dark:text-white">Checked-In Only</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Off = all enrolled. On = checked into this session.</div>
+            </div>
+            <input id="adminLpCheckedInOnly" type="checkbox" class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+          </label>
           <p id="adminLpMsg" class="hidden text-xs font-semibold text-emerald-700 dark:text-emerald-400"></p>
           <div class="flex justify-end gap-2 pt-1">
             <button type="button" id="cancelAdminLpBtn" class="px-4 py-2 rounded-xl text-xs font-semibold">Cancel</button>
@@ -1966,6 +1973,7 @@ export async function openLivePollModal(ctx) {
     const sessId = document.getElementById("adminLpSessionIdInput")?.value?.trim() || "";
     const title = document.getElementById("adminLpTitleInput")?.value?.trim() || "Most Helpful at Today's Session";
     const bonusPts = Number(document.getElementById("adminLpBonusInput")?.value) || 200;
+    const checkedInOnly = !!document.getElementById("adminLpCheckedInOnly")?.checked;
 
     if (!sessId) {
       msgEl.textContent = "Please select a session from the dropdown first.";
@@ -1985,7 +1993,8 @@ export async function openLivePollModal(ctx) {
       const { data: created, error } = await sb.rpc("create_live_poll", {
         p_session_id: sessId,
         p_title: title,
-        p_bonus_points: bonusPts
+        p_bonus_points: bonusPts,
+        p_checked_in_only: checkedInOnly
       });
       if (error) throw error;
       msgEl.textContent = `Live poll launched! ID: ${created?.id || "ok"}`;

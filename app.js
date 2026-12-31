@@ -3757,7 +3757,7 @@ async function showLivePollVoteModal(sb, poll) {
   modal.classList.remove("hidden");
 
   // Load candidate list from profiles (excludes self)
-  const { data: candidatesRaw } = await sb.rpc("get_live_poll_candidates");
+  const { data: candidatesRaw } = await sb.rpc("get_live_poll_candidates", { p_poll_id: poll.id });
   const candidates = Array.isArray(candidatesRaw) ? candidatesRaw : [];
   if (!candidates.length) {
     grid.innerHTML = `<p class="text-xs text-slate-500 col-span-full">No other members available to vote for right now.</p>`;
