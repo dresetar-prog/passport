@@ -2048,31 +2048,22 @@ function renderLiveWorkshopBanner(liveSession, sessions) {
   const fullSession = sessions.find((x) => x.id === liveSession.id) || liveSession;
   const dueText = getActivityWorkDueLabel(fullSession);
 
-  banner.className = "rounded-xl border-2 border-amber-400 bg-amber-50/90 dark:bg-amber-950/40 dark:border-amber-600 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4";
+  banner.className = "rounded-xl border border-amber-300/80 dark:border-amber-700/70 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5";
   banner.innerHTML = `
-    <div class="space-y-1">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold bg-emerald-600 text-white px-2.5 py-0.5 rounded-full">
-          <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>LIVE WORKSHOP
-        </span>
-        <span class="text-xs font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(liveSession.title)}</span>
-      </div>
-      <p class="text-xs text-slate-700 dark:text-slate-300">
-        ${liveSession.survey_open && !liveSession.survey_done
-          ? "<strong>Session Survey Open:</strong> Submit your Session Survey to earn attendance points and unlock today's Activity (" + escapeHtml(dueText) + ")."
-          : liveSession.checked_in
-            ? "You are <strong>Checked In</strong> on standings. Zoom, workbook, survey, and Activity stay open until 15 minutes after the final workshop starts."
-            : "Live check-in is open now through 15 minutes after the session ends."}
-      </p>
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
+      <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold bg-emerald-600 text-white px-2 py-0.5 rounded-full shrink-0">
+        <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>LIVE
+      </span>
+      <span class="text-xs font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(liveSession.title)}</span>
     </div>
     <div class="flex flex-wrap items-center gap-2 shrink-0">
       ${liveSession.checked_in
-        ? `<span class="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>Checked In \u2022 Live</span>`
-        : `<button type="button" id="bannerCheckInBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">Check-in to Workshop</button>`
+        ? `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Checked In</span>`
+        : `<button type="button" id="bannerCheckInBtn" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">Check In</button>`
       }
       ${liveSession.survey_open && !liveSession.survey_done
-        ? `<button type="button" id="bannerSurveyBtn" class="text-xs font-extrabold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm">Take Session Survey</button>`
-        : `<button type="button" disabled class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-200 text-slate-400 cursor-not-allowed">Session Survey</button>`
+        ? `<button type="button" id="bannerSurveyBtn" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition">Take Survey</button>`
+        : `<button type="button" disabled class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed">Survey Done</button>`
       }
     </div>
   `;
@@ -2472,9 +2463,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
 
     container.innerHTML = `
       <div class="space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div class="flex items-center gap-2">
-            <h3 class="text-base sm:text-lg font-extrabold">${isLocked ? "Final Standings" : "Leaderboard"} \u2022 ${escapeHtml(trackLabel)}</h3>
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3"><div class="flex items-center gap-2 shrink-0"><h3 class="text-base sm:text-lg font-extrabold whitespace-nowrap">${isLocked ? "Final Standings" : "Leaderboard"} \u2022 ${escapeHtml(trackLabel)}</h3>
             <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isLocked ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"}">
               ${isLocked ? "Final" : "Live"}
             </span>
@@ -2494,7 +2483,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
         </div>
 
         ${gapBannerHtml}
-        ${detailDrawerHtml}
+        
 
         <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-2">
           <span>Tap a company to see stamps.</span>
