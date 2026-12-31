@@ -77,6 +77,12 @@ When modifying UI, forms, modals, or styles in this repository, preserve the fol
 - **Live Regions & Counters (`3.3.2`, `4.1.3`):** Link dynamic counters/helpers to inputs via `aria-describedby` and keep `aria-live="polite"` on `#statNextClass`, `#commentCharCounter`, and `#signUpAliasCounter`.
 - **Accordions (`4.1.2`):** Pair every `aria-expanded` toggle button with `aria-controls="<target-panel-id>"`.
 - **Build & Verify:** Run `.\build-and-audit.ps1 -DryRun` before pushing, then deploy with `.\build-and-audit.ps1 -CommitMessage "..."`. Hard-refresh (`Ctrl+Shift+R`) after deploy because GitHub Pages uses `Cache-Control: max-age=600`.
-- **Objective, Short, No Guessing:** Keep responses brief, factual, and direct. Never guess or fabricate when a concrete check (PowerShell, SQL, or file inspection) can verify the answer.
-- **Teach Industry Terms in Plain English:** Name the standard technical term for what we are doing, explain it simply (what and why), and include brief background (who created it or how it works) when helpful.
-- **Minimalist Visual UI (Rule of 6):** Keep website text to 1–6 words where possible. Prefer symbols, charts, tables, graphs, or font emphasis over long paragraphs or over-engineered explanations.
+
+## 9. AI Collaboration & Patching Workflow
+- **One-Shot Scripts (Pause Before Push):** Deliver edits as copy-pasteable PowerShell scripts starting with `$ErrorActionPreference = "Stop"` and `Set-Location "C:\Projects\passport-community"`, creating a backup in `_backups\` first. Pause after patching + self-audit so `git diff` can be reviewed before deploying.
+- **Built-In Self-Audit:** Every patch script must end with a `[PASS]/[FAIL]` check verifying the target markup, handler, or RPC exists (and that `index.html` still loads `app.min.js`) before running `.\build-and-audit.ps1`.
+- **Inspect Before Patching:** Never guess element IDs, line numbers, or function signatures—run a short read-only snippet first when unsure.
+- **Short by Default, Thorough on Risk:** Keep responses brief, objective, and verified. Only go longer when warning about destructive actions, security, or irreversible state changes.
+- **Plain-English Terms (No Trivia):** Name the standard industry term and add one sentence on what it does and why. Skip creator/history trivia unless explicitly asked.
+- **Rule of 6 (Scoped):** Apply 1–6 word limits strictly to headers, nav, and button labels. Never sacrifice clarity on destructive-action confirmations, error messages, or `aria-label` accessibility text.
+- **Selective Changelog Updates:** Log root-cause bugs and architectural rules in `docs/CHANGELOG_AND_LESSONS.md` (and one-line rules in `AGENTS.md`). Skip routine copy tweaks and minor CSS nudges to prevent context bloat.
