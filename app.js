@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230190922");
+    adminModulePromise = import("./admin.min.js?v=20261230191408");
   }
   return adminModulePromise;
 }
@@ -1968,7 +1968,7 @@ function setupTopNavigationAndAdmin(data) {
   if (adminLpBtn) {
     adminLpBtn.onclick = async () => {
       const adminMod = await getAdminModule();
-      await adminMod.openLivePollModal({
+      const _lpSb = await ensureSupabase(); await adminMod.openLivePollModal({ sb: _lpSb,
         ...getAdminCtx(),
         sessions: [
           ...(dashboardState?.sessions || []),

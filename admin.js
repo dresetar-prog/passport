@@ -1747,7 +1747,7 @@ export async function openLivePollModal(ctx) {
     document.getElementById("cancelAdminLpBtn").onclick = () => modal.classList.add("hidden");
   }
 
-  const sb = ctx?.sb || (typeof ctx?.ensureSupabase === "function" ? await ctx.ensureSupabase() : null);
+  const sb = ctx?.sb || ctx?.supabase || ctx?.client || (typeof ctx?.ensureSupabase === "function" ? await ctx.ensureSupabase() : null);
   const activeBox = document.getElementById("adminLpActiveBox");
   const msgEl = document.getElementById("adminLpMsg");
   msgEl.classList.add("hidden");
