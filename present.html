@@ -140,9 +140,9 @@
         bonusPoints = poll.bonus_points || 200;
       }
 
-      const { data: votes } = await sb.from("live_poll_votes").select("nominee_id").eq("poll_id", pollId);
+      const { data: votes } = await sb.from("live_poll_votes").select("nominee_user_id").eq("poll_id", pollId);
       const tally = {};
-      (votes || []).forEach(v => { tally[v.nominee_id] = (tally[v.nominee_id] || 0) + 1; });
+      (votes || []).forEach(v => { tally[v.nominee_user_id] = (tally[v.nominee_user_id] || 0) + 1; });
 
       if (poll?.status === "closed") {
         showWinner(tally);
