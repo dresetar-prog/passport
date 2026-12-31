@@ -3705,6 +3705,7 @@ function syncMemberLivePollPill(sb, poll, voted = false) {
   if (!btn || !dot || !lbl) return;
   if (!poll?.id) {
     btn.classList.add("hidden");
+    btn.classList.remove("inline-flex", "ring-1", "ring-amber-300");
     return;
   }
   const hasVoted = _hasVotedPollIds.has(poll.id);
