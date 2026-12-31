@@ -68,37 +68,38 @@
     let bonusPoints = 200;
 
     function renderBars(tally) {
-      const entries = Object.entries(tally)
+      const allEntries = Object.entries(tally)
         .map(([id, count]) => ({
           id,
           count,
           info: candidateMap.get(id) || { company_alias: "Member", avatar_url: "" }
         }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 8);
+        .sort((a, b) => b.count - a.count);
 
-      const total = entries.reduce((sum, e) => sum + e.count, 0);
+      const total = allEntries.reduce((sum, e) => sum + e.count, 0);
       totalVotesEl.textContent = total;
 
-      if (!entries.length) {
+      if (!allEntries.length) {
         chartStage.innerHTML = `<div class="text-slate-400 text-lg font-semibold">Waiting for votes...</div>`;
         return;
       }
 
-      const maxVotes = Math.max(...entries.map(e => e.count), 1);
+      const maxVotes = Math.max(...allEntries.map(e => e.count), 1);
       const colors = ["bg-amber-400", "bg-sky-400", "bg-emerald-400", "bg-violet-400", "bg-rose-400", "bg-cyan-400", "bg-orange-400", "bg-lime-400"];
 
-      chartStage.innerHTML = entries.map((e, i) => {
-        const pct = Math.max(12, Math.round((e.count / maxVotes) * 100));
+      chartStage.className = "w-full max-w-4xl mx-auto flex flex-col gap-3 px-4 py-2 overflow-y-auto max-h-[65vh]";
+      chartStage.innerHTML = allEntries.map((e, i) => {
+        const pct = Math.max(4, Math.round((e.count / maxVotes) * 100));
         const name = e.info.company_alias || "Member";
         const avatar = e.info.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(name)}`;
         return `
-          <div class="flex flex-col items-center justify-end h-full w-28 md:w-36">
-            <div class="vote-count text-2xl font-black text-white mb-2 tabular-nums transition-opacity">${e.count}</div>
-            <div class="poll-bar w-full rounded-t-2xl ${colors[i % colors.length]} shadow-lg flex items-start justify-center pt-3" style="height: ${pct}%;">
-              <img src="${avatar}" alt="${name}" class="w-12 h-12 rounded-full object-cover border-2 border-white/80 shadow-md bg-slate-900" />
+          <div class="flex items-center gap-3 w-full">
+            <img src="${avatar}" alt="${name}" class="w-9 h-9 rounded-full object-cover border border-white/60 bg-slate-800 shrink-0" />
+            <div class="w-44 sm:w-60 text-right text-xs sm:text-sm font-extrabold text-slate-100 leading-tight break-words shrink-0">${name}</div>
+            <div class="flex-1 h-8 bg-slate-800/70 rounded-full overflow-hidden">
+              <div class="poll-bar h-full rounded-full ${colors[i % colors.length]} transition-all duration-300" style="width: ${pct}%;"></div>
             </div>
-            <div class="mt-3 text-center text-xs md:text-sm font-extrabold text-slate-200 line-clamp-2 leading-tight">${name}</div>
+            <div class="vote-count w-10 text-left text-base sm:text-lg font-black text-white tabular-nums shrink-0">${e.count}</div>
           </div>
         `;
       }).join("");
@@ -156,7 +157,7 @@
       }
 
       if (!pollId) {
-        pollTitleEl.textContent = "Preview Mode — Live Poll Chart";
+        pollTitleEl.textContent = "Preview Mode - Live Poll Chart";
         renderBars({ demo1: 5, demo2: 3, demo3: 2 });
         return;
       }
