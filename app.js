@@ -2359,13 +2359,7 @@ function getOrderedTracksForLeaderboard(defaultTrack) {
     ...(dashboardState?.sessions || []).map((s) => s.track_label)
   ].filter((t) => t && t !== "ALL");
 
-  const pool = isAdmin
-    ? [
-        ...enrolledTracks,
-        ...(dashboardState?.all_sessions || []).map((s) => s.track_label).filter(Boolean),
-        "Masterclass 5", "Masterclass 4", "Masterclass 3", "Masterclass 2", "Masterclass 1"
-      ]
-    : enrolledTracks;
+  const pool = enrolledTracks;
 
   const merged = Array.from(new Set(pool));
   return merged.sort((a, b) => {
@@ -2539,7 +2533,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
       const nextTrack = e.target.value;
       if (nextTrack && nextTrack !== trackLabel) {
         selectedAlias = null;
-        loadLeaderboard(nextTrack);
+        selectLeaderboardTrack(nextTrack);
       }
     });
 
