@@ -582,19 +582,29 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
       <div class="pt-4 mt-2 border-t border-amber-200 dark:border-amber-900/60 space-y-2.5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h4 class="text-[11px] font-extrabold uppercase tracking-wide text-amber-800 dark:text-amber-300">Clear Test Check-Ins / Surveys</h4>
-            <p class="text-[11px] text-slate-600 dark:text-slate-400">Removes live check-ins and survey submissions for this user in the selected cohort.</p>
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wide text-amber-800 dark:text-amber-300">Reset Cohort Progress</h4>
+            <p class="text-[11px] text-slate-600 dark:text-slate-400">Removes check-ins, surveys, and activity uploads for this user in the selected cohort.</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <select id="clearActivityTrackSelect" aria-label="Cohort to clear" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800">
-              <option value="Masterclass 5">Masterclass 5</option>
+            <select id="clearActivityTrackSelect" aria-label="Cohort to reset" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800">
+              <option value="Masterclass 15">Masterclass 15</option>
+              <option value="Masterclass 14">Masterclass 14</option>
+              <option value="Masterclass 13">Masterclass 13</option>
+              <option value="Masterclass 12">Masterclass 12</option>
+              <option value="Masterclass 11">Masterclass 11</option>
+              <option value="Masterclass 10">Masterclass 10</option>
+              <option value="Masterclass 9">Masterclass 9</option>
+              <option value="Masterclass 8">Masterclass 8</option>
+              <option value="Masterclass 7">Masterclass 7</option>
+              <option value="Masterclass 6">Masterclass 6</option>
+              <option value="Masterclass 5" selected>Masterclass 5</option>
               <option value="Masterclass 4">Masterclass 4</option>
               <option value="Masterclass 3">Masterclass 3</option>
               <option value="Masterclass 2">Masterclass 2</option>
               <option value="Masterclass 1">Masterclass 1</option>
             </select>
             <button type="button" id="clearUserActivityBtn" class="whitespace-nowrap text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition">
-              Clear Activity
+              Reset Progress
             </button>
           </div>
         </div>
@@ -631,7 +641,7 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
   document.getElementById("closeCohortsModalBtn").onclick = () => modal.classList.add("hidden");
   document.getElementById("clearUserActivityBtn")?.addEventListener("click", async () => {
     const track = document.getElementById("clearActivityTrackSelect")?.value || "Masterclass 5";
-    const ok = window.confirm(`Clear ALL check-ins and survey submissions for ${alias} in ${track}?`);
+    const ok = window.confirm(`Reset ALL check-ins, surveys, and activity uploads for ${alias} in ${track}?`);
     if (!ok) return;
     const btn = document.getElementById("clearUserActivityBtn");
     btn.disabled = true;
@@ -651,7 +661,7 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
       showToast(err.message || "Could not clear test activity.", true);
     } finally {
       btn.disabled = false;
-      btn.textContent = "Clear Activity";
+      btn.textContent = "Reset Progress";
     }
   });
   document.getElementById("cancelCohortsModalBtn").onclick = () => modal.classList.add("hidden");
