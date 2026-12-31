@@ -2473,16 +2473,15 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
             </span>
           </div>
           ${tracks.length > 1 ? `
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${tracks.map((t) => {
-              const active = t === trackLabel;
-              const isPrimary = t === (dashboardState?.active_track || "Masterclass 5");
-              return `<button type="button" data-lb-track="${escapeHtml(t)}" class="lb-track-pill px-2.5 py-1 rounded-lg text-xs font-bold transition ${
-                active
-                  ? "bg-brand-charcoal dark:bg-amber-600 text-white shadow-sm"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-              }">${escapeHtml(t)}${isPrimary ? " \u2605" : ""}</button>`;
-            }).join("")}
+          <div class="flex items-center gap-2 shrink-0">
+            <label for="lbTrackSelect" class="sr-only">Select Cohort</label>
+            <select id="lbTrackSelect" aria-label="Select Cohort" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-brand-charcoal dark:text-white cursor-pointer focus:outline-none">
+              ${tracks.map((t) => {
+                const active = t === trackLabel;
+                const isPrimary = t === (dashboardState?.active_track || "Masterclass 5");
+                return `<option value="${escapeHtml(t)}" ${active ? "selected" : ""}>${escapeHtml(t)}${isPrimary ? " ★" : ""}</option>`;
+              }).join("")}
+            </select>
           </div>` : ""}
         </div>
 
@@ -2534,8 +2533,12 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
       </div>
     `;
 
-    container.querySelectorAll(".lb-track-pill").forEach((btn) => {
-      btn.onclick = () => selectLeaderboardTrack(btn.getAttribute("data-lb-track"));
+    document.getElementById("lbTrackSelect")?.addEventListener("change", (e) => {
+      const nextTrack = e.target.value;
+      if (nextTrack && nextTrack !== trackLabel) {
+        selectedAlias = null;
+        loadLeaderboard(nextTrack);
+      }
     });
 
     container.querySelectorAll(".lb-member-row").forEach((btn) => {
