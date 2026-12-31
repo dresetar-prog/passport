@@ -1874,12 +1874,31 @@ export async function openLivePollModal(ctx) {
                 <div class="text-[11px] text-slate-500">Winner: <span class="font-semibold text-emerald-700 dark:text-emerald-400">${r.winner_name || "N/A"}</span> • ${r.total_votes || 0} votes</div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-votes-poll="${r.id}" class="lp-votes-btn px-2 py-1 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold hover:bg-amber-100">Votes</button>
                 <a href="./present.html?poll=${r.id}" target="_blank" rel="noopener" class="px-2 py-1 rounded bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-700">View ↗</a>
                 <button type="button" data-del-poll="${r.id}" class="lp-del-btn px-2 py-1 rounded bg-red-50 text-red-600 border border-red-200 text-[10px] font-bold hover:bg-red-100">Delete</button>
               </div>
             </div>
           `).join("")}
         </div>`;
+      histEl.querySelectorAll(".lp-votes-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          const pid = btn.dataset.votesPoll;
+          const row = btn.closest("div.flex.items-center.justify-between");
+          const existing = row?.nextElementSibling?.classList?.contains("lp-votes-drawer") ? row.nextElementSibling : null;
+          if (existing) { existing.remove(); return; }
+          btn.disabled = true;
+          const { data: details } = await sb.rpc("get_live_poll_votes_detail", { p_poll_id: pid });
+          btn.disabled = false;
+          const drawer = document.createElement("div");
+          drawer.className = "lp-votes-drawer px-3 py-2 -mt-1 rounded-b-lg bg-white dark:bg-slate-900 border border-t-0 border-slate-200 dark:border-slate-700 text-[11px] space-y-1";
+          const list = Array.isArray(details) ? details : [];
+          drawer.innerHTML = list.length
+            ? list.map((d) => `<div><span class="font-semibold">${d.voter_name}</span> <span class="text-slate-400">→</span> <span class="font-semibold text-emerald-700 dark:text-emerald-400">${d.nominee_name}</span></div>`).join("")
+            : `<div class="text-slate-400">No individual vote records found.</div>`;
+          row?.after(drawer);
+        };
+      });
       histEl.querySelectorAll(".lp-del-btn").forEach((btn) => {
         btn.onclick = async () => {
           const pid = btn.dataset.delPoll;
