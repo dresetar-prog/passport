@@ -2468,8 +2468,8 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
     container.innerHTML = `
       <div class="space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3"><div class="flex items-center gap-2 shrink-0"><h3 class="text-base sm:text-lg font-extrabold whitespace-nowrap">${isLocked ? "Final Standings" : "Leaderboard"} \u2022 ${escapeHtml(trackLabel)}</h3>
-            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isLocked ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"}">
-              ${isLocked ? "Final" : "Live"}
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${isLocked ? "bg-amber-100 text-amber-800" : liveCount > 0 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}">
+              ${isLocked ? "Final" : liveCount > 0 ? "Live" : "Active"}
             </span>
           </div>
           ${tracks.length > 1 ? `
