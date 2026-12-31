@@ -1720,9 +1720,11 @@ export async function openLivePollModal(ctx) {
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="adminLpSessionIdInput" class="block text-xs font-bold mb-1">Session ID *</label>
-              <input id="adminLpSessionIdInput" type="text" required placeholder="UUID from session"
-                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
+              <label for="adminLpSessionIdInput" class="block text-xs font-bold mb-1">Session *</label>
+              <select id="adminLpSessionIdInput" required
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+                <option value="">Loading sessions...</option>
+              </select>
             </div>
             <div>
               <label for="adminLpBonusInput" class="block text-xs font-bold mb-1">Bonus Points *</label>
@@ -1777,6 +1779,29 @@ export async function openLivePollModal(ctx) {
     }
   }
 
+  // Populate Session dropdown from loaded sessions in ctx (no direct .from() call)
+  const sessSel = document.getElementById("adminLpSessionIdInput");
+  if (sessSel) {
+    let sessions = Array.isArray(ctx?.sessions) ? ctx.sessions : (Array.isArray(window.__allSessions) ? window.__allSessions : []);
+    if (!sessions.length && sb) {
+      try {
+        const { data } = await sb.rpc("get_admin_sessions");
+        if (Array.isArray(data)) sessions = data;
+      } catch (_) {}
+    }
+    if (sessions.length) {
+      const sorted = [...sessions].sort((a, b) => new Date(a.starts_at || 0) - new Date(b.starts_at || 0));
+      const activeId = sorted.find((s) => s.is_active || s.status === "active")?.id || sorted[0].id;
+      sessSel.innerHTML = sorted.map((s) => {
+        const dt = s.starts_at ? new Date(s.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" }) : "";
+        const label = `${s.title || s.track || "Session"}${dt ? " (" + dt + ")" : ""}${s.is_active ? " — Active" : ""}`;
+        return `<option value="${escapeHtmlLocal(s.id)}" ${s.id === activeId ? "selected" : ""}>${escapeHtmlLocal(label)}</option>`;
+      }).join("");
+    } else {
+      sessSel.innerHTML = `<option value="">No sessions found — select or add one in Masterclass Sessions</option>`;
+    }
+  }
+
   await refreshActivePoll();
 
   const form = document.getElementById("adminLpCreateForm");
@@ -1800,6 +1825,29 @@ export async function openLivePollModal(ctx) {
     msgEl.textContent = `Live poll launched! ID: ${created?.id}`;
     msgEl.className = "text-xs font-semibold text-emerald-700 dark:text-emerald-400";
     msgEl.classList.remove("hidden");
-    await refreshActivePoll();
+    // Populate Session dropdown from loaded sessions in ctx (no direct .from() call)
+  const sessSel = document.getElementById("adminLpSessionIdInput");
+  if (sessSel) {
+    let sessions = Array.isArray(ctx?.sessions) ? ctx.sessions : (Array.isArray(window.__allSessions) ? window.__allSessions : []);
+    if (!sessions.length && sb) {
+      try {
+        const { data } = await sb.rpc("get_admin_sessions");
+        if (Array.isArray(data)) sessions = data;
+      } catch (_) {}
+    }
+    if (sessions.length) {
+      const sorted = [...sessions].sort((a, b) => new Date(a.starts_at || 0) - new Date(b.starts_at || 0));
+      const activeId = sorted.find((s) => s.is_active || s.status === "active")?.id || sorted[0].id;
+      sessSel.innerHTML = sorted.map((s) => {
+        const dt = s.starts_at ? new Date(s.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" }) : "";
+        const label = `${s.title || s.track || "Session"}${dt ? " (" + dt + ")" : ""}${s.is_active ? " — Active" : ""}`;
+        return `<option value="${escapeHtmlLocal(s.id)}" ${s.id === activeId ? "selected" : ""}>${escapeHtmlLocal(label)}</option>`;
+      }).join("");
+    } else {
+      sessSel.innerHTML = `<option value="">No sessions found — select or add one in Masterclass Sessions</option>`;
+    }
+  }
+
+  await refreshActivePoll();
   };
 }
