@@ -579,6 +579,27 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
         <button type="button" id="saveCohortsModalBtn" class="text-xs font-extrabold px-5 py-2 rounded-xl bg-brand-charcoal dark:bg-amber-600 text-white hover:opacity-95">Save Cohort Settings</button>
       </div>
 
+      <div class="pt-4 mt-2 border-t border-amber-200 dark:border-amber-900/60 space-y-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wide text-amber-800 dark:text-amber-300">Clear Test Check-Ins / Surveys</h4>
+            <p class="text-[11px] text-slate-600 dark:text-slate-400">Removes live check-ins and survey submissions for this user in the selected cohort.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <select id="clearActivityTrackSelect" aria-label="Cohort to clear" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800">
+              <option value="Masterclass 5">Masterclass 5</option>
+              <option value="Masterclass 4">Masterclass 4</option>
+              <option value="Masterclass 3">Masterclass 3</option>
+              <option value="Masterclass 2">Masterclass 2</option>
+              <option value="Masterclass 1">Masterclass 1</option>
+            </select>
+            <button type="button" id="clearUserActivityBtn" class="whitespace-nowrap text-[11px] font-extrabold px-3 py-1.5 rounded-lg border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition">
+              Clear Activity
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="pt-4 mt-2 border-t border-rose-200 dark:border-rose-900/60 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div>
@@ -608,6 +629,30 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
   `;
 
   document.getElementById("closeCohortsModalBtn").onclick = () => modal.classList.add("hidden");
+  document.getElementById("clearUserActivityBtn")?.addEventListener("click", async () => {
+    const track = document.getElementById("clearActivityTrackSelect")?.value || "Masterclass 5";
+    const ok = window.confirm(`Clear ALL check-ins and survey submissions for ${alias} in ${track}?`);
+    if (!ok) return;
+    const btn = document.getElementById("clearUserActivityBtn");
+    btn.disabled = true;
+    btn.textContent = "Clearing...";
+    try {
+      const { data, error } = await supabase.rpc("admin_clear_user_session_activity", {
+        p_target_user_id: userId,
+        p_track_label: track,
+        p_session_number: null
+      });
+      if (error) throw error;
+      const c = data?.checkins_deleted ?? 0;
+      const s = data?.surveys_deleted ?? 0;
+      showToast(`Cleared ${c} check-in(s) and ${s} survey(s) for ${alias} in ${track}.`);
+    } catch (err) {
+      showToast(err.message || "Could not clear test activity.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Clear Activity";
+    }
+  });
   document.getElementById("cancelCohortsModalBtn").onclick = () => modal.classList.add("hidden");
 
   modal.querySelectorAll("[data-track-row]").forEach(row => {
