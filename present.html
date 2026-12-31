@@ -107,6 +107,7 @@
     function showWinner(tally) {
       const entries = Object.entries(tally).sort((a, b) => b[1] - a[1]);
       if (!entries.length) return;
+      totalVotesEl.textContent = entries.reduce((sum, e) => sum + e[1], 0);
       const [winnerId] = entries[0];
       const info = candidateMap.get(winnerId) || { company_alias: "Winner", avatar_url: "" };
       const name = info.company_alias || "Winner";
