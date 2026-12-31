@@ -2429,8 +2429,12 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
     `;
   }
 
+  let liveOnlyFilter = false;
+  const liveCount = standings.filter((r) => r.is_checked_in_live).length;
+
   const renderPage = () => {
-    const slice = standings.slice(0, visibleCount);
+    const filteredStandings = liveOnlyFilter ? standings.filter((r) => r.is_checked_in_live) : standings;
+    const slice = filteredStandings.slice(0, visibleCount);
     const activeDetailRow = selectedAlias
       ? standings.find((r) => String(r.alias || "").replace(/^@+/, "") === selectedAlias)
       : null;
@@ -2487,7 +2491,11 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
 
         <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-2">
           <span>Tap a company to see stamps.</span>
-          <span>${standings.length} Member${standings.length === 1 ? "" : "s"}</span>
+          ${liveCount > 0 ? `
+          <div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-full">
+            <button type="button" id="lbFilterAllBtn" class="px-2.5 py-0.5 rounded-full font-bold transition ${!liveOnlyFilter ? "bg-white dark:bg-slate-900 text-brand-charcoal dark:text-white shadow-xs" : "text-slate-500 dark:text-slate-400 hover:text-brand-charcoal"}">All (${standings.length})</button>
+            <button type="button" id="lbFilterLiveBtn" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold transition ${liveOnlyFilter ? "bg-emerald-600 text-white shadow-xs" : "text-emerald-700 dark:text-emerald-400 hover:text-emerald-800"}"><span class="w-1.5 h-1.5 rounded-full ${liveOnlyFilter ? "bg-white" : "bg-emerald-500"} animate-pulse"></span>Live (${liveCount})</button>
+          </div>` : `<span>${standings.length} Member${standings.length === 1 ? "" : "s"}</span>`}
         </div>
 
         <div class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2505,17 +2513,13 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                     }">
                     <div class="flex items-center gap-3 min-w-0">
                       <span class="text-xs font-extrabold w-7 shrink-0 ${rankNum <= 3 ? "text-amber-700 dark:text-amber-400" : "text-slate-400"}">${rankBadge}</span>
-                      ${renderAvatarCircle(row.avatar_url, cleanRowAlias, "w-8 h-8 text-xs")}
+                      <div class="relative shrink-0">${renderAvatarCircle(row.avatar_url, cleanRowAlias, "w-8 h-8 text-xs")}${row.is_checked_in_live ? '<span title="Checked in live" aria-label="Checked in live" class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"></span>' : ""}</div>
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
                           <span class="text-sm font-bold text-brand-charcoal dark:text-white truncate">${escapeHtml(cleanRowAlias)}</span>
                           ${row.is_me ? '<span class="text-[10px] font-extrabold bg-amber-600 text-white px-2 py-0.5 rounded-full shrink-0">You</span>' : ""}
                         </div>
                       </div>
-                      ${row.is_checked_in_live
-                        ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Live</span>'
-                        : ""
-                      }
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                       <span class="text-sm font-extrabold tabular-nums text-brand-charcoal dark:text-white">${Number(row.score).toLocaleString()} pts</span>
@@ -2547,6 +2551,8 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
       renderPage();
     });
 
+    document.getElementById("lbFilterAllBtn")?.addEventListener("click", () => { liveOnlyFilter = false; renderPage(); });
+    document.getElementById("lbFilterLiveBtn")?.addEventListener("click", () => { liveOnlyFilter = true; renderPage(); });
     document.getElementById("authLbShowMoreBtn")?.addEventListener("click", () => {
       visibleCount += 25;
       renderPage();
