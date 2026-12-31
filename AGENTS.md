@@ -55,3 +55,10 @@ Whenever you encounter a bug, discover a mismatch, or solve a new issue:
 - No AI Writing Tells: Follow Wikipedia's "Signs of AI writing" guidelines (no conjunction headers like "A and B", no inflated or promotional tone, no filler words).
 
 - Supabase Auth Listener Guard: In sb.auth.onAuthStateChange, ignore TOKEN_REFRESHED, SIGNED_IN, and INITIAL_SESSION events when currentUserId === session.user.id so refocusing the browser tab does not reset the UI to Home.
+
+- Live Poll Schema: `live_poll_votes` uses `nominee_user_id` (not `nominee_id`) and enforces `UNIQUE (poll_id, voter_user_id)`.
+- Test Overrides (Frontend + SQL): When adding override flags (`force_checkin_open`, `force_survey_open`), bypass timer checks in both `app.js` and the backing SQL RPC (`live_workshop_checkin`, etc.).
+- Independent Override Saves: Call `set_session_test_overrides` before `admin_update_session` so a missing/drifted RPC never blocks test toggles.
+- Admin Modal Lifecycle: Load history/audit lists (like `get_live_poll_history`) on modal open, not inside submit handlers, and guard `finally` blocks before re-enabling locked buttons.
+- Presenter Closed & Tie States: Update `#totalVotes` inside `showWinner(tally)`, handle ties with equal bonus-point splits, and keep `live_polls`/`live_poll_votes` in `supabase_realtime` plus a 3s fallback poll.
+- Safe Patching: Prefer regex replacements over whitespace-sensitive string `.Replace()` when editing HTML/JS from PowerShell, and always confirm the match printed.
