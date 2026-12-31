@@ -1839,7 +1839,7 @@ export async function openLivePollModal(ctx) {
       await refreshActivePoll();
 
   // Disable launch button while a poll is open
-  window.__syncLaunchLock = () => {
+  const syncLaunchLock = () => {
     const activeBox = document.getElementById("adminLpActiveBox");
     const isActive = activeBox && !activeBox.classList.contains("hidden");
     const lb = document.getElementById("launchAdminLpBtn");
