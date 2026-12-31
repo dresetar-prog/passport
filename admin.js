@@ -1850,7 +1850,7 @@ export async function openLivePollModal(ctx) {
   };
   syncLaunchLock();
 
-  // Render Past Poll Results history
+  window.__loadAdminLpHistory = async () => { // Render Past Poll Results history
   let histEl = document.getElementById("adminLpHistory");
   if (!histEl && form && form.parentElement) {
     histEl = document.createElement("div");
@@ -1890,6 +1890,8 @@ export async function openLivePollModal(ctx) {
           btn.closest("div.flex.items-center.justify-between")?.remove();
         };
       });
+  };
+  await window.__loadAdminLpHistory();
     }
   }
     } catch (err) {
@@ -1898,7 +1900,12 @@ export async function openLivePollModal(ctx) {
       msgEl.className = "text-xs font-semibold text-red-600";
       msgEl.classList.remove("hidden");
     } finally {
-      if (launchBtn) { launchBtn.disabled = false; launchBtn.textContent = "Launch Live Poll"; }
+      if (launchBtn) {
+        const ab = document.getElementById("adminLpActiveBox");
+        const isOpen = ab && !ab.classList.contains("hidden");
+        launchBtn.disabled = !!isOpen;
+        launchBtn.textContent = isOpen ? "Poll Active" : "Launch Live Poll";
+      }
     }
   };
   if (form) form.onsubmit = doLaunch;
