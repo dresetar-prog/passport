@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261231165518");
+    adminModulePromise = import("./admin.min.js?v=20261231170035");
   }
   return adminModulePromise;
 }
@@ -1095,6 +1095,7 @@ function renderAllProfileAccordions(data) {
     bodyEl: pinBody
   }));
 }
+window.__refreshDashboard = loadAuthenticatedDashboard;
 async function loadAuthenticatedDashboard() {
   const sb = await ensureSupabase();
   initLivePollRealtime(sb);

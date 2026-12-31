@@ -1928,6 +1928,7 @@ export async function openLivePollModal(ctx) {
           const lb = document.getElementById("launchAdminLpBtn");
           if (lb) { lb.disabled = false; lb.textContent = "Launch Live Poll"; lb.title = ""; }
           if (typeof window.__loadAdminLpHistory === "function") await window.__loadAdminLpHistory(true);
+          if (typeof window.__refreshDashboard === "function") await window.__refreshDashboard();
         }
         if (error) {
           msgEl.textContent = error.message || "Failed to close poll.";
