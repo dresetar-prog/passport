@@ -95,7 +95,7 @@ async function ensureSupabase() {
 
 function getAdminModule() {
   if (!adminModulePromise) {
-    adminModulePromise = import("./admin.min.js?v=20261230184818");
+    adminModulePromise = import("./admin.min.js?v=20261230185416");
   }
   return adminModulePromise;
 }
@@ -1968,7 +1968,13 @@ function setupTopNavigationAndAdmin(data) {
   if (adminLpBtn) {
     adminLpBtn.onclick = async () => {
       const adminMod = await getAdminModule();
-      await adminMod.openLivePollModal(getAdminCtx());
+      await adminMod.openLivePollModal({
+        ...getAdminCtx(),
+        sessions: [
+          ...(dashboardState?.sessions || []),
+          ...(dashboardState?.all_sessions || [])
+        ].filter((s, i, arr) => s?.id && arr.findIndex((x) => x.id === s.id) === i)
+      });
     };
   }
 
