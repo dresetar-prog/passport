@@ -1923,6 +1923,13 @@ export async function openLivePollModal(ctx) {
       document.getElementById("adminLpCloseBtn").onclick = async () => {
         const { data: res, error } = await sb.rpc("close_live_poll", { p_poll_id: openPoll.id });
         if (!error) {
+          const ab = document.getElementById("adminLpActiveBox");
+          if (ab) ab.classList.add("hidden");
+          const lb = document.getElementById("launchAdminLpBtn");
+          if (lb) { lb.disabled = false; lb.textContent = "Launch Live Poll"; lb.title = ""; }
+          if (typeof window.__loadAdminLpHistory === "function") await window.__loadAdminLpHistory();
+        }
+        if (!error) {
           activeBox.classList.add("hidden");
           const lb = document.getElementById("launchAdminLpBtn");
           if (lb) { lb.disabled = false; lb.textContent = "Launch Live Poll"; lb.title = ""; }

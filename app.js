@@ -3694,11 +3694,16 @@ let _livePollChannel = null;
 let _currentUserIdForPoll = null;
 
 let _activeLivePoll = null;
-let _hasVotedPollIds = new Set();
+let _hasVotedPollIds = new Set(JSON.parse(localStorage.getItem("lp_voted_ids") || "[]"));
+function _saveVotedPollId(id) {
+  if (!id) return;
+  _hasVotedPollIds.add(id);
+  try { localStorage.setItem("lp_voted_ids", JSON.stringify([..._hasVotedPollIds])); } catch (_) {}
+}
 
 function syncMemberLivePollPill(sb, poll, voted = false) {
   _activeLivePoll = poll || null;
-  if (poll?.id && voted) _hasVotedPollIds.add(poll.id);
+  if (poll?.id && voted) _saveVotedPollId(poll.id);
   const btn = document.getElementById("livePollHeaderBtn");
   const dot = document.getElementById("livePollHeaderDot");
   const lbl = document.getElementById("livePollHeaderLabel");
