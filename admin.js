@@ -1804,50 +1804,48 @@ export async function openLivePollModal(ctx) {
 
   await refreshActivePoll();
 
-  const form = document.getElementById("adminLpCreateForm");
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    if (!sb) return;
-    const btn = document.getElementById("launchAdminLpBtn");
-    btn.disabled = true;
-    const { data: created, error } = await sb.rpc("create_live_poll", {
-      p_session_id: document.getElementById("adminLpSessionIdInput").value.trim(),
-      p_title: document.getElementById("adminLpTitleInput").value.trim(),
-      p_bonus_points: Number(document.getElementById("adminLpBonusInput").value) || 200
-    });
-    btn.disabled = false;
-    if (error) {
-      msgEl.textContent = error.message || "Could not launch poll.";
+    const form = document.getElementById("adminLpCreateForm");
+  const launchBtn = document.getElementById("launchAdminLpBtn");
+  const doLaunch = async (e) => {
+    if (e) e.preventDefault();
+    const sessId = document.getElementById("adminLpSessionIdInput")?.value?.trim() || "";
+    const title = document.getElementById("adminLpTitleInput")?.value?.trim() || "Most Helpful at Today's Session";
+    const bonusPts = Number(document.getElementById("adminLpBonusInput")?.value) || 200;
+
+    if (!sessId) {
+      msgEl.textContent = "Please select a session from the dropdown first.";
       msgEl.className = "text-xs font-semibold text-red-600";
       msgEl.classList.remove("hidden");
       return;
     }
-    msgEl.textContent = `Live poll launched! ID: ${created?.id}`;
-    msgEl.className = "text-xs font-semibold text-emerald-700 dark:text-emerald-400";
-    msgEl.classList.remove("hidden");
-    // Populate Session dropdown from loaded sessions in ctx (no direct .from() call)
-  const sessSel = document.getElementById("adminLpSessionIdInput");
-  if (sessSel) {
-    let sessions = Array.isArray(ctx?.sessions) ? ctx.sessions : (Array.isArray(window.__allSessions) ? window.__allSessions : []);
-    if (!sessions.length && sb) {
-      try {
-        const { data } = await sb.rpc("get_admin_sessions");
-        if (Array.isArray(data)) sessions = data;
-      } catch (_) {}
+    if (!sb) {
+      msgEl.textContent = "Supabase client not ready. Please refresh the page.";
+      msgEl.className = "text-xs font-semibold text-red-600";
+      msgEl.classList.remove("hidden");
+      return;
     }
-    if (sessions.length) {
-      const sorted = [...sessions].sort((a, b) => new Date(a.starts_at || 0) - new Date(b.starts_at || 0));
-      const activeId = sorted.find((s) => s.is_active || s.status === "active")?.id || sorted[0].id;
-      sessSel.innerHTML = sorted.map((s) => {
-        const dt = s.starts_at ? new Date(s.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Los_Angeles" }) : "";
-        const label = `${s.title || s.track || "Session"}${dt ? " (" + dt + ")" : ""}${s.is_active ? " — Active" : ""}`;
-        return `<option value="${escapeHtmlLocal(s.id)}" ${s.id === activeId ? "selected" : ""}>${escapeHtmlLocal(label)}</option>`;
-      }).join("");
-    } else {
-      sessSel.innerHTML = `<option value="">No sessions found — select or add one in Masterclass Sessions</option>`;
-    }
-  }
 
-  await refreshActivePoll();
+    if (launchBtn) { launchBtn.disabled = true; launchBtn.textContent = "Launching..."; }
+    try {
+      const { data: created, error } = await sb.rpc("create_live_poll", {
+        p_session_id: sessId,
+        p_title: title,
+        p_bonus_points: bonusPts
+      });
+      if (error) throw error;
+      msgEl.textContent = `Live poll launched! ID: ${created?.id || "ok"}`;
+      msgEl.className = "text-xs font-semibold text-emerald-700 dark:text-emerald-400";
+      msgEl.classList.remove("hidden");
+      await refreshActivePoll();
+    } catch (err) {
+      console.error("create_live_poll error:", err);
+      msgEl.textContent = err?.message || "Could not launch poll. Check console.";
+      msgEl.className = "text-xs font-semibold text-red-600";
+      msgEl.classList.remove("hidden");
+    } finally {
+      if (launchBtn) { launchBtn.disabled = false; launchBtn.textContent = "Launch Live Poll"; }
+    }
   };
+  if (form) form.onsubmit = doLaunch;
+  if (launchBtn) launchBtn.onclick = doLaunch;
 }
