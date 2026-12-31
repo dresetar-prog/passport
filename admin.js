@@ -1,4 +1,4 @@
-﻿export function toLocalDatetimeInputValue(isoStr) {
+export function toLocalDatetimeInputValue(isoStr) {
   const d = new Date(isoStr);
   const pad = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -174,16 +174,6 @@ export function openEditSessionModal(s, ctx) {
         p_recording_url: document.getElementById("editSessRecording")?.value.trim() || ""
       });
       if (error) throw error;
-      const forceCheckinEl = document.getElementById("editSessForceCheckin");
-      const forceSurveyEl = document.getElementById("editSessForceSurvey");
-      if (forceCheckinEl && forceSurveyEl) {
-        const { error: ovErr } = await supabase.rpc("set_session_test_overrides", {
-          p_session_id: s.id,
-          p_force_checkin: forceCheckinEl.checked,
-          p_force_survey: forceSurveyEl.checked
-        });
-        if (ovErr) throw ovErr;
-      }
 
       modal.classList.add("hidden");
       showToast(`Saved changes to ${s.id}!`);
@@ -406,11 +396,9 @@ export async function loadAdminRoster(ctx) {
             <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Check-in Open
           </label>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Survey Open
           </label>
         </div>
@@ -550,11 +538,9 @@ export function openManageCohortsModal(userId, alias, email, currentEnrollments,
       <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Check-in Open
           </label>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Survey Open
           </label>
         </div>
@@ -728,11 +714,9 @@ export function openBonusPointsModal(userId, alias, ctx) {
         <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Check-in Open
           </label>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Survey Open
           </label>
         </div>
@@ -811,11 +795,9 @@ export function openDirectMessageModal(userId, alias, email, hasSms, ctx) {
         <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Check-in Open
           </label>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Survey Open
           </label>
         </div>
@@ -1390,11 +1372,9 @@ export function openActivityExportModal(ctx) {
         <div class="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-2">
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Test Overrides (Timers Untouched)</div>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceCheckin" type="checkbox" ${s.force_checkin_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Check-in Open
           </label>
           <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-            <input id="editSessForceSurvey" type="checkbox" ${s.force_survey_open ? "checked" : ""} class="rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
             Force Survey Open
           </label>
         </div>
