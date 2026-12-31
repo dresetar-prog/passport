@@ -1927,7 +1927,7 @@ export async function openLivePollModal(ctx) {
           if (ab) ab.classList.add("hidden");
           const lb = document.getElementById("launchAdminLpBtn");
           if (lb) { lb.disabled = false; lb.textContent = "Launch Live Poll"; lb.title = ""; }
-          if (typeof window.__loadAdminLpHistory === "function") await window.__loadAdminLpHistory();
+          if (typeof window.__loadAdminLpHistory === "function") await window.__loadAdminLpHistory(true);
         }
         if (error) {
           msgEl.textContent = error.message || "Failed to close poll.";
@@ -1970,7 +1970,7 @@ export async function openLivePollModal(ctx) {
 
   await refreshActivePoll();
   if (typeof window.__loadAdminLpHistory === "function") {
-    await window.__loadAdminLpHistory();
+    await window.__loadAdminLpHistory(true);
   }
 
     const form = document.getElementById("adminLpCreateForm");
@@ -2020,10 +2020,6 @@ export async function openLivePollModal(ctx) {
     }
   };
   syncLaunchLock();
-
-
-    }
-  }
     } catch (err) {
       console.error("create_live_poll error:", err);
       msgEl.textContent = err?.message || "Could not launch poll. Check console.";
@@ -2041,12 +2037,12 @@ export async function openLivePollModal(ctx) {
   if (form) form.onsubmit = doLaunch;
   if (launchBtn) launchBtn.onclick = doLaunch;
   // Always load Past Poll Results immediately on modal open (single source of truth)
-  let _lpHistoryInFlight = false;
-  let _lpHistoryLastRun = 0;
-  window.__loadAdminLpHistory = async () => {
+  window.__lpHistState = window.__lpHistState || { inFlight: false, lastRun: 0 };
+  window.__loadAdminLpHistory = async (force = false) => {
+    const st = window.__lpHistState;
     const now = Date.now();
-    if (_lpHistoryInFlight || (now - _lpHistoryLastRun) < 400) return;
-    _lpHistoryInFlight = true;
+    if (st.inFlight || (!force && (now - st.lastRun) < 1500)) return;
+    st.inFlight = true;
     try {
     let histEl = document.getElementById("adminLpHistory");
     if (!histEl && form && form.parentElement) {
@@ -2093,7 +2089,7 @@ export async function openLivePollModal(ctx) {
           if (!confirm(`Delete poll "${title}" and its votes?`)) return;
           const { error } = await sb.rpc("delete_live_poll", { p_poll_id: id });
           if (error) { alert(error.message || "Failed to delete poll."); return; }
-          await window.__loadAdminLpHistory();
+          await window.__loadAdminLpHistory(true);
         } else if (action === "votes") {
           const { data: votes, error } = await sb.rpc("get_live_poll_votes_detail", { p_poll_id: id });
           if (error) { alert(error.message || "Could not load votes."); return; }
@@ -2102,7 +2098,7 @@ export async function openLivePollModal(ctx) {
         }
       });
     }
-    } finally { _lpHistoryInFlight = false; _lpHistoryLastRun = Date.now(); }
+    } finally { st.inFlight = false; st.lastRun = Date.now(); }
   };
   window.__loadAdminLpHistory();
 }
