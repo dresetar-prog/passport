@@ -1673,3 +1673,133 @@ export async function openAdminAuditExportModal(ctx) {
     }
 });
 }
+
+/* === ADMIN LIVE POLL MODAL (Mentimeter-style, RPC-only) === */
+export async function openLivePollModal(ctx) {
+  let modal = document.getElementById("adminLivePollModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "adminLivePollModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center p-0 sm:p-4";
+    modal.innerHTML = `
+      <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl max-w-lg w-full max-h-[calc(100dvh-1rem)] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold">Live Session Poll</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Launch a real-time vote for Most Helpful Member (+200 pts &amp; Badge).</p>
+          </div>
+          <button type="button" id="closeAdminLpBtn" class="text-slate-400 text-2xl font-bold leading-none">&times;</button>
+        </div>
+
+        <div id="adminLpActiveBox" class="hidden p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span> Active Now
+            </span>
+            <span id="adminLpActivePts" class="text-xs font-extrabold text-amber-800 dark:text-amber-300"></span>
+          </div>
+          <p id="adminLpActiveTitle" class="text-sm font-extrabold text-slate-900 dark:text-white"></p>
+          <div class="flex flex-wrap gap-2">
+            <a id="adminLpPresentLink" href="./present.html" target="_blank" rel="noopener"
+              class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold hover:opacity-90 transition">
+              Open Zoom Presentation ↗
+            </a>
+            <button type="button" id="adminLpCloseBtn"
+              class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition">
+              Close Poll &amp; Award Winner
+            </button>
+          </div>
+        </div>
+
+        <form id="adminLpCreateForm" class="space-y-3">
+          <div>
+            <label for="adminLpTitleInput" class="block text-xs font-bold mb-1">Poll Question *</label>
+            <input id="adminLpTitleInput" type="text" maxlength="100" required
+              value="Most Helpful at Today's Session"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="adminLpSessionIdInput" class="block text-xs font-bold mb-1">Session ID *</label>
+              <input id="adminLpSessionIdInput" type="text" required placeholder="UUID from session"
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono" />
+            </div>
+            <div>
+              <label for="adminLpBonusInput" class="block text-xs font-bold mb-1">Bonus Points *</label>
+              <input id="adminLpBonusInput" type="number" min="0" max="1000" value="200" required
+                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+            </div>
+          </div>
+          <p id="adminLpMsg" class="hidden text-xs font-semibold text-emerald-700 dark:text-emerald-400"></p>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" id="cancelAdminLpBtn" class="px-4 py-2 rounded-xl text-xs font-semibold">Cancel</button>
+            <button type="submit" id="launchAdminLpBtn" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition">
+              Launch Live Poll
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    document.getElementById("closeAdminLpBtn").onclick = () => modal.classList.add("hidden");
+    document.getElementById("cancelAdminLpBtn").onclick = () => modal.classList.add("hidden");
+  }
+
+  const sb = ctx?.sb || (typeof ctx?.ensureSupabase === "function" ? await ctx.ensureSupabase() : null);
+  const activeBox = document.getElementById("adminLpActiveBox");
+  const msgEl = document.getElementById("adminLpMsg");
+  msgEl.classList.add("hidden");
+  modal.classList.remove("hidden");
+
+  async function refreshActivePoll() {
+    if (!sb) return;
+    const { data: openPoll } = await sb.rpc("get_open_live_poll");
+    if (openPoll?.id) {
+      activeBox.classList.remove("hidden");
+      document.getElementById("adminLpActiveTitle").textContent = openPoll.title;
+      document.getElementById("adminLpActivePts").textContent = `+${Number(openPoll.bonus_points || 200)} pts`;
+      document.getElementById("adminLpPresentLink").href = `./present.html?poll=${encodeURIComponent(openPoll.id)}`;
+      document.getElementById("adminLpCloseBtn").onclick = async () => {
+        const { data: res, error } = await sb.rpc("close_live_poll", { p_poll_id: openPoll.id });
+        if (error) {
+          msgEl.textContent = error.message || "Failed to close poll.";
+          msgEl.className = "text-xs font-semibold text-red-600";
+          msgEl.classList.remove("hidden");
+          return;
+        }
+        msgEl.textContent = `Poll closed! Votes tallied: ${res?.votes ?? 0}.`;
+        msgEl.className = "text-xs font-semibold text-emerald-700 dark:text-emerald-400";
+        msgEl.classList.remove("hidden");
+        activeBox.classList.add("hidden");
+      };
+    } else {
+      activeBox.classList.add("hidden");
+    }
+  }
+
+  await refreshActivePoll();
+
+  const form = document.getElementById("adminLpCreateForm");
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!sb) return;
+    const btn = document.getElementById("launchAdminLpBtn");
+    btn.disabled = true;
+    const { data: created, error } = await sb.rpc("create_live_poll", {
+      p_session_id: document.getElementById("adminLpSessionIdInput").value.trim(),
+      p_title: document.getElementById("adminLpTitleInput").value.trim(),
+      p_bonus_points: Number(document.getElementById("adminLpBonusInput").value) || 200
+    });
+    btn.disabled = false;
+    if (error) {
+      msgEl.textContent = error.message || "Could not launch poll.";
+      msgEl.className = "text-xs font-semibold text-red-600";
+      msgEl.classList.remove("hidden");
+      return;
+    }
+    msgEl.textContent = `Live poll launched! ID: ${created?.id}`;
+    msgEl.className = "text-xs font-semibold text-emerald-700 dark:text-emerald-400";
+    msgEl.classList.remove("hidden");
+    await refreshActivePoll();
+  };
+}
