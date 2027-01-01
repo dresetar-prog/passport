@@ -87,3 +87,11 @@ When modifying UI, forms, modals, or styles in this repository, preserve the fol
 - **Plain-English Terms (No Trivia):** Name the standard industry term and add one sentence on what it does and why. Skip creator/history trivia unless explicitly asked.
 - **Rule of 6 (Scoped):** Apply 1–6 word limits strictly to headers, nav, and button labels. Never sacrifice clarity on destructive-action confirmations, error messages, or `aria-label` accessibility text.
 - **Selective Changelog Updates:** Log root-cause bugs and architectural rules in `docs/CHANGELOG_AND_LESSONS.md` (and one-line rules in `AGENTS.md`). Skip routine copy tweaks and minor CSS nudges to prevent context bloat.
+
+### 2027-01-01 Launch & FAQ Concierge Learnings
+- **FAQ Concierge Edge Function:** Deployed at `supabase/functions/faq-concierge` (project `fswpydvpmymyfwehzjqp`). Requires `GEMINI_API_KEY` in Supabase Edge Function Secrets (never client code), CORS locked to `https://leaderboard.foundersfirstcdc.org`, and `--no-verify-jwt` so logged-out Sign In users can ask questions. Use `npx supabase functions deploy faq-concierge --remote=fswpydvpmymyfwehzjqp --no-verify-jwt` (`--project-ref` is deprecated in v4).
+- **Local Fallback:** `app.js` uses an 8s `AbortController` timeout and silently falls back to a scored keyword matcher against `./knowledge.txt` (keep `knowledge.txt` UTF-8 without BOM and in sync with the Edge Function prompt).
+- **`present.html` Security:** Always pass `company_alias` through `esc()` and avatar URLs through `safeAvatarUrl()` before inserting into `innerHTML`. Include `present.html` in `build-and-audit.ps1` scans.
+- **Cache-Busting:** Always include `?v=<timestamp>` on both `app.min.js` (in `index.html`) and `session-window.min.js` (in `app.js`).
+- **Git Credential Default:** Local & global `credential.https://github.com.username` set to `dresetar-prog` to prevent Windows GCM prompts. Override per-repo if another account is needed.
+- **CLI & Agent Hygiene:** Keep `supabase/.temp/` and `wcag-audit-report.txt` gitignored. Always create a `rollback-<desc>` tag and `_backups\` copy before editing code.

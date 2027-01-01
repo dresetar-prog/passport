@@ -27,3 +27,7 @@ lighthouse-report.html
 
 _backups/
 _archive/
+
+# Local CLI / audit artifacts
+supabase/.temp/
+wcag-audit-report.txt
