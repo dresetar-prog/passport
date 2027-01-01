@@ -1,45 +1,56 @@
-﻿===
+===
 Q: How do I earn points in Passport Community?
 KEYWORDS: points, score, earn, leaderboard, how many points, bonus
 A: You earn points across four activities:
-• Account Creation: +50 welcome points automatically upon signup.
-• Session Check In Survey: +100 points per session.
-• Activity: +100 points per completed assignment.
+• Account Creation: +50 welcome points automatically upon signup (once email is verified).
+• Session Survey: +100 points per session.
+• Activity (SuccessWork): +100 points per completed assignment.
 • On-Time Activity Bonus: +50 extra points when submitted before the next weekly Masterclass begins.
 ===
-Q: Why is the Submit button disabled on the Check In Survey?
-KEYWORDS: survey, submit button, disabled, 33 characters, 34 characters, check in, attendance
-A: To earn your +100 attendance points, all three fields in the check-in modal must be completed:
+Q: Why is the Submit button disabled on the Session Survey?
+KEYWORDS: survey, submit button, disabled, 33 characters, 34 characters, check in, attendance, takeaway
+A: To earn your +100 attendance points, all required fields in the check-in survey modal must be completed:
 1. Check the attendance confirmation box.
 2. Select a session recommendation score from 0 to 10.
-3. Write a specific session takeaway or feedback comment that is greater than 33 characters (34 characters or more). Watch the live counter at the top-right of the comment box turn green.
+3. Answer the 7-day cash receipts and hiring questions.
+4. Write a session takeaway that is greater than 33 characters (34 characters or more). Watch the live counter at the top-right of the comment box.
 ===
 Q: When are the weekly Masterclass sessions held and where is the Zoom link?
-KEYWORDS: schedule, time, date, zoom, tuesday, when, 3:30, pacific, link, julie
-A: Passport Community Masterclass sessions meet on Tuesdays from 3:30 PM to 5:00 PM Pacific Time (America/Los_Angeles) via Zoom. Each 90-minute interactive session is facilitated by Julie Sanchez (jsanchez@f1stcp.com). The full schedule with exact dates is on the sign-in page, and session topics and Zoom links appear in the Masterclass Sessions tab after you sign in.
+KEYWORDS: schedule, time, date, zoom, tuesday, when, 3:30, 3:15, pacific, link, julie
+A: Passport Community Masterclass sessions meet on Tuesdays from 3:30 PM to 5:00 PM Pacific Time (America/Los_Angeles) via Zoom, and check-in opens 15 minutes early at 3:15 PM PT. Each 90-minute interactive session is facilitated by Julie Sanchez (jsanchez@f1stcp.com). Session topics and Zoom links appear inside the portal after you sign in.
+===
+Q: What is the 2027 Masterclass schedule (MC 5 through MC 9)?
+KEYWORDS: 2027, mc 5, mc 6, mc 7, mc 8, mc 9, masterclass 5, masterclass 6, masterclass 7, masterclass 8, masterclass 9, marketing, operations, finance, sales, leadership, dates, cohort, calendar
+A: Each 2027 Passport Community Masterclass runs 8 weekly Tuesday sessions (3:30 PM–5:00 PM PT, opening at 3:15 PM PT):
+• MC 5 (Marketing): Jan 12 – Mar 2, 2027
+• MC 6 (Operations): Mar 16 – May 4, 2027
+• MC 7 (Finance): May 18 – Jul 6, 2027
+• MC 8 (Sales): Jul 20 – Sep 7, 2027
+• MC 9 (Leadership): Sep 21 – Nov 9, 2027
 ===
 Q: How do sessions unlock? Why is a future session locked?
-KEYWORDS: locked, unlock, countdown, prerequisite, future, session locked, open
-A: Each session's Session Survey and Activity open as soon as that session starts (Tuesdays at 3:30 PM PT) and stay open until one week after the last session of the Masterclass. Before a session starts, its survey and Activity buttons show the date they open. Activity also requires completing that session's survey first.
+KEYWORDS: locked, unlock, countdown, prerequisite, future, session locked, open, deadline, close, 15 minutes, 3:15
+A: Each session's Survey and Activity (SuccessWork) open 15 minutes before the session starts (Tuesdays at 3:15 PM PT / America/Los_Angeles) and stay open until 7 days after the final session of the Masterclass starts (capped before the next Masterclass begins). Before a session opens, its buttons show the open date. Activity also requires completing that session's Survey first.
 ===
 Q: What are the five core growth pillars of Founders First CDC?
 KEYWORDS: pillars, growth pillars, operations, finance, sales, leadership, marketing, curriculum
 A: Founders First CDC organizes curriculum and founder milestones around five core business growth pillars: Operations, Finance, Sales, Leadership, and Marketing.
 ===
 Q: How do I unlock badges?
-KEYWORDS: badges, milestones, achievements, pioneer, ironclad, action taker
-A: Badges unlock automatically in your dashboard when you hit program milestones. Four badges are live now:
-• First Stamp: Check in to your very first Masterclass session.
-• 100-Point Club: Reach 100 cumulative points in the current Masterclass.
-• Activity Executor: Submit on-time Activity to capture the top weekly point tier.
-• 3-Week Momentum: Attend and check in for 3 consecutive Masterclass sessions.
-Four more badges are coming soon: Weekly Top Executor, Most Improved (Weeks 5–8), Top Breakout Group, and Golden Passport.
+KEYWORDS: badges, stamps, milestones, achievements, first stamp, 100-point visa, action stamp, 3-week streak, top performer, golden passport
+A: Badges unlock automatically in your dashboard when you hit program milestones. Five badges are live now:
+• First Stamp: Check in to your first session.
+• 100-Point Visa: Reach 100 points in this cohort.
+• Action Stamp: Submit Activity (+50 bonus if on time).
+• 3-Week Streak: Check in 3 sessions in a row.
+• Top Performer Stamp: Earned from facilitator bonus points.
+Three more badges are coming soon: Weekly Stamp, Most Improved (Weeks 5–8), and Golden Passport.
 ===
 Q: How do I turn on or stop SMS text reminders?
-KEYWORDS: sms, text, text message, phone, carrier, reminders, opt in, opt out, notifications
-A: Click the "Profile" tab in your dashboard anytime to enable or disable infrequent SMS reminders, update your 10-digit mobile number, or change your wireless carrier.
+KEYWORDS: sms, text, text message, phone, reminders, opt in, opt out, notifications, settings, profile
+A: Open your Profile and select the Settings tab to enable or disable SMS text message updates from (504) 408-6299 and update your 10-digit mobile number.
 ===
 Q: Who do I contact if I need program support or have a question about my account?
-KEYWORDS: help, support, contact, email, julie, david, issue, problem, pin, forgot
+KEYWORDS: help, support, contact, email, julie, david, issue, problem, pin, forgot, login, code
 A: For program schedule questions, reach out to Julie Sanchez at jsanchez@f1stcp.com. For portal account or technical questions, contact David Resetar at dresetar@f1stcp.com.
 ===

@@ -60,7 +60,7 @@ import {
   formatShortDatePT,
   formatSessionStartPT,
   programTzAbbreviation
-} from "./session-window.min.js?v=20270101145214";
+} from "./session-window.min.js?v=20270101150100";
 
 const SUPABASE_URL = "https://fswpydvpmymyfwehzjqp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp";
@@ -2729,14 +2729,16 @@ function validateSurveyForm() {
 async function ensureKnowledgeLoaded() {
   if (knowledgeEntries !== null) return knowledgeEntries;
   try {
-    const res = await fetch("./knowledge.txt");
+    const res = await fetch("./knowledge.txt?v=20270101150100");
     if (res.ok) {
       const raw = await res.text();
       knowledgeEntries = raw.split("===").map((b) => b.trim()).filter(Boolean).map((b) => {
+        const qMatch = b.match(/^Q:\s*(.+)$/m);
         const aMatch = b.match(/A:\s*([\s\S]+)$/);
         const kMatch = b.match(/^KEYWORDS:\s*(.+)$/m);
         return {
-          keywords: kMatch ? kMatch[1].toLowerCase().split(",").map((s) => s.trim()) : [],
+          question: qMatch ? qMatch[1].trim() : "",
+          keywords: kMatch ? kMatch[1].toLowerCase().split(",").map((s) => s.trim()).filter(Boolean) : [],
           answer: aMatch ? aMatch[1].trim() : ""
         };
       });
@@ -2747,9 +2749,91 @@ async function ensureKnowledgeLoaded() {
   return knowledgeEntries;
 }
 
+const FAQ_STOP_WORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for",
+  "from", "get", "how", "i", "in", "is", "it", "me", "my", "of", "on", "or",
+  "that", "the", "this", "to", "what", "when", "where", "who", "why", "with", "you", "your"
+]);
+
+function findBestKnowledgeMatch(query, entries) {
+  const norm = String(query || "").toLowerCase().replace(/[^a-z0-9:\s-]/g, " ").replace(/\s+/g, " ").trim();
+  if (!norm || !Array.isArray(entries) || !entries.length) return null;
+  const tokens = norm.split(" ").filter((w) => w.length >= 2 && !FAQ_STOP_WORDS.has(w));
+  const tokenSet = new Set(tokens);
+
+  let bestEntry = null;
+  let bestScore = 0;
+
+  for (const entry of entries) {
+    let score = 0;
+    for (const kw of entry.keywords || []) {
+      if (!kw) continue;
+      if (kw.includes(" ")) {
+        if (norm.includes(kw)) score += 4;
+      } else if (tokenSet.has(kw)) {
+        score += 3;
+      } else if (kw.length >= 4 && norm.includes(kw)) {
+        score += 1;
+      }
+    }
+    const qLower = (entry.question || "").toLowerCase().replace(/[^a-z0-9:\s-]/g, " ");
+    const aLower = (entry.answer || "").toLowerCase().replace(/[^a-z0-9:\s-]/g, " ");
+    const qTokens = new Set(qLower.split(/\s+/).filter((w) => w.length >= 2 && !FAQ_STOP_WORDS.has(w)));
+    const aTokens = new Set(aLower.split(/\s+/).filter((w) => w.length >= 2 && !FAQ_STOP_WORDS.has(w)));
+    for (const t of tokenSet) {
+      if (qTokens.has(t)) score += 2;
+      else if (aTokens.has(t)) score += 0.5;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestEntry = entry;
+    }
+  }
+
+  return bestScore >= 2 ? bestEntry : null;
+}
+
+async function askFaqConciergeEdge(question, history) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    let bearer = SUPABASE_ANON_KEY;
+    if (supabase) {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session?.access_token) {
+          bearer = sessionData.session.access_token;
+        }
+      } catch (_e) {}
+    }
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/faq-concierge`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${bearer}`
+      },
+      body: JSON.stringify({
+        question: question.slice(0, 300),
+        history: (history || []).slice(-4)
+      }),
+      signal: controller.signal
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const answer = typeof data?.answer === "string" ? data.answer.trim() : "";
+    return answer || null;
+  } catch (_e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function setupKnowledgeChatWidget() {
   const panel = document.getElementById("kbChatPanel");
   const backdrop = document.getElementById("kbChatBackdrop");
+  const chatHistory = [];
   const setChatOpen = async (open) => {
     panel?.classList.toggle("hidden", !open);
     if (backdrop) backdrop.classList.toggle("hidden", !open || window.innerWidth >= 640);
@@ -2774,17 +2858,43 @@ function setupKnowledgeChatWidget() {
   document.getElementById("kbChatForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const inp = document.getElementById("kbChatInput");
-    const q = inp.value.trim();
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+    const q = inp.value.trim().slice(0, 300);
     if (!q) return;
     inp.value = "";
-    const entries = await ensureKnowledgeLoaded();
     const feed = document.getElementById("kbChatMessages");
-    const match = entries.find((entry) => entry.keywords.some((kw) => q.toLowerCase().includes(kw)));
+
     feed.insertAdjacentHTML(
       "beforeend",
-      `<div class="ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl px-3 py-2">${escapeHtml(q)}</div>` +
-      `<div class="mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2">${escapeHtml(match ? match.answer : "Check your cohort guide or contact Program Coordinator Julie Sanchez at jsanchez@f1stcp.com.")}</div>`
+      `<div class="ml-auto max-w-[85%] bg-brand-charcoal text-white rounded-2xl px-3 py-2">${escapeHtml(q)}</div>`
     );
+    const pendingEl = document.createElement("div");
+    pendingEl.className = "mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2 text-slate-500 dark:text-slate-400 italic";
+    pendingEl.textContent = "Thinking...";
+    feed.appendChild(pendingEl);
+    feed.scrollTop = feed.scrollHeight;
+
+    if (submitBtn) submitBtn.disabled = true;
+    let answer = null;
+    try {
+      const edgeAnswer = await askFaqConciergeEdge(q, chatHistory);
+      if (edgeAnswer) {
+        answer = edgeAnswer;
+      } else {
+        const entries = await ensureKnowledgeLoaded();
+        const match = findBestKnowledgeMatch(q, entries);
+        answer = match
+          ? match.answer
+          : "Check your cohort guide, email Julie Sanchez (jsanchez@f1stcp.com) for schedule questions, or email David Resetar (dresetar@f1stcp.com) for account support.";
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+
+    pendingEl.className = "mr-auto max-w-[90%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-2 whitespace-pre-line";
+    pendingEl.textContent = answer;
+    chatHistory.push({ role: "user", text: q }, { role: "model", text: answer.slice(0, 400) });
+    if (chatHistory.length > 4) chatHistory.splice(0, chatHistory.length - 4);
     feed.scrollTop = feed.scrollHeight;
   });
 }
