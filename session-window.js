@@ -1,4 +1,4 @@
-﻿export const PROGRAM_TIME_ZONE = "America/Los_Angeles";
+export const PROGRAM_TIME_ZONE = "America/Los_Angeles";
 export const OPEN_LEAD_MINUTES = 15;
 export const CLOSE_GRACE_MINUTES = 15;
 

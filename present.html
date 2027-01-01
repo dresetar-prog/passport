@@ -17,6 +17,49 @@
       100% { transform: scale(1); opacity: 1; }
     }
   </style>
+  <style id="lpChartStyles">
+    .lp-bar-row {
+      transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease;
+    }
+    .lp-bar-row:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-radius: 14px;
+    }
+    .lp-bar-row:hover .lp-avatar { transform: scale(1.06); }
+    .lp-avatar { transition: transform 200ms ease; }
+    .lp-bar-fill {
+      position: relative;
+      overflow: hidden;
+      transition: width 650ms cubic-bezier(0.22, 1, 0.36, 1),
+                  height 650ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lp-bar-fill.is-leader::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,0.28) 50%, transparent 80%);
+      transform: translateX(-100%);
+      animation: lpShimmer 4.5s ease-in-out infinite;
+    }
+    @keyframes lpShimmer {
+      0%, 40% { transform: translateX(-100%); }
+      75%, 100% { transform: translateX(100%); }
+    }
+    @keyframes lpVotePop {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.2); filter: brightness(1.2); }
+      100% { transform: scale(1); }
+    }
+    .lp-vote-pop { animation: lpVotePop 550ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .lp-mode-btn.active {
+      background: #f59e0b;
+      color: #0f172a;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lp-bar-fill, .lp-bar-row, .lp-avatar { transition: none; }
+      .lp-bar-fill.is-leader::after, .lp-vote-pop { animation: none; }
+    }
+  </style>
 </head>
 <body class="h-screen w-screen flex flex-col justify-between p-8 select-none">
   <div class="flex items-center justify-between">
@@ -47,7 +90,15 @@
 
   <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
     <span>Passport Community • Live Zoom View</span>
-    <span>Hotkeys: <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">R</kbd> Hide/Reveal Bars • <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">F</kbd> Fullscreen</span>
+    <div class="flex items-center gap-3 flex-wrap justify-end">
+      <div id="chartSwitcher" class="inline-flex items-center gap-1 p-0.5 rounded-full bg-slate-900/90 border border-slate-700/80">
+        <button type="button" data-mode="horizontal" class="lp-mode-btn px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-300 hover:text-white transition">Horizontal</button>
+        <button type="button" data-mode="vertical" class="lp-mode-btn px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-300 hover:text-white transition">Vertical</button>
+        <button type="button" data-mode="donut" class="lp-mode-btn px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-300 hover:text-white transition">Donut</button>
+        <button type="button" data-mode="table" class="lp-mode-btn px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-300 hover:text-white transition">Table</button>
+      </div>
+      <span>Hotkeys: <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">C</kbd> Chart • <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">R</kbd> Hide/Reveal • <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">F</kbd> Fullscreen</span>
+    </div>
   </div>
 
   <script>
@@ -67,8 +118,65 @@
     let candidateMap = new Map();
     let bonusPoints = 200;
 
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[ch]));
+    }
+
+    function safeAvatarUrl(rawUrl, fallbackName) {
+      const fallback = `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(String(fallbackName || "Member"))}`;
+      const trimmed = String(rawUrl ?? "").trim();
+      if (!trimmed) return fallback;
+      try {
+        const parsed = new URL(trimmed, window.location.href);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return parsed.href;
+        }
+      } catch (_) {}
+      return fallback;
+    }
+
+    let _lastTally = {};
+    let _barsHidden = false;
+    let _prevCounts = {};
+    const _chartModes = ["horizontal", "vertical", "donut", "table"];
+    let _chartMode = localStorage.getItem("lp_chart_mode") || "horizontal";
+    if (!_chartModes.includes(_chartMode)) _chartMode = "horizontal";
+
+    function _syncModeButtons() {
+      document.querySelectorAll("#chartSwitcher .lp-mode-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === _chartMode);
+      });
+    }
+
+    function setChartMode(mode) {
+      if (!_chartModes.includes(mode)) return;
+      _chartMode = mode;
+      try { localStorage.setItem("lp_chart_mode", mode); } catch (_) {}
+      _syncModeButtons();
+      renderBars(_lastTally);
+    }
+
+    document.querySelectorAll("#chartSwitcher .lp-mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => setChartMode(btn.dataset.mode));
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (e.key === "c" || e.key === "C") {
+        const idx = (_chartModes.indexOf(_chartMode) + 1) % _chartModes.length;
+        setChartMode(_chartModes[idx]);
+      }
+    });
+    _syncModeButtons();
+
     function renderBars(tally) {
-      const allEntries = Object.entries(tally)
+      _lastTally = tally || {};
+      const allEntries = Object.entries(_lastTally)
         .map(([id, count]) => ({
           id,
           count,
@@ -80,29 +188,119 @@
       totalVotesEl.textContent = total;
 
       if (!allEntries.length) {
+        chartStage.className = "w-full max-w-4xl mx-auto flex items-center justify-center px-4 py-8";
         chartStage.innerHTML = `<div class="text-slate-400 text-lg font-semibold">Waiting for votes...</div>`;
         return;
       }
 
       const maxVotes = Math.max(...allEntries.map(e => e.count), 1);
-      const colors = ["bg-amber-400", "bg-sky-400", "bg-emerald-400", "bg-violet-400", "bg-rose-400", "bg-cyan-400", "bg-orange-400", "bg-lime-400"];
+      const barColors = ["bg-amber-400", "bg-sky-400", "bg-emerald-400", "bg-violet-400", "bg-rose-400", "bg-cyan-400", "bg-orange-400", "bg-lime-400"];
+      const hexColors = ["#fbbf24", "#38bdf8", "#34d399", "#a78bfa", "#fb7185", "#22d3ee", "#fb923c", "#a3e635"];
 
-      chartStage.className = "w-full max-w-4xl mx-auto flex flex-col gap-3 px-4 py-2 overflow-y-auto max-h-[65vh]";
-      chartStage.innerHTML = allEntries.map((e, i) => {
-        const pct = Math.max(4, Math.round((e.count / maxVotes) * 100));
-        const name = e.info.company_alias || "Member";
-        const avatar = e.info.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(name)}`;
-        return `
-          <div class="flex items-center gap-3 w-full">
-            <img src="${avatar}" alt="${name}" class="w-9 h-9 rounded-full object-cover border border-white/60 bg-slate-800 shrink-0" />
-            <div class="w-44 sm:w-60 text-right text-xs sm:text-sm font-extrabold text-slate-100 leading-tight break-words shrink-0">${name}</div>
-            <div class="flex-1 h-8 bg-slate-800/70 rounded-full overflow-hidden">
-              <div class="poll-bar h-full rounded-full ${colors[i % colors.length]} transition-all duration-300" style="width: ${pct}%;"></div>
+      const getPop = (e) => ((_prevCounts[e.id] !== undefined && e.count > _prevCounts[e.id]) ? "lp-vote-pop" : "");
+      const getAvatar = (e, name) => safeAvatarUrl(e.info.avatar_url, name);
+
+      if (_chartMode === "vertical") {
+        chartStage.className = "w-full max-w-5xl mx-auto flex items-end justify-center gap-6 px-4 py-6 h-[56vh]";
+        chartStage.innerHTML = allEntries.map((e, i) => {
+          const pct = Math.max(8, Math.round((e.count / maxVotes) * 100));
+          const name = e.info.company_alias || "Member";
+          const leaderCls = i === 0 ? "is-leader" : "";
+          return `
+            <div class="lp-bar-row flex flex-col items-center justify-end h-full flex-1 max-w-[140px] px-2 py-2">
+              <div class="vote-count ${getPop(e)} text-lg font-black text-white tabular-nums mb-2">${e.count}</div>
+              <div class="w-12 sm:w-16 flex-1 flex items-end bg-slate-800/60 rounded-t-2xl overflow-hidden">
+                <div class="lp-bar-fill ${leaderCls} w-full rounded-t-2xl ${barColors[i % barColors.length]}" style="height: ${pct}%;"></div>
+              </div>
+              <img src="${esc(getAvatar(e, name))}" alt="${esc(name)}" class="lp-avatar w-10 h-10 rounded-full object-cover border-2 border-slate-700 bg-slate-800 mt-3 shrink-0" />
+              <div class="mt-2 text-center text-xs font-extrabold text-slate-100 leading-tight line-clamp-2">${esc(name)}</div>
             </div>
-            <div class="vote-count w-10 text-left text-base sm:text-lg font-black text-white tabular-nums shrink-0">${e.count}</div>
+          `;
+        }).join("");
+      } else if (_chartMode === "donut") {
+        const radius = 84;
+        const circumference = 2 * Math.PI * radius;
+        let offset = 0;
+        const slices = allEntries.map((e, i) => {
+          const frac = total > 0 ? e.count / total : 0;
+          const dash = frac * circumference;
+          const slice = `<circle cx="110" cy="110" r="${radius}" fill="none" stroke="${hexColors[i % hexColors.length]}" stroke-width="34" stroke-dasharray="${dash} ${circumference - dash}" stroke-dashoffset="${-offset}" class="transition-all duration-700" />`;
+          offset += dash;
+          return slice;
+        }).join("");
+        const legend = allEntries.map((e, i) => {
+          const name = e.info.company_alias || "Member";
+          const share = total > 0 ? Math.round((e.count / total) * 100) : 0;
+          return `
+            <div class="lp-bar-row flex items-center gap-3 px-3 py-2">
+              <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${hexColors[i % hexColors.length]};"></span>
+              <img src="${esc(getAvatar(e, name))}" alt="${esc(name)}" class="lp-avatar w-8 h-8 rounded-full object-cover border border-white/40 bg-slate-800 shrink-0" />
+              <span class="text-sm font-extrabold text-slate-100 flex-1 truncate">${esc(name)}</span>
+              <span class="${getPop(e)} text-sm font-black text-white tabular-nums">${e.count}</span>
+              <span class="text-xs font-bold text-slate-400 tabular-nums w-10 text-right">${share}%</span>
+            </div>
+          `;
+        }).join("");
+        chartStage.className = "w-full max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-center gap-10 px-4 py-4";
+        chartStage.innerHTML = `
+          <div class="relative w-[220px] h-[220px] shrink-0">
+            <svg viewBox="0 0 220 220" class="w-full h-full -rotate-90">${slices}</svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <div class="text-4xl font-black text-white tabular-nums">${total}</div>
+              <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Votes</div>
+            </div>
           </div>
+          <div class="w-full max-w-md flex flex-col gap-1.5 overflow-y-auto max-h-[55vh]">${legend}</div>
         `;
-      }).join("");
+      } else if (_chartMode === "table") {
+        chartStage.className = "w-full max-w-3xl mx-auto px-4 py-2 overflow-y-auto max-h-[60vh]";
+        const rows = allEntries.map((e, i) => {
+          const name = e.info.company_alias || "Member";
+          const pct = Math.max(4, Math.round((e.count / maxVotes) * 100));
+          const share = total > 0 ? Math.round((e.count / total) * 100) : 0;
+          const leaderCls = i === 0 ? "is-leader" : "";
+          return `
+            <tr class="lp-bar-row border-b border-slate-800/80">
+              <td class="py-3 pl-3 pr-2 text-sm font-black ${i === 0 ? "text-amber-400" : "text-slate-400"} w-12">#${i + 1}</td>
+              <td class="py-3 pr-4">
+                <div class="flex items-center gap-3">
+                  <img src="${esc(getAvatar(e, name))}" alt="${esc(name)}" class="lp-avatar w-9 h-9 rounded-full object-cover border border-white/50 bg-slate-800 shrink-0" />
+                  <span class="text-sm font-extrabold text-slate-100">${esc(name)}</span>
+                </div>
+              </td>
+              <td class="py-3 px-2 w-40 hidden sm:table-cell">
+                <div class="w-full h-3 bg-slate-800/80 rounded-full overflow-hidden">
+                  <div class="lp-bar-fill ${leaderCls} h-full rounded-full ${barColors[i % barColors.length]}" style="width:${pct}%;"></div>
+                </div>
+              </td>
+              <td class="py-3 px-2 text-right text-base font-black text-white tabular-nums ${getPop(e)} w-14">${e.count}</td>
+              <td class="py-3 pl-1 pr-3 text-right text-xs font-bold text-slate-400 tabular-nums w-12">${share}%</td>
+            </tr>
+          `;
+        }).join("");
+        chartStage.innerHTML = `<table class="w-full text-left border-collapse"><tbody>${rows}</tbody></table>`;
+      } else {
+        // Horizontal (default)
+        chartStage.className = "w-full max-w-4xl mx-auto flex flex-col gap-3 px-4 py-2 overflow-y-auto max-h-[65vh]";
+        chartStage.innerHTML = allEntries.map((e, i) => {
+          const pct = Math.max(4, Math.round((e.count / maxVotes) * 100));
+          const name = e.info.company_alias || "Member";
+          const leaderCls = i === 0 ? "is-leader" : "";
+          return `
+            <div class="lp-bar-row flex items-center gap-3 w-full px-2 py-1">
+              <img src="${esc(getAvatar(e, name))}" alt="${esc(name)}" class="lp-avatar w-9 h-9 rounded-full object-cover border border-white/60 bg-slate-800 shrink-0" />
+              <div class="w-44 sm:w-60 text-right text-xs sm:text-sm font-extrabold text-slate-100 leading-tight break-words shrink-0">${esc(name)}</div>
+              <div class="flex-1 h-8 bg-slate-800/70 rounded-full overflow-hidden">
+                <div class="lp-bar-fill ${leaderCls} h-full rounded-full ${barColors[i % barColors.length]}" style="width: ${pct}%;"></div>
+              </div>
+              <div class="vote-count ${getPop(e)} w-10 text-left text-base sm:text-lg font-black text-white tabular-nums shrink-0">${e.count}</div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      _prevCounts = {};
+      allEntries.forEach(e => { _prevCounts[e.id] = e.count; });
     }
 
     function showWinner(tally) {
@@ -126,11 +324,11 @@
             ${winners.map(([id]) => {
               const info = candidateMap.get(id) || { company_alias: "Winner", avatar_url: "" };
               const name = info.company_alias || "Winner";
-              const avatar = info.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(name)}`;
+              const avatar = safeAvatarUrl(info.avatar_url, name);
               return `
                 <div class="flex flex-col items-center">
-                  <img src="${avatar}" alt="${name}" class="w-28 h-28 md:w-32 md:h-32 rounded-full object-cover border-4 border-amber-400 shadow-2xl mb-3 bg-slate-800" />
-                  <div class="text-2xl md:text-3xl font-black text-white max-w-xs leading-tight">${name}</div>
+                  <img src="${esc(avatar)}" alt="${esc(name)}" class="w-28 h-28 md:w-32 md:h-32 rounded-full object-cover border-4 border-amber-400 shadow-2xl mb-3 bg-slate-800" />
+                  <div class="text-2xl md:text-3xl font-black text-white max-w-xs leading-tight">${esc(name)}</div>
                 </div>
               `;
             }).join("")}
@@ -143,8 +341,10 @@
         const [winnerId] = winners[0];
         const info = candidateMap.get(winnerId) || { company_alias: "Winner", avatar_url: "" };
         const name = info.company_alias || "Winner";
-        const avatar = info.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(name)}`;
-        document.getElementById("winnerAvatar").src = avatar;
+        const avatar = safeAvatarUrl(info.avatar_url, name);
+        const winnerAvatarEl = document.getElementById("winnerAvatar");
+        winnerAvatarEl.src = avatar;
+        winnerAvatarEl.alt = name;
         document.getElementById("winnerName").textContent = name;
         document.getElementById("winnerBonus").textContent = `+${bonusPoints} Bonus Pts & Badge`;
       }

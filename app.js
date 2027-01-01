@@ -60,7 +60,7 @@ import {
   formatShortDatePT,
   formatSessionStartPT,
   programTzAbbreviation
-} from "./session-window.min.js";
+} from "./session-window.min.js?v=20270101145214";
 
 const SUPABASE_URL = "https://fswpydvpmymyfwehzjqp.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_mDpYRihDcJ9keIYhTObjvw_ABM2DjTp";
