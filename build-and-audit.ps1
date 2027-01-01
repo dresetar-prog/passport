@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$CommitMessage = "Clean up duplicate tabs, fix PIN/OTP bugs, remove polling waste, and add self-diagnostics",
   [switch]$SkipLighthouse,
   [switch]$DryRun
@@ -18,7 +18,7 @@ function Add-Section([string]$Title) {
 }
 
 Add-Section "1. PRE-BUILD STATIC AND SECURITY SELF-AUDIT"
-$scanFiles = @("index.html", "app.js", "admin.js", "session-window.js")
+$scanFiles = @("index.html", "present.html", "app.js", "admin.js", "session-window.js")
 $auditErrors = @()
 
 foreach ($f in $scanFiles) {
@@ -86,7 +86,7 @@ Add-Line "Latest Rollback Tag: $rollbackTag"
 Add-Line "Rollback Command: git reset --hard $rollbackTag && git push --force-with-lease origin main"
 
 if (-not $DryRun) {
-  git add index.html app.js app.min.js admin.js admin.min.js session-window.js session-window.min.js styles.min.css knowledge.txt fastpath_intake_survey.py .gitignore
+  git add index.html present.html app.js app.min.js admin.js admin.min.js session-window.js session-window.min.js styles.min.css knowledge.txt fastpath_intake_survey.py .gitignore
   $diffCached = git diff --cached --stat
   if ($diffCached) {
     Add-Line "--- Staged Diff Summary ---"

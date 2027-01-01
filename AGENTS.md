@@ -79,6 +79,7 @@ When modifying UI, forms, modals, or styles in this repository, preserve the fol
 - **Build & Verify:** Run `.\build-and-audit.ps1 -DryRun` before pushing, then deploy with `.\build-and-audit.ps1 -CommitMessage "..."`. Hard-refresh (`Ctrl+Shift+R`) after deploy because GitHub Pages uses `Cache-Control: max-age=600`.
 
 ## 9. AI Collaboration & Patching Workflow
+- **Rollback Safety (Before Every Code Edit):** Always create a local Git tag `rollback-<short-desc>` and copy target files to `_backups\` before editing code, and include the exact one-line rollback command in the final summary.
 - **One-Shot Scripts (Pause Before Push):** Deliver edits as copy-pasteable PowerShell scripts starting with `$ErrorActionPreference = "Stop"` and `Set-Location "C:\Projects\passport-community"`, creating a backup in `_backups\` first. Pause after patching + self-audit so `git diff` can be reviewed before deploying.
 - **Built-In Self-Audit:** Every patch script must end with a `[PASS]/[FAIL]` check verifying the target markup, handler, or RPC exists (and that `index.html` still loads `app.min.js`) before running `.\build-and-audit.ps1`.
 - **Inspect Before Patching:** Never guess element IDs, line numbers, or function signatures—run a short read-only snippet first when unsure.
