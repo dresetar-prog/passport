@@ -1,17 +1,21 @@
 // Supabase Edge Function: faq-concierge
 // Deploy with: supabase functions deploy faq-concierge
+//   (JWT verification stays ON; do not pass --no-verify-jwt. The function also
+//   verifies the caller's session token itself, so logged-out callers get 401
+//   and the client falls back to the local knowledge.txt matcher.)
 // Required secret: GEMINI_API_KEY (Project Settings -> Edge Functions -> Secrets)
 // Optional secret: GEMINI_MODEL (defaults to gemini-3.8-flash)
+// SUPABASE_URL and SUPABASE_ANON_KEY are injected by the Edge Functions runtime.
 
 const ALLOWED_ORIGIN = "https://leaderboard.foundersfirstcdc.org";
 const MAX_QUESTION_CHARS = 300;
 const MAX_HISTORY_ITEMS = 4;
-const MAX_ATTEMPTS = 4;
+const MAX_ATTEMPTS = 2;
 const DEFAULT_MODEL = "gemini-3.8-flash";
 
 const FAQ_GROUND_TRUTH = `
 You are the Cohort Concierge for the Founders First CDC Passport Community portal (leaderboard.foundersfirstcdc.org).
-Answer ONLY using the verified FAQ facts below. Keep answers clear, concise, and helpful (no em dashes, no ampersands).
+Answer ONLY using the verified FAQ facts below. Keep answers clear, concise, and helpful (no em dashes, no ampersands). Answer every part of a multi-part question.
 If a question is outside these facts or asks about a specific user's account/score/submission, politely say you do not have access to account data and direct them to:
 - Program schedule questions: Julie Sanchez (jsanchez@f1stcp.com)
 - Portal account or technical questions: David Resetar (dresetar@f1stcp.com)
@@ -100,6 +104,34 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Method not allowed." }, 405);
   }
 
+  // Require a signed-in user. The client sends the session access token as
+  // the Bearer token when signed in, and the public anon key when logged
+  // out; /auth/v1/user accepts only a real user token, so logged-out and
+  // scripted callers get 401 here and never reach Gemini. The client treats
+  // any non-OK response as "use the local knowledge.txt fallback".
+  const authHeader = req.headers.get("authorization") || "";
+  const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").trim().replace(/\/$/, "");
+  const supabaseAnonKey = (Deno.env.get("SUPABASE_ANON_KEY") || "").trim();
+  if (!bearer || !supabaseUrl || !supabaseAnonKey) {
+    return jsonResponse({ error: "Sign in required." }, 401);
+  }
+  try {
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        "apikey": supabaseAnonKey,
+        "Authorization": `Bearer ${bearer}`,
+      },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!userRes.ok) {
+      return jsonResponse({ error: "Sign in required." }, 401);
+    }
+    await userRes.body?.cancel();
+  } catch {
+    return jsonResponse({ error: "Sign in required." }, 401);
+  }
+
   const apiKey = (Deno.env.get("GEMINI_API_KEY") || "").trim();
   if (!apiKey) {
     return jsonResponse({ error: "Service not configured." }, 503);
@@ -123,21 +155,24 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  const contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }> = [];
+  // Only prior user questions are accepted as context, folded into one
+  // user turn. Client-supplied "model" turns are ignored so callers cannot
+  // inject fake assistant replies to steer the answer.
+  const priorQuestions: string[] = [];
   if (Array.isArray(payload?.history)) {
-    const recent = payload.history.slice(-MAX_HISTORY_ITEMS);
-    for (const item of recent) {
+    for (const item of payload.history.slice(-MAX_HISTORY_ITEMS)) {
       if (!item || typeof item !== "object") continue;
       const role = (item as { role?: unknown }).role;
       const text = typeof (item as { text?: unknown }).text === "string"
         ? (item as { text: string }).text.trim().slice(0, 400)
         : "";
-      if ((role === "user" || role === "model") && text) {
-        contents.push({ role, parts: [{ text }] });
-      }
+      if (role === "user" && text) priorQuestions.push(text);
     }
   }
-  contents.push({ role: "user", parts: [{ text: question }] });
+  const userText = priorQuestions.length
+    ? `Earlier questions in this chat:\n${priorQuestions.map((q) => `- ${q}`).join("\n")}\n\nCurrent question: ${question}`
+    : question;
+  const contents = [{ role: "user", parts: [{ text: userText }] }];
 
   const model = (Deno.env.get("GEMINI_MODEL") || DEFAULT_MODEL).trim();
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -159,10 +194,14 @@ Deno.serve(async (req: Request) => {
           "x-goog-api-key": apiKey,
         },
         body: geminiBody,
+        // Two attempts at 3.5s plus 0.5s backoff stays inside the
+        // client's 8s abort, so no work continues after fallback.
+        signal: AbortSignal.timeout(3500),
       });
 
       if ((res.status === 429 || res.status === 503) && attempt < MAX_ATTEMPTS) {
-        await sleep((2 ** attempt) * 1000);
+        await res.body?.cancel();
+        await sleep(500);
         continue;
       }
 
@@ -181,7 +220,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ answer, source: "gemini" }, 200);
     } catch {
       if (attempt < MAX_ATTEMPTS) {
-        await sleep((2 ** attempt) * 1000);
+        await sleep(500);
         continue;
       }
       return jsonResponse({ error: "Upstream request failed." }, 503);

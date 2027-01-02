@@ -34,11 +34,27 @@ function notifyNewBadges(unlockedCount) {
 
 function formatRankLabel(rankNum) {
   const n = Number(rankNum) || 0;
-  if (n === 1) return "1st";
-  if (n === 2) return "2nd";
-  if (n === 3) return "3rd";
-  if (n > 3) return `${n}th`;
-  return "—";
+  if (n < 1) return "—";
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  const mod10 = n % 10;
+  if (mod10 === 1) return `${n}st`;
+  if (mod10 === 2) return `${n}nd`;
+  if (mod10 === 3) return `${n}rd`;
+  return `${n}th`;
+}
+
+// Competition ranking ("1224"): equal scores share one rank number.
+// Server standings carry sequential ranks, so recompute from scores here
+// and use the result on every rank display (header, banner, rows, cards).
+function withCompetitionRanks(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const scores = list.map((r) => Number(r?.score ?? r?.total_points ?? r?.points ?? 0));
+  return list.map((row, i) => ({
+    ...row,
+    rank: 1 + scores.filter((s) => s > scores[i]).length,
+    tied_count: scores.filter((s) => s === scores[i]).length
+  }));
 }
 function formatPacingPill(rankNum, scoreNum) {
   const n = Number(rankNum) || 0;
@@ -1119,10 +1135,12 @@ async function loadAuthenticatedDashboard() {
   document.getElementById("authView")?.classList.add("hidden");
   document.getElementById("dashboardView")?.classList.remove("hidden");
 
-  const standings = data.standings || [];
+  const standings = withCompetitionRanks(data.standings || []);
   const me = standings.find((s) => s.is_me);
   const myScore = me ? Number(me.score) : 50;
-  const myRank = me ? `${formatRankLabel(me.rank)} of ${standings.length}` : "\u2014";
+  const myRank = me
+    ? `${me.tied_count > 1 ? "Tied for " : ""}${formatRankLabel(me.rank)} of ${standings.length}`
+    : "\u2014";
   const cleanAlias = String(data.alias || "").replace(/^@+/, "");
 
   document.getElementById("navPointsBadge").textContent = `${myScore} pts`;
@@ -1422,7 +1440,7 @@ function renderHomeView(data) {
 
   const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const sessions = Array.isArray(data?.sessions) ? [...data.sessions].sort((a, b) => new Date(a.starts_at || 0) - new Date(b.starts_at || 0)) : [];
-  const lb = Array.isArray(data?.leaderboard) ? data.leaderboard : (Array.isArray(data?.standings) ? data.standings : []);
+  const lb = withCompetitionRanks(Array.isArray(data?.leaderboard) ? data.leaderboard : (Array.isArray(data?.standings) ? data.standings : []));
   const cohortLabel = String(data?.cohort?.name || data?.cohort_name || "Masterclass 5").trim();
 
   const now = new Date();
@@ -1550,7 +1568,7 @@ function renderHomeView(data) {
           </div>
           <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rank</div>
-            <div class="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">#${rankNum}</div>
+            <div class="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">#${rankNum}${Number(row.tied_count) > 1 ? ` <span class="text-xs font-bold text-slate-500">(tied, ${Number(row.tied_count)} members)</span>` : ""}</div>
           </div>
         </div>
         ${sessDone !== null
@@ -2399,9 +2417,10 @@ function renderAvatarCircle(avatarUrl, alias, sizeClasses = "w-8 h-8 text-xs") {
   return `<span class="inline-flex items-center justify-center ${sizeClasses} rounded-full bg-slate-200 dark:bg-slate-800 font-extrabold text-slate-700 dark:text-slate-200 shrink-0">${initials}</span>`;
 }
 
-function renderLeaderboard(standings, trackLabel, isLocked) {
+function renderLeaderboard(rawStandings, trackLabel, isLocked) {
   const container = document.getElementById("leaderboardContainer");
   if (!container) return;
+  const standings = withCompetitionRanks(rawStandings || []);
   const tracks = getOrderedTracksForLeaderboard(dashboardState?.active_track || trackLabel);
   let visibleCount = 25;
   let selectedAlias = null;
@@ -2411,15 +2430,16 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
   const nextAboveRow = meIdx > 0 ? standings[meIdx - 1] : null;
 
   let gapBannerHtml = "";
-  if (meRow && nextAboveRow) {
-    const gap = Math.max(0, Number(nextAboveRow.score) - Number(meRow.score));
-    const cleanNextAlias = String(nextAboveRow.alias || "").replace(/^@+/, "");
+  if (meRow && (nextAboveRow || meRow.tied_count > 1)) {
+    const gap = nextAboveRow ? Math.max(0, Number(nextAboveRow.score) - Number(meRow.score)) : 0;
+    const cleanNextAlias = nextAboveRow ? String(nextAboveRow.alias || "").replace(/^@+/, "") : "";
+    const tiedOthers = Number(meRow.tied_count) - 1;
     gapBannerHtml = `
       <div class="rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
         <span class="font-extrabold text-brand-charcoal dark:text-white">Your Rank: #${Number(meRow.rank)} (${Number(meRow.score).toLocaleString()} pts)</span>
         <span class="font-semibold text-slate-700 dark:text-slate-300">
-          ${gap === 0
-            ? `Tied with #${Number(nextAboveRow.rank)} ${escapeHtml(cleanNextAlias)}`
+          ${tiedOthers > 0
+            ? `Tied for #${Number(meRow.rank)} with ${tiedOthers} other${tiedOthers === 1 ? "" : "s"}`
             : `${gap.toLocaleString()} pts behind #${Number(nextAboveRow.rank)} ${escapeHtml(cleanNextAlias)}`}
         </span>
       </div>
@@ -2449,7 +2469,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm font-extrabold text-brand-charcoal dark:text-white">${escapeHtml(cleanD)}</span>
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">Rank #${Number(activeDetailRow.rank)}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">Rank #${Number(activeDetailRow.rank)}${Number(activeDetailRow.tied_count) > 1 ? ` (tied, ${Number(activeDetailRow.tied_count)} members)` : ""}</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${tierLabel}</span>
               </div>
               <div class="text-xs text-slate-600 dark:text-slate-300 mt-1">
@@ -2501,7 +2521,7 @@ function renderLeaderboard(standings, trackLabel, isLocked) {
                 const cleanRowAlias = String(row.alias || "").replace(/^@+/, "");
                 const isSelected = selectedAlias === cleanRowAlias;
                 const rankNum = Number(row.rank);
-                const rankBadge = rankNum === 1 ? "1st" : rankNum === 2 ? "2nd" : rankNum === 3 ? "3rd" : `#${rankNum}`;
+                const rankBadge = formatRankLabel(rankNum);
                 return `
                   <button type="button" data-lb-alias="${escapeHtml(cleanRowAlias)}"
                     class="lb-member-row w-full text-left py-3 px-2.5 flex items-center justify-between gap-2 rounded-xl transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${
